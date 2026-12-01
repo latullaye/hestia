@@ -156,7 +156,45 @@ export function demoTables(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     { id: "s-1", kind: "visit", status: "confirmed", place: "Chez Mamie Jo", start_date: d(5), end_date: d(7), member_ids: [], transport: "car", carshare: true, carshare_booked: false, note: "fête de Noah" },
     { id: "s-2", kind: "vacation", status: "planned", place: "Portugal", start_date: d(40), end_date: d(52), member_ids: [], transport: "plane", carshare: false, carshare_booked: false, note: null },
   ];
-  return { arrivals, arrival_locations, stays, members, settings, events, event_comments, birthdays, countdowns, dishes, meal_plan, shopping_lists: lists, shopping_sections: sections, shopping_items, chores, chore_occurrences, notifications, gift_people, gifts };
+  // A fictional family register of risks, for "Risques" (adults only); the method is in docs/RISKS.md
+  const fam = (key: string, title: string, short: string, n: number) => ({ id: `rf-${key}`, key, title, short_title: short, color_light: null, color_dark: null, sort_order: n, archived: false });
+  const risk_families: Tables["risk_families"][] = [fam("fin", "Financier", "Financier", 1), fam("imm", "Immobilier", "Immobilier", 2), fam("emp", "Revenus et carrière", "Revenus", 3),
+    fam("vie", "Santé et famille", "Famille", 4), fam("jur", "Juridique", "Juridique", 5), fam("phy", "Physique et environnement", "Physique", 6), fam("soc", "Société et infrastructures", "Société", 7), fam("num", "Numérique", "Numérique", 8)];
+  const SUBS: [string, string][] = [["fin.marches", "Marchés et taux"], ["fin.patrimoine", "Patrimoine"], ["imm.batiment", "Bâtiment"], ["imm.location", "Location"], ["emp.emploi", "Emploi"],
+    ["emp.revenu", "Revenu familial"], ["vie.parents", "Parents"], ["vie.enfant", "Enfant"], ["vie.bien", "Bien-être"], ["jur.succ", "Succession"], ["jur.resp", "Responsabilité"],
+    ["phy.sinistres", "Sinistres"], ["phy.climat", "Climat"], ["phy.accidents", "Accidents"], ["soc.energie", "Énergie"], ["soc.sante", "Santé publique"], ["soc.appro", "Approvisionnement"],
+    ["num.fraude", "Fraude et paiements"], ["num.donnees", "Données et accès"]];
+  const risk_subcategories: Tables["risk_subcategories"][] = SUBS.map(([key, title], n) => ({ id: `rs-${key}`, family_id: `rf-${key.split(".")[0]}`, key, title, short_title: title, sort_order: n, archived: false }));
+  const R: [string, string, number, number][] = [["fin.marches", "Hausse des taux hypothécaires", 3, 4], ["fin.marches", "Baisse des prix de l'immobilier", 2, 3], ["emp.emploi", "Perte d'emploi", 2, 4],
+    ["imm.batiment", "Dégât d'eau majeur", 2, 4], ["imm.location", "Logement vacant plusieurs mois", 3, 2], ["vie.parents", "Maladie grave d'un parent", 2, 5], ["vie.bien", "Épuisement parental", 3, 3],
+    ["jur.succ", "Testament et mandat non faits", 5, 2], ["phy.accidents", "Accident de vélo", 2, 4], ["soc.energie", "Panne électrique prolongée en hiver", 3, 3], ["soc.sante", "Pandémie et confinement", 2, 3],
+    ["soc.appro", "Rupture d'approvisionnement", 2, 2], ["num.fraude", "Fraude par hameçonnage", 3, 2], ["num.donnees", "Perte d'accès aux comptes", 2, 3]];
+  const risks: Tables["risks"][] = R.map(([sub, title, p, i], n) => ({ id: `rk-${n + 1}`, code: n + 1, title, description: null, subcategory_id: `rs-${sub}`, p_gross: p, i_gross: i, open_questions: null, owner_id: null, sort_order: 0, archived: false }));
+  const M: [string, Tables["risk_mitigations"]["status"], boolean, number | null, [number, number, number][]][] = [
+    ["Coussin de liquidité de 3 mois", "en_place", true, null, [[1, 0, -1], [3, 0, -1], [5, 0, -1]]], ["Assurance invalidité vérifiée", "en_cours", false, 12, [[6, 0, -1], [9, 0, -1]]],
+    ["Testaments et mandats de protection", "a_faire", false, -5, [[8, -2, -1]]], ["Détecteurs de fuite d'eau", "a_faire", false, 20, [[4, -1, 0]]],
+    ["Trousse d'autonomie de 10 jours", "a_faire", true, 40, [[10, 0, -2], [11, 0, -1], [12, 0, -1]]], ["Gestionnaire de mots de passe et clés de sécurité", "en_place", false, null, [[13, -1, 0], [14, -1, -1]]],
+    ["Fonds de prévoyance de l'immeuble", "a_faire", true, 90, [[4, 0, -1], [5, 0, -1]]], ["Soirée de répit par mois", "en_cours", false, null, [[7, -1, 0]]],
+  ];
+  const risk_mitigations: Tables["risk_mitigations"][] = M.map(([title, status, is_reserve, due], n) => ({ id: `rm-${n + 1}`, code: n + 1, title, description: null, status, owner_ids: n % 3 === 0 ? [alex, sam] : n % 3 === 1 ? [alex] : [sam],
+    due_date: due == null ? null : d(due), done_at: null, is_reserve, cost_estimate: null, note: null, chore_occurrence_id: null }));
+  const risk_mitigation_effects: Tables["risk_mitigation_effects"][] = M.flatMap(([, , , , fx], n) => fx.map(([r, dp, di]) => ({ id: `re-${n + 1}-${r}`, mitigation_id: `rm-${n + 1}`, risk_id: `rk-${r}`, delta_p: Math.max(-2, dp), delta_i: di })));
+  const L: [number, number, Tables["risk_links"]["kind"], number, string][] = [[1, 2, "contagion", 3, "Les taux pèsent sur les prix"], [1, 3, "contagion", 1, "Un ralentissement touche les deux"],
+    [10, 4, "contagion", 2, "Une tempête cause à la fois panne et dégâts"], [10, 12, "contagion", 2, "Même cause"], [8, 6, "aggravation", 3, "Sans mandat, une maladie grave coûte plus cher"],
+    [6, 7, "aggravation", 2, "La maladie d'un parent épuise l'autre"], [13, 14, "contagion", 2, "Un compte volé ouvre les autres"], [2, 5, "couverture", -1, "Moins d'acheteurs, plus de locataires"]];
+  const risk_links: Tables["risk_links"][] = L.map(([a, b, kind, strength, rationale], n) => ({ id: `rl-${n + 1}`, risk_a_id: `rk-${a}`, risk_b_id: `rk-${b}`, kind, strength, rationale }));
+  const risk_scenarios: Tables["risk_scenarios"][] = [{ id: "rsc-1", title: "Tempête de verglas", description: "Panne, dégâts et magasins vides en même temps.", sort_order: 1 },
+    { id: "rsc-2", title: "Choc économique", description: "Taux, prix et emploi bougent ensemble.", sort_order: 2 }];
+  const risk_scenario_members: Tables["risk_scenario_members"][] = [[1, 10], [1, 4], [1, 12], [2, 1], [2, 2], [2, 3]].map(([s, r]) => ({ id: `rsm-${s}-${r}`, scenario_id: `rsc-${s}`, risk_id: `rk-${r}` }));
+  const risk_reviews: Tables["risk_reviews"][] = [{ id: "rv-1", reviewed_on: d(-92), note: null, snapshot: {}, totals: { brut: 135, actuel: 124, cible: 92, brut_adj: 146, actuel_adj: 137, cible_adj: 101 } },
+    { id: "rv-2", reviewed_on: d(-30), note: null, snapshot: {}, totals: { brut: 135, actuel: 116, cible: 90, brut_adj: 146, actuel_adj: 128, cible_adj: 99 } }];
+  const K: [Tables["preparedness_items"]["kind"], string, number | null, number, string | null][] = [["eau", "Eau embouteillée", 120, 48, "L"], ["nourriture", "Repas non périssables", 10, 10, "jours"],
+    ["bebe", "Couches", 80, 30, "couches"], ["sante", "Trousse de premiers soins", 1, 1, null], ["energie", "Lampes frontales", 2, 2, null], ["energie", "Radio à manivelle", 1, 0, null],
+    ["outils", "Ouvre-boîte manuel", 1, 1, null], ["argent", "Argent comptant en petites coupures", null, 0, "$"]];
+  const preparedness_items: Tables["preparedness_items"][] = K.map(([kind, name, qty_target, qty_on_hand, unit], n) => ({ id: `pi-${n + 1}`, name, kind, qty_target, qty_on_hand, unit,
+    expires_on: kind === "eau" ? d(45) : null, note: null, sort_order: n, mitigation_id: "rm-5", shopping_list_id: "l-2", shopping_item_id: null }));
+  return { arrivals, arrival_locations, stays, members, settings, events, event_comments, birthdays, countdowns, dishes, meal_plan, shopping_lists: lists, shopping_sections: sections, shopping_items, chores, chore_occurrences, notifications, gift_people, gifts,
+    risk_families, risk_subcategories, risks, risk_mitigations, risk_mitigation_effects, risk_links, risk_scenarios, risk_scenario_members, risk_reviews, preparedness_items };
 }
 
 export function demoWeather(): Weather {

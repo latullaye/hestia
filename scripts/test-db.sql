@@ -500,6 +500,13 @@ do $$ begin
   exception when check_violation then null;
   end;
 end $$;
+-- A code another phone already took: the next free one (rolled back: the tool tests count on R3 being free)
+begin;
+insert into public.risks (title, subcategory_id, p_gross, i_gross, code) select 'Même code', id, 1, 1, 2 from public.risk_subcategories where key = 'num.fraude';
+do $$ begin
+  assert (select code from public.risks where title = 'Même code') = 3, 'a code already taken: the next free one';
+end $$;
+rollback;
 update public.risk_mitigations set status = 'en_place' where id = '91000000-0000-0000-0000-000000000001';
 do $$ begin
   assert (select done_at is not null from public.risk_mitigations where id = '91000000-0000-0000-0000-000000000001'), 'in place since';

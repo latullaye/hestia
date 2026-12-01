@@ -187,7 +187,33 @@ dans [RISKS.md](RISKS.md). Rien n'en paraît au kiosque ni dans les notification
   - Le résumé du jour (`hestia_aujourdhui`) dit à un adulte combien de mesures sont en retard, sans détail.
 - **Rappels discrets.** Une mesure à faire 7 jours avant son échéance, puis le jour même. La revue trimestrielle, le
   premier dimanche de chaque trimestre.
-- **Les écrans** (matrice, roue, fiche, plan, corrélations, registre, trousse) arrivent dans une prochaine étape.
+- **Les écrans**, dans Plus › **Risques** (adultes seulement ; une adresse par écran, `#/risques/…`).
+  - **En haut de chaque écran** : la vue (Brut, Actuel, Cible), l'interrupteur « Ajuster pour les corrélations » et les
+    familles. Gardés sur le téléphone. Au clavier : 1, 2, 3, A, et les flèches d'une fiche à l'autre.
+  - **Vue d'ensemble** : les expositions, le nombre de risques par zone, les mesures en place, les 5 risques les plus
+    lourds, les mesures en retard ou à échéance dans 30 jours, et l'exposition au fil des revues.
+  - **Matrice** 5 × 5 : un jeton numéroté par risque, le score toujours écrit. Un anneau marque un risque déplacé par
+    rapport au brut, ou par l'ajustement. Sur ordinateur, la fiche s'ouvre à côté, avec la trajectoire Brut → Actuel →
+    Cible.
+  - **Roue** : les familles, leurs sous-catégories, puis un secteur par risque, coloré selon sa zone, et l'exposition au
+    centre. Toucher une famille ou une sous-catégorie la sélectionne, toucher un risque ouvre sa fiche. Sur ordinateur, on
+    peut l'exporter en PNG.
+  - **Fiche** (`?r=16`) : les scores de Brut à Cible, avec les raisons de l'ajustement. On y modifie le titre, la
+    sous-catégorie, la probabilité et l'impact bruts (boutons − / +), la description et ce qui reste à préciser. On y
+    gère les mesures liées et leur effet, et les corrélations. On y lit l'historique, et on archive en deux temps.
+  - **Plan** : les mesures, par statut puis par gain, filtrées par statut, responsable ou échéance. « Créer une tâche
+    Hestia » en fait une tâche au titre discret (« Plan des risques : M11 ») ; une fois la tâche faite, l'app propose de
+    passer la mesure en place.
+  - **Corrélations** : la règle (contagion ou aggravation), les scénarios et leur score combiné sans puis avec
+    ajustement, l'effet de l'ajustement risque par risque, les liens (modifiables) et, sur ordinateur, une carte des
+    corrélations.
+  - **Registre** : le tableau complet, trié au choix, en cartes sur téléphone. On y fait une revue (un instantané), on
+    copie les données en JSON, on les importe (fusion par code, avec un aperçu).
+  - **Trousse** : la trousse d'autonomie de 10 jours, par type. Une liste de départ se calcule selon le foyer (âge de
+    l'enfant compris) et le nombre de jours. On y voit la complétion et ce qui périme dans les 60 jours. « Envoyer ce qui
+    manque aux courses » met sur la liste (Costco par défaut) seulement ce qui manque, sans doublon ; un article acheté est
+    proposé au stock. Quand la trousse est complète, l'app propose de passer sa mesure en place. Un réchaud, un
+    combustible ou une génératrice : « à l'extérieur seulement ».
 
 ## Kiosque
 
