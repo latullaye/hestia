@@ -474,6 +474,61 @@ do $$ declare n int; begin
   assert n = 1, 'with pg_cron, the poster is asked for every 30 minutes';
 end $$;
 
+-- ---------- The family's risks (20261201100000): adults only, the journal too; codes, done_at, archive guard ----------
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+insert into public.risks (id, title, subcategory_id, p_gross, i_gross)
+  select '90000000-0000-0000-0000-000000000001', 'Panne prolongée en hiver', id, 3, 4 from public.risk_subcategories where key = 'soc.energie';
+insert into public.risks (id, title, subcategory_id, p_gross, i_gross)
+  select '90000000-0000-0000-0000-000000000002', 'Dégât d''eau', id, 2, 3 from public.risk_subcategories where key = 'phy.sinistres';
+insert into public.risk_mitigations (id, title, status, is_reserve) values ('91000000-0000-0000-0000-000000000001', 'Trousse de 10 jours', 'a_faire', true);
+insert into public.risk_mitigation_effects (mitigation_id, risk_id, delta_i) values ('91000000-0000-0000-0000-000000000001', '90000000-0000-0000-0000-000000000001', -1);
+insert into public.risk_links (risk_a_id, risk_b_id, kind, strength) values ('90000000-0000-0000-0000-000000000001', '90000000-0000-0000-0000-000000000002', 'contagion', 2);
+do $$ begin
+  assert (select array_agg(code order by code) from public.risks) = '{1,2}', 'codes follow each other';
+  assert (select code from public.risk_mitigations) = 1, 'measures too';
+  assert (select count(*) from public.risk_families) = 8 and (select count(*) from public.risk_subcategories) = 19, 'the taxonomy is there';
+  assert (select count(*) from public.activity_log where entity_type = 'risks') = 2, 'adults see the journal of their risks';
+  begin
+    insert into public.risk_links (risk_a_id, risk_b_id, kind, strength) values ('90000000-0000-0000-0000-000000000002', '90000000-0000-0000-0000-000000000001', 'contagion', 1);
+    assert false, 'a contagion is one line per pair, whatever the order';
+  exception when unique_violation then null;
+  end;
+  begin
+    update public.risk_subcategories set archived = true where key = 'soc.energie';
+    assert false, 'a sub-category with active risks stays';
+  exception when check_violation then null;
+  end;
+end $$;
+update public.risk_mitigations set status = 'en_place' where id = '91000000-0000-0000-0000-000000000001';
+do $$ begin
+  assert (select done_at is not null from public.risk_mitigations where id = '91000000-0000-0000-0000-000000000001'), 'in place since';
+end $$;
+update public.risk_mitigations set status = 'en_cours' where id = '91000000-0000-0000-0000-000000000001';
+do $$ begin
+  assert (select done_at is null from public.risk_mitigations where id = '91000000-0000-0000-0000-000000000001'), 'no longer in place';
+end $$;
+-- The kiosk: nothing to read, nothing to write, not even in the journal
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a9', false);
+do $$ begin
+  assert (select count(*) from public.risks) = 0 and (select count(*) from public.risk_mitigations) = 0 and (select count(*) from public.risk_families) = 0
+    and (select count(*) from public.risk_links) = 0 and (select count(*) from public.preparedness_items) = 0, 'the kiosk reads no risk';
+  assert (select count(*) from public.activity_log where private.adults_only_entity(entity_type)) = 0, 'nor their journal';
+  assert (select count(*) from public.activity_log) > 0, 'the rest of the journal stays';
+  begin
+    insert into public.risks (title, subcategory_id, p_gross, i_gross) select 'x', id, 1, 1 from public.risk_subcategories;
+    assert (select count(*) from public.risks) = 0, 'nothing written';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.risks set p_gross = 5;
+    insert into public.preparedness_items (name) values ('x');
+    assert false, 'the kiosk writes no kit';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 -- ---------- A member removed for good: nothing blocks, their name leaves the rows ----------
 -- (rolled back: the tool tests that follow use the same family)
 begin;
