@@ -609,8 +609,10 @@ const logTools = [
       const rows = await c.db.all(
         `select l.at, l.actor_id, l.via, l.action, l.entity_type, l.label, l.data from public.activity_log l
          where l.at >= $1::date and ($2::text is null or l.entity_type = any (string_to_array($2::text, ',')))
+           and ($5::boolean or not private.adults_only_entity(l.entity_type))
            and ($3::text is null or l.action = $3) and ($4::uuid is null or l.actor_id = $4::uuid)
-         order by l.at desc limit 1000`, [addDays(today(c), -(a.jours ?? 7)), types ? types.join(",") : null, a.action || null, who]);
+         order by l.at desc limit 1000`, [addDays(today(c), -(a.jours ?? 7)), types ? types.join(",") : null, a.action || null, who,
+           c.actor?.role === "adult" && c.place !== "kiosk"]); // the risks' lines: an adult, not at the kiosk (tools-risks.ts)
       const w = a.texte ? norm(a.texte).split(" ") : null;
       const kept = rows.filter((r) => !w || w.every((x) => norm(r.label || "").includes(x))).slice(0, a.limite ?? 50);
       if (!kept.length) return "Rien au journal pour ces critères.";

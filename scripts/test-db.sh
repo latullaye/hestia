@@ -17,7 +17,7 @@ else
 fi
 cleanup() { $RUN "$PGBIN/pg_ctl" -D "$DIR/data" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$DIR"; }
 trap cleanup EXIT
-$RUN "$PGBIN/initdb" -D "$DIR/data" -U postgres -A trust >/dev/null
+$RUN "$PGBIN/initdb" -D "$DIR/data" -U postgres -A trust -E UTF8 --locale=C >/dev/null # UTF8, as Supabase: accented names match
 $RUN "$PGBIN/pg_ctl" -D "$DIR/data" -o "-p $PORT -k $DIR -c listen_addresses=''" -l "$DIR/log" -w start >/dev/null
 PSQL="psql -X -q -v ON_ERROR_STOP=1 -h $DIR -p $PORT -U postgres"
 $PSQL -d postgres -c "create database hestia"

@@ -7,7 +7,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { householdTz, loadMembers } from "../_shared/db.ts";
 import { CORS, preflight, rememberFunctionsUrl } from "../_shared/http.ts";
-import { type Ctx, instructions, runTool, tools } from "../_shared/registry.ts";
+import { type Ctx, instructions, runTool, toolsFor } from "../_shared/registry.ts";
 import { db, env } from "../_shared/runtime.ts";
 import { validTz } from "../_shared/time.ts";
 
@@ -41,7 +41,7 @@ Deno.serve(async (req: Request) => {
     tz: url.searchParams.get("tz") ? validTz(url.searchParams.get("tz")) : await householdTz(db),
   };
   const server = new McpServer({ name: "hestia", title: "Hestia", version: "1.0.0" }, { instructions: await instructions(c) });
-  for (const t of tools) {
+  for (const t of toolsFor(c)) { // the family's risks only for an adult's token
     server.registerTool(t.name, {
       title: t.title, description: t.description, inputSchema: t.shape,
       annotations: { readOnlyHint: !t.write, destructiveHint: false, openWorldHint: false },

@@ -21,6 +21,7 @@ const SERVER_COLUMNS: Partial<Record<TableName, string[]>> & { all: string[] } =
   shopping_items: ["name_key", "purchase_count", "needed_at"],
   dishes: ["name_key"],
   arrivals: ["first_eta"],
+  risk_mitigations: ["done_at"],
   chore_occurrences: ["done_at", "created_by", "stay_id"],
   notifications: ["action_token", "pushed_at", "created_at", "send_after"],
   gifts: ["created_by"], // decides who may see the present: set by the server only

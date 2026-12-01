@@ -10,6 +10,7 @@ import { type Db, type Member, householdTz, loadMembers, uuids } from "../_share
 import { isInternal, json, memberFromToken, preflight, rememberFunctionsUrl } from "../_shared/http.ts";
 import { type PushPayload, sendPush, vapid } from "../_shared/push.ts";
 import { drawPosterNow } from "../_shared/github.ts";
+import { RISK_NOTICES, quarterlyReviewDay } from "../_shared/risks.ts";
 import { type Shown, act, buttons } from "../_shared/notify-actions.ts";
 import { type NotifyPrefs, decide, eventLead } from "../_shared/notify-prefs.ts";
 import { db, env } from "../_shared/runtime.ts";
@@ -51,7 +52,7 @@ async function reminders() {
   const prefs = new Map((await db.all(`select id, notify_prefs from public.members`)).map((r) => [r.id, r.notify_prefs as NotifyPrefs]));
   const mine = (m: Member, ids: string[]) => !ids.length || ids.includes(m.id);
   const at = (hm: string | undefined, fallback: string) => { const d = minutes(local.time) - minutes(/^\d\d:\d\d$/.test(hm || "") ? hm! : fallback); return d >= 0 && d < 15; };
-  const report = { digest: 0, evening: 0, events: 0, held: 0 };
+  const report = { digest: 0, evening: 0, events: 0, held: 0, risks: 0 };
 
   // Pushes held during quiet hours (or lost on the way): sent now if their time has come. Not older than 12 hours, not
   // already read in the app.
@@ -80,6 +81,23 @@ async function reminders() {
       const waiting = pending.filter((e) => e.approver_ids.includes(m.id));
       if (waiting.length) lines.push(`À approuver : ${waiting.map((e) => e.title).join(", ")}`);
       if (lines.length && await once(db, `digest:${today}:${m.id}`)) { await notify(db, m.id, "digest", "Aujourd'hui", lines.join("\n"), "#/"); report.digest++; }
+    }
+  }
+  // The plan of the family's risks: a measure due in 7 days, then on the day; the quarterly review. Words that say
+  // nothing (a push shows on a locked screen): the detail is in the app.
+  if (at(cfg.morning, "07:30")) {
+    const due = await db.all(`select id, owner_ids, due_date::text as due from public.risk_mitigations
+      where deleted_at is null and status in ('a_faire', 'en_cours') and due_date in ($1::date, $2::date)`, [today, addDays(today, 7)]);
+    for (const d of due) {
+      for (const m of members.filter((x) => mine(x, d.owner_ids))) {
+        if (await once(db, `risk-due:${d.id}:${d.due}:${m.id}`)) {
+          await notify(db, m.id, "reminder", RISK_NOTICES.title, d.due === today ? RISK_NOTICES.dueToday : RISK_NOTICES.dueSoon, "#/risques/plan");
+          report.risks++;
+        }
+      }
+    }
+    if (quarterlyReviewDay(today) && cfg.risk_review !== false) {
+      for (const m of members) if (await once(db, `risk-review:${today}:${m.id}`)) { await notify(db, m.id, "reminder", RISK_NOTICES.reviewTitle, RISK_NOTICES.review, "#/risques/registre"); report.risks++; }
     }
   }
   if (at(cfg.evening, "20:00")) {

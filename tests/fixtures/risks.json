@@ -1,0 +1,1094 @@
+{
+ "note": "Anonymised structure of a risk register (codes and ratings only), for the engine's tests. Titles are placeholders.",
+ "subcategories": [
+  {
+   "id": "fin.marches",
+   "family_id": "fin"
+  },
+  {
+   "id": "fin.patrimoine",
+   "family_id": "fin"
+  },
+  {
+   "id": "imm.batiment",
+   "family_id": "imm"
+  },
+  {
+   "id": "imm.location",
+   "family_id": "imm"
+  },
+  {
+   "id": "emp.emploi",
+   "family_id": "emp"
+  },
+  {
+   "id": "emp.revenu",
+   "family_id": "emp"
+  },
+  {
+   "id": "vie.parents",
+   "family_id": "vie"
+  },
+  {
+   "id": "vie.enfant",
+   "family_id": "vie"
+  },
+  {
+   "id": "vie.bien",
+   "family_id": "vie"
+  },
+  {
+   "id": "jur.succ",
+   "family_id": "jur"
+  },
+  {
+   "id": "jur.resp",
+   "family_id": "jur"
+  },
+  {
+   "id": "phy.sinistres",
+   "family_id": "phy"
+  },
+  {
+   "id": "phy.climat",
+   "family_id": "phy"
+  },
+  {
+   "id": "phy.accidents",
+   "family_id": "phy"
+  },
+  {
+   "id": "soc.energie",
+   "family_id": "soc"
+  },
+  {
+   "id": "soc.sante",
+   "family_id": "soc"
+  },
+  {
+   "id": "soc.appro",
+   "family_id": "soc"
+  },
+  {
+   "id": "num.fraude",
+   "family_id": "num"
+  },
+  {
+   "id": "num.donnees",
+   "family_id": "num"
+  }
+ ],
+ "risks": [
+  {
+   "id": "r1",
+   "code": 1,
+   "title": "Risque 1",
+   "subcategory_id": "fin.marches",
+   "p_gross": 3,
+   "i_gross": 4
+  },
+  {
+   "id": "r2",
+   "code": 2,
+   "title": "Risque 2",
+   "subcategory_id": "fin.marches",
+   "p_gross": 2,
+   "i_gross": 3
+  },
+  {
+   "id": "r3",
+   "code": 3,
+   "title": "Risque 3",
+   "subcategory_id": "fin.patrimoine",
+   "p_gross": 4,
+   "i_gross": 3
+  },
+  {
+   "id": "r4",
+   "code": 4,
+   "title": "Risque 4",
+   "subcategory_id": "fin.marches",
+   "p_gross": 3,
+   "i_gross": 3
+  },
+  {
+   "id": "r5",
+   "code": 5,
+   "title": "Risque 5",
+   "subcategory_id": "fin.patrimoine",
+   "p_gross": 2,
+   "i_gross": 2
+  },
+  {
+   "id": "r6",
+   "code": 6,
+   "title": "Risque 6",
+   "subcategory_id": "imm.batiment",
+   "p_gross": 3,
+   "i_gross": 3
+  },
+  {
+   "id": "r7",
+   "code": 7,
+   "title": "Risque 7",
+   "subcategory_id": "imm.location",
+   "p_gross": 3,
+   "i_gross": 2
+  },
+  {
+   "id": "r8",
+   "code": 8,
+   "title": "Risque 8",
+   "subcategory_id": "imm.location",
+   "p_gross": 3,
+   "i_gross": 2
+  },
+  {
+   "id": "r9",
+   "code": 9,
+   "title": "Risque 9",
+   "subcategory_id": "jur.resp",
+   "p_gross": 2,
+   "i_gross": 4
+  },
+  {
+   "id": "r10",
+   "code": 10,
+   "title": "Risque 10",
+   "subcategory_id": "emp.emploi",
+   "p_gross": 3,
+   "i_gross": 4
+  },
+  {
+   "id": "r11",
+   "code": 11,
+   "title": "Risque 11",
+   "subcategory_id": "emp.emploi",
+   "p_gross": 2,
+   "i_gross": 4
+  },
+  {
+   "id": "r12",
+   "code": 12,
+   "title": "Risque 12",
+   "subcategory_id": "emp.revenu",
+   "p_gross": 5,
+   "i_gross": 2
+  },
+  {
+   "id": "r13",
+   "code": 13,
+   "title": "Risque 13",
+   "subcategory_id": "vie.parents",
+   "p_gross": 2,
+   "i_gross": 5
+  },
+  {
+   "id": "r14",
+   "code": 14,
+   "title": "Risque 14",
+   "subcategory_id": "vie.parents",
+   "p_gross": 1,
+   "i_gross": 5
+  },
+  {
+   "id": "r15",
+   "code": 15,
+   "title": "Risque 15",
+   "subcategory_id": "vie.bien",
+   "p_gross": 4,
+   "i_gross": 3
+  },
+  {
+   "id": "r16",
+   "code": 16,
+   "title": "Risque 16",
+   "subcategory_id": "jur.succ",
+   "p_gross": 2,
+   "i_gross": 5
+  },
+  {
+   "id": "r17",
+   "code": 17,
+   "title": "Risque 17",
+   "subcategory_id": "phy.sinistres",
+   "p_gross": 2,
+   "i_gross": 4
+  },
+  {
+   "id": "r18",
+   "code": 18,
+   "title": "Risque 18",
+   "subcategory_id": "phy.accidents",
+   "p_gross": 2,
+   "i_gross": 4
+  },
+  {
+   "id": "r19",
+   "code": 19,
+   "title": "Risque 19",
+   "subcategory_id": "num.fraude",
+   "p_gross": 2,
+   "i_gross": 2
+  },
+  {
+   "id": "r20",
+   "code": 20,
+   "title": "Risque 20",
+   "subcategory_id": "fin.marches",
+   "p_gross": 3,
+   "i_gross": 2
+  },
+  {
+   "id": "r21",
+   "code": 21,
+   "title": "Risque 21",
+   "subcategory_id": "soc.energie",
+   "p_gross": 3,
+   "i_gross": 3
+  },
+  {
+   "id": "r22",
+   "code": 22,
+   "title": "Risque 22",
+   "subcategory_id": "soc.sante",
+   "p_gross": 2,
+   "i_gross": 3
+  },
+  {
+   "id": "r23",
+   "code": 23,
+   "title": "Risque 23",
+   "subcategory_id": "soc.appro",
+   "p_gross": 2,
+   "i_gross": 3
+  },
+  {
+   "id": "r24",
+   "code": 24,
+   "title": "Risque 24",
+   "subcategory_id": "num.fraude",
+   "p_gross": 2,
+   "i_gross": 2
+  },
+  {
+   "id": "r25",
+   "code": 25,
+   "title": "Risque 25",
+   "subcategory_id": "num.donnees",
+   "p_gross": 2,
+   "i_gross": 3
+  },
+  {
+   "id": "r26",
+   "code": 26,
+   "title": "Risque 26",
+   "subcategory_id": "emp.revenu",
+   "p_gross": 3,
+   "i_gross": 3
+  },
+  {
+   "id": "r27",
+   "code": 27,
+   "title": "Risque 27",
+   "subcategory_id": "phy.climat",
+   "p_gross": 2,
+   "i_gross": 3
+  },
+  {
+   "id": "r28",
+   "code": 28,
+   "title": "Risque 28",
+   "subcategory_id": "vie.enfant",
+   "p_gross": 1,
+   "i_gross": 4
+  }
+ ],
+ "mitigations": [
+  {
+   "id": "m1",
+   "code": 1,
+   "title": "Mesure 1",
+   "status": "en_place",
+   "is_reserve": true
+  },
+  {
+   "id": "m2",
+   "code": 2,
+   "title": "Mesure 2",
+   "status": "en_place",
+   "is_reserve": false
+  },
+  {
+   "id": "m3",
+   "code": 3,
+   "title": "Mesure 3",
+   "status": "en_place",
+   "is_reserve": false
+  },
+  {
+   "id": "m4",
+   "code": 4,
+   "title": "Mesure 4",
+   "status": "en_place",
+   "is_reserve": false
+  },
+  {
+   "id": "m5",
+   "code": 5,
+   "title": "Mesure 5",
+   "status": "en_place",
+   "is_reserve": false
+  },
+  {
+   "id": "m6",
+   "code": 6,
+   "title": "Mesure 6",
+   "status": "en_place",
+   "is_reserve": false
+  },
+  {
+   "id": "m7",
+   "code": 7,
+   "title": "Mesure 7",
+   "status": "en_place",
+   "is_reserve": false
+  },
+  {
+   "id": "m8",
+   "code": 8,
+   "title": "Mesure 8",
+   "status": "en_place",
+   "is_reserve": false
+  },
+  {
+   "id": "m9",
+   "code": 9,
+   "title": "Mesure 9",
+   "status": "en_place",
+   "is_reserve": false
+  },
+  {
+   "id": "m10",
+   "code": 10,
+   "title": "Mesure 10",
+   "status": "en_place",
+   "is_reserve": false
+  },
+  {
+   "id": "m11",
+   "code": 11,
+   "title": "Mesure 11",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m12",
+   "code": 12,
+   "title": "Mesure 12",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m13",
+   "code": 13,
+   "title": "Mesure 13",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m14",
+   "code": 14,
+   "title": "Mesure 14",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m15",
+   "code": 15,
+   "title": "Mesure 15",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m16",
+   "code": 16,
+   "title": "Mesure 16",
+   "status": "a_faire",
+   "is_reserve": true
+  },
+  {
+   "id": "m17",
+   "code": 17,
+   "title": "Mesure 17",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m18",
+   "code": 18,
+   "title": "Mesure 18",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m19",
+   "code": 19,
+   "title": "Mesure 19",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m20",
+   "code": 20,
+   "title": "Mesure 20",
+   "status": "a_faire",
+   "is_reserve": true
+  },
+  {
+   "id": "m21",
+   "code": 21,
+   "title": "Mesure 21",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m22",
+   "code": 22,
+   "title": "Mesure 22",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m23",
+   "code": 23,
+   "title": "Mesure 23",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m24",
+   "code": 24,
+   "title": "Mesure 24",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m25",
+   "code": 25,
+   "title": "Mesure 25",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m26",
+   "code": 26,
+   "title": "Mesure 26",
+   "status": "a_faire",
+   "is_reserve": true
+  },
+  {
+   "id": "m27",
+   "code": 27,
+   "title": "Mesure 27",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m28",
+   "code": 28,
+   "title": "Mesure 28",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m29",
+   "code": 29,
+   "title": "Mesure 29",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m30",
+   "code": 30,
+   "title": "Mesure 30",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m31",
+   "code": 31,
+   "title": "Mesure 31",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m32",
+   "code": 32,
+   "title": "Mesure 32",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m33",
+   "code": 33,
+   "title": "Mesure 33",
+   "status": "en_place",
+   "is_reserve": false
+  },
+  {
+   "id": "m34",
+   "code": 34,
+   "title": "Mesure 34",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m35",
+   "code": 35,
+   "title": "Mesure 35",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m36",
+   "code": 36,
+   "title": "Mesure 36",
+   "status": "a_faire",
+   "is_reserve": false
+  },
+  {
+   "id": "m37",
+   "code": 37,
+   "title": "Mesure 37",
+   "status": "a_faire",
+   "is_reserve": false
+  }
+ ],
+ "effects": [
+  {
+   "mitigation_id": "m1",
+   "risk_id": "r1",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m1",
+   "risk_id": "r2",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m1",
+   "risk_id": "r4",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m1",
+   "risk_id": "r6",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m2",
+   "risk_id": "r7",
+   "delta_p": -1,
+   "delta_i": 0
+  },
+  {
+   "mitigation_id": "m3",
+   "risk_id": "r10",
+   "delta_p": -1,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m4",
+   "risk_id": "r13",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m5",
+   "risk_id": "r14",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m6",
+   "risk_id": "r9",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m7",
+   "risk_id": "r17",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m8",
+   "risk_id": "r15",
+   "delta_p": -1,
+   "delta_i": 0
+  },
+  {
+   "mitigation_id": "m9",
+   "risk_id": "r18",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m10",
+   "risk_id": "r19",
+   "delta_p": -1,
+   "delta_i": 0
+  },
+  {
+   "mitigation_id": "m11",
+   "risk_id": "r16",
+   "delta_p": 0,
+   "delta_i": -2
+  },
+  {
+   "mitigation_id": "m12",
+   "risk_id": "r16",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m13",
+   "risk_id": "r13",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m13",
+   "risk_id": "r14",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m14",
+   "risk_id": "r1",
+   "delta_p": 0,
+   "delta_i": 0
+  },
+  {
+   "mitigation_id": "m15",
+   "risk_id": "r1",
+   "delta_p": -1,
+   "delta_i": 0
+  },
+  {
+   "mitigation_id": "m16",
+   "risk_id": "r4",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m17",
+   "risk_id": "r10",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m17",
+   "risk_id": "r11",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m18",
+   "risk_id": "r3",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m19",
+   "risk_id": "r6",
+   "delta_p": -1,
+   "delta_i": 0
+  },
+  {
+   "mitigation_id": "m20",
+   "risk_id": "r6",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m21",
+   "risk_id": "r9",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m22",
+   "risk_id": "r17",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m23",
+   "risk_id": "r15",
+   "delta_p": -1,
+   "delta_i": 0
+  },
+  {
+   "mitigation_id": "m24",
+   "risk_id": "r12",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m25",
+   "risk_id": "r19",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m26",
+   "risk_id": "r21",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m26",
+   "risk_id": "r22",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m26",
+   "risk_id": "r23",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m26",
+   "risk_id": "r24",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m27",
+   "risk_id": "r21",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m28",
+   "risk_id": "r21",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m29",
+   "risk_id": "r24",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m30",
+   "risk_id": "r22",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m30",
+   "risk_id": "r23",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m31",
+   "risk_id": "r25",
+   "delta_p": -1,
+   "delta_i": 0
+  },
+  {
+   "mitigation_id": "m32",
+   "risk_id": "r25",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m33",
+   "risk_id": "r26",
+   "delta_p": -1,
+   "delta_i": 0
+  },
+  {
+   "mitigation_id": "m34",
+   "risk_id": "r26",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m35",
+   "risk_id": "r27",
+   "delta_p": 0,
+   "delta_i": -1
+  },
+  {
+   "mitigation_id": "m36",
+   "risk_id": "r27",
+   "delta_p": -1,
+   "delta_i": 0
+  },
+  {
+   "mitigation_id": "m37",
+   "risk_id": "r28",
+   "delta_p": 0,
+   "delta_i": -1
+  }
+ ],
+ "links": [
+  {
+   "risk_a_id": "r1",
+   "risk_b_id": "r2",
+   "kind": "contagion",
+   "strength": 3
+  },
+  {
+   "risk_a_id": "r1",
+   "risk_b_id": "r20",
+   "kind": "contagion",
+   "strength": 3
+  },
+  {
+   "risk_a_id": "r1",
+   "risk_b_id": "r4",
+   "kind": "couverture",
+   "strength": -1
+  },
+  {
+   "risk_a_id": "r2",
+   "risk_b_id": "r4",
+   "kind": "contagion",
+   "strength": 2
+  },
+  {
+   "risk_a_id": "r3",
+   "risk_b_id": "r2",
+   "kind": "aggravation",
+   "strength": 3
+  },
+  {
+   "risk_a_id": "r3",
+   "risk_b_id": "r4",
+   "kind": "aggravation",
+   "strength": 3
+  },
+  {
+   "risk_a_id": "r3",
+   "risk_b_id": "r11",
+   "kind": "aggravation",
+   "strength": 2
+  },
+  {
+   "risk_a_id": "r4",
+   "risk_b_id": "r11",
+   "kind": "contagion",
+   "strength": 2
+  },
+  {
+   "risk_a_id": "r4",
+   "risk_b_id": "r7",
+   "kind": "contagion",
+   "strength": 2
+  },
+  {
+   "risk_a_id": "r7",
+   "risk_b_id": "r8",
+   "kind": "contagion",
+   "strength": 1
+  },
+  {
+   "risk_a_id": "r10",
+   "risk_b_id": "r11",
+   "kind": "contagion",
+   "strength": 2
+  },
+  {
+   "risk_a_id": "r6",
+   "risk_b_id": "r17",
+   "kind": "contagion",
+   "strength": 2
+  },
+  {
+   "risk_a_id": "r9",
+   "risk_b_id": "r17",
+   "kind": "contagion",
+   "strength": 1
+  },
+  {
+   "risk_a_id": "r13",
+   "risk_b_id": "r15",
+   "kind": "contagion",
+   "strength": 2
+  },
+  {
+   "risk_a_id": "r12",
+   "risk_b_id": "r15",
+   "kind": "contagion",
+   "strength": 2
+  },
+  {
+   "risk_a_id": "r13",
+   "risk_b_id": "r18",
+   "kind": "contagion",
+   "strength": 2
+  },
+  {
+   "risk_a_id": "r14",
+   "risk_b_id": "r18",
+   "kind": "contagion",
+   "strength": 1
+  },
+  {
+   "risk_a_id": "r16",
+   "risk_b_id": "r13",
+   "kind": "aggravation",
+   "strength": 3
+  },
+  {
+   "risk_a_id": "r16",
+   "risk_b_id": "r14",
+   "kind": "aggravation",
+   "strength": 3
+  },
+  {
+   "risk_a_id": "r7",
+   "risk_b_id": "r15",
+   "kind": "aggravation",
+   "strength": 1
+  },
+  {
+   "risk_a_id": "r21",
+   "risk_b_id": "r24",
+   "kind": "contagion",
+   "strength": 2
+  },
+  {
+   "risk_a_id": "r21",
+   "risk_b_id": "r27",
+   "kind": "contagion",
+   "strength": 2
+  },
+  {
+   "risk_a_id": "r21",
+   "risk_b_id": "r23",
+   "kind": "contagion",
+   "strength": 1
+  },
+  {
+   "risk_a_id": "r22",
+   "risk_b_id": "r23",
+   "kind": "contagion",
+   "strength": 3
+  },
+  {
+   "risk_a_id": "r22",
+   "risk_b_id": "r4",
+   "kind": "contagion",
+   "strength": 2
+  },
+  {
+   "risk_a_id": "r22",
+   "risk_b_id": "r26",
+   "kind": "contagion",
+   "strength": 1
+  },
+  {
+   "risk_a_id": "r24",
+   "risk_b_id": "r19",
+   "kind": "contagion",
+   "strength": 1
+  },
+  {
+   "risk_a_id": "r26",
+   "risk_b_id": "r15",
+   "kind": "contagion",
+   "strength": 2
+  },
+  {
+   "risk_a_id": "r27",
+   "risk_b_id": "r17",
+   "kind": "contagion",
+   "strength": 3
+  },
+  {
+   "risk_a_id": "r27",
+   "risk_b_id": "r6",
+   "kind": "aggravation",
+   "strength": 1
+  },
+  {
+   "risk_a_id": "r28",
+   "risk_b_id": "r15",
+   "kind": "aggravation",
+   "strength": 2
+  },
+  {
+   "risk_a_id": "r25",
+   "risk_b_id": "r14",
+   "kind": "aggravation",
+   "strength": 1
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "s1",
+   "risk_ids": [
+    "r1",
+    "r2",
+    "r3",
+    "r4",
+    "r7",
+    "r11",
+    "r20"
+   ]
+  },
+  {
+   "id": "s2",
+   "risk_ids": [
+    "r13",
+    "r14",
+    "r15",
+    "r16",
+    "r18"
+   ]
+  },
+  {
+   "id": "s3",
+   "risk_ids": [
+    "r6",
+    "r7",
+    "r9",
+    "r17"
+   ]
+  },
+  {
+   "id": "s4",
+   "risk_ids": [
+    "r21",
+    "r22",
+    "r23",
+    "r24",
+    "r27"
+   ]
+  },
+  {
+   "id": "s5",
+   "risk_ids": [
+    "r1",
+    "r4",
+    "r6",
+    "r11",
+    "r12",
+    "r26"
+   ]
+  }
+ ]
+}

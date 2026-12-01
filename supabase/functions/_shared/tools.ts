@@ -16,6 +16,7 @@ export type Ctx = {
   tz: string;
   now: () => number;
   members: Member[];          // adults, children and devices
+  place?: "app" | "kiosk";    // the intercom says where it was spoken: the family's risks are never read at the kiosk
 };
 // deno-lint-ignore no-explicit-any
 export type Tool<S extends z.ZodRawShape = any> = {
@@ -24,6 +25,7 @@ export type Tool<S extends z.ZodRawShape = any> = {
   description: string;
   shape: S;
   write: boolean;
+  adults?: boolean;           // the family's risks: an adult only, never at the kiosk (tools-risks.ts); not offered otherwise
   run: (args: z.infer<z.ZodObject<S>>, c: Ctx) => Promise<string>;
 };
 // An error the model should read and act on ("which one?", "missing caregiver")
