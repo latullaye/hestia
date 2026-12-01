@@ -198,9 +198,14 @@ dans [RISKS.md](RISKS.md). Rien n'en paraît au kiosque ni dans les notification
   - **Roue** : les familles, leurs sous-catégories, puis un secteur par risque, coloré selon sa zone, et l'exposition au
     centre. Toucher une famille ou une sous-catégorie la sélectionne, toucher un risque ouvre sa fiche. Sur ordinateur, on
     peut l'exporter en PNG.
-  - **Fiche** (`?r=16`) : les scores de Brut à Cible, avec les raisons de l'ajustement. On y modifie le titre, la
-    sous-catégorie, la probabilité et l'impact bruts (boutons − / +), la description et ce qui reste à préciser. On y
-    gère les mesures liées et leur effet, et les corrélations. On y lit l'historique, et on archive en deux temps.
+  - **Fiche** (`?r=16`) : les scores de Brut à Cible, avec les raisons de l'ajustement.
+    - Juste dessous, les **mesures** : leur statut et leur effet sur ce risque. « Retirer » enlève une mesure du risque
+      sans l'effacer du plan. « Ajouter une mesure » prend une mesure du plan ou en crée une, avec son effet (P et I à
+      0, −1 ou −2).
+    - Puis la **cotation** : la probabilité et l'impact bruts se choisissent sur l'échelle complète. Chaque cote a son
+      nom et son repère (« Possible · 20 à 50 % », « Majeur · 100 à 300 k$ »), et le score brut suit.
+    - Puis les détails (titre, sous-catégorie, description, à préciser), les corrélations et l'historique. On archive
+      en deux temps.
   - **Plan** : les mesures, par statut puis par gain, filtrées par statut, responsable ou échéance. « Créer une tâche
     Hestia » en fait une tâche au titre discret (« Plan des risques : M11 ») ; une fois la tâche faite, l'app propose de
     passer la mesure en place.
