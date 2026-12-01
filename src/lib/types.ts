@@ -49,11 +49,31 @@ export type Gift = Sync & {
 export type GiftKind = "main" | "stocking";
 export type Notification = { id: string; member_id: string; kind: string; title: string; body: string | null; url: string | null; data: Record<string, any>; read_at: string | null; created_at: string; updated_at?: string; send_after?: string | null };
 
+// The family's risks (adults only; scores from @shared/risks.ts)
+export type RiskFamily = Sync & { key: string; title: string; short_title: string | null; color_light: string | null; color_dark: string | null; sort_order: number; archived: boolean };
+export type RiskSubcategory = Sync & { family_id: string; key: string; title: string; short_title: string | null; sort_order: number; archived: boolean };
+export type Risk = Sync & { code: number | null; title: string; description: string | null; subcategory_id: string; p_gross: number; i_gross: number;
+  open_questions: string | null; owner_id: string | null; sort_order: number; archived: boolean };
+export type RiskMitigation = Sync & { code: number | null; title: string; description: string | null; status: "en_place" | "en_cours" | "a_faire" | "abandonnee";
+  owner_ids: string[]; due_date: string | null; done_at?: string | null; is_reserve: boolean; cost_estimate: number | null; note: string | null; chore_occurrence_id: string | null };
+export type RiskEffect = Sync & { mitigation_id: string; risk_id: string; delta_p: number; delta_i: number };
+export type RiskLink = Sync & { risk_a_id: string; risk_b_id: string; kind: "contagion" | "aggravation" | "couverture"; strength: number; rationale: string | null };
+export type RiskScenario = Sync & { title: string; description: string | null; sort_order: number };
+export type RiskScenarioMember = Sync & { scenario_id: string; risk_id: string };
+export type RiskReview = Sync & { reviewed_on: string; note: string | null; snapshot: Record<string, any>; totals: Record<string, number> };
+export type PreparednessItem = Sync & { name: string; kind: "eau" | "nourriture" | "bebe" | "sante" | "energie" | "outils" | "documents" | "argent" | "autre";
+  qty_target: number | null; qty_on_hand: number; unit: string | null; expires_on: string | null; note: string | null; sort_order: number;
+  mitigation_id: string | null; shopping_list_id: string | null; shopping_item_id: string | null };
+
 export type Tables = {
   members: Member; settings: Setting; events: CalEvent; event_comments: EventComment; birthdays: Birthday; countdowns: Countdown; dishes: Dish;
   meal_plan: Meal; shopping_lists: ShoppingList; shopping_sections: ShoppingSection; shopping_items: ShoppingItem; chores: Chore;
   chore_occurrences: Occurrence; notifications: Notification; gift_people: GiftPerson; gifts: Gift; arrivals: Arrival; stays: Stay; arrival_locations: ArrivalLocation;
+  risk_families: RiskFamily; risk_subcategories: RiskSubcategory; risks: Risk; risk_mitigations: RiskMitigation; risk_mitigation_effects: RiskEffect;
+  risk_links: RiskLink; risk_scenarios: RiskScenario; risk_scenario_members: RiskScenarioMember; risk_reviews: RiskReview; preparedness_items: PreparednessItem;
 };
 export type TableName = keyof Tables;
 export const TABLES: TableName[] = ["members", "settings", "events", "event_comments", "birthdays", "countdowns", "dishes", "meal_plan", "shopping_lists",
-  "shopping_sections", "shopping_items", "chores", "chore_occurrences", "notifications", "gift_people", "gifts", "arrivals", "stays", "arrival_locations"];
+  "shopping_sections", "shopping_items", "chores", "chore_occurrences", "notifications", "gift_people", "gifts", "arrivals", "stays", "arrival_locations",
+  "risk_families", "risk_subcategories", "risks", "risk_mitigations", "risk_mitigation_effects", "risk_links", "risk_scenarios", "risk_scenario_members",
+  "risk_reviews", "preparedness_items"];

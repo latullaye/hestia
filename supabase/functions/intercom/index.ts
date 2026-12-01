@@ -42,7 +42,7 @@ Deno.serve(async (req: Request) => {
   const onKiosk = who.member.role === "device";
   const actor = onKiosk ? who.members.find((m) => m.id === body.acting_member_id && m.role !== "device") ?? null : who.member;
   const tz = await householdTz(db);
-  const c: Ctx = { db, members: who.members, actor, via: "intercom", tz, now: () => Date.now() };
+  const c: Ctx = { db, members: who.members, actor, via: "intercom", tz, now: () => Date.now(), place: onKiosk ? "kiosk" : "app" };
 
   const apiKey = await config(db, "anthropic_api_key", env);
   if (!apiKey) return json({ error: "key", reply: MESSAGES.key }, 503);
@@ -57,7 +57,8 @@ Deno.serve(async (req: Request) => {
   const messages: Anthropic.Beta.BetaMessageParam[] = [...history, { role: "user", content: `${context}\n\n${text}` }];
   // The system prompt and the tools do not change from one request to the next: they are cached
   const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: "text", text: `${VOICE}\n\n${await instructions(c)}`, cache_control: { type: "ephemeral" } }];
-  const tools = anthropicTools() as Anthropic.Beta.BetaToolUnion[];
+  // (the family's risks only for an adult on their own phone: never offered at the kiosk)
+  const tools = anthropicTools(c) as Anthropic.Beta.BetaToolUnion[];
 
   const t0 = Date.now(), used: { name: string; ok: boolean; text: string }[] = [];
   let reply = "", model = MODEL, tokensIn = 0, tokensOut = 0, error: string | null = null, changed = false;

@@ -174,6 +174,21 @@ Plus › **Cadeaux** (adultes seulement ; le kiosque ne les voit pas). Écran : 
   prévoit ou l'achète, Hestia en fait une copie cachée, et l'envie reste intacte chez elle. Les cadeaux ne passent pas
   par le journal, que toute la famille lit.
 
+## Risques de la famille (adultes)
+
+Le suivi des risques qui pèsent sur la famille sur 5 ans, avec la méthode, les données et la confidentialité décrites
+dans [RISKS.md](RISKS.md). Rien n'en paraît au kiosque ni dans les notifications.
+- **Claude et l'interphone** (outils `risques`, `risque_detail`, `risque_ajouter`, `risque_modifier`, `mesures`,
+  `mesure_ajouter`, `mesure_modifier`, `mesure_statut`, `lien_risques_enregistrer`, `risques_revue`, `risques_roue`,
+  `taxonomie_modifier`, `trousse`, `trousse_modifier`, `trousse_vers_courses`).
+  - On demande par exemple : « quels sont nos risques les plus lourds ? », « passe les testaments en cours », « qu'est-ce
+    qui manque à la trousse ? ».
+  - Seulement pour un adulte : par son connecteur Claude, ou par l'interphone de son téléphone. Jamais au kiosque.
+  - Le résumé du jour (`hestia_aujourdhui`) dit à un adulte combien de mesures sont en retard, sans détail.
+- **Rappels discrets.** Une mesure à faire 7 jours avant son échéance, puis le jour même. La revue trimestrielle, le
+  premier dimanche de chaque trimestre.
+- **Les écrans** (matrice, roue, fiche, plan, corrélations, registre, trousse) arrivent dans une prochaine étape.
+
 ## Kiosque
 
 - En haut : l'heure, la date, la météo du moment, « Qui est là ? », la semaine (flèches).
