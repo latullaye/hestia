@@ -22,6 +22,9 @@ export const ZONE_LABEL: Record<Zone, string> = { faible: "Faible", modere: "Mod
 export const STATUS_LABEL: Record<MitigationStatus, string> = { en_place: "En place", en_cours: "En cours", a_faire: "À faire", abandonnee: "Abandonnée" };
 export const P_LABEL = ["", "Rare", "Peu probable", "Possible", "Probable", "Quasi certain"];
 export const I_LABEL = ["", "Négligeable", "Mineur", "Modéré", "Majeur", "Critique"];
+// The marks of the scales (5 years), shown beside the rating
+export const P_HINT = ["", "moins de 5 %", "5 à 20 %", "20 à 50 %", "50 à 80 %", "plus de 80 %"];
+export const I_HINT = ["", "moins de 5 k$, simple désagrément", "5 à 25 k$, absorbable", "25 à 100 k$ ou plusieurs mois de stress", "100 à 300 k$, change le plan de vie", "plus de 300 k$ ou irréversible"];
 
 const COUNTED: Record<View, MitigationStatus[]> = { brut: [], actuel: ["en_place"], cible: ["en_place", "en_cours", "a_faire"] };
 const CONTAGION_WEIGHT: Record<number, number> = { 1: 0.25, 2: 0.5, 3: 0.75 };

@@ -665,3 +665,15 @@ button.link { background: none; border: 0; padding: 4px 8px; margin: -4px 0; min
 @media (prefers-reduced-motion: reduce) { .risk-wheel path { transition: none; } }
 .risks .seg { overflow-x: auto; scrollbar-width: none; } .risks .seg::-webkit-scrollbar { display: none; }
 .risks .seg button { flex: 1 0 auto; }
+/* The rating's scale: 1 to 5, each with its name and its mark */
+.risk-scales { display: grid; gap: 12px; }
+@media (min-width: 700px) { .risk-scales { grid-template-columns: 1fr 1fr; } .risk-aside .risk-scales { grid-template-columns: 1fr; } }
+.risk-scale { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.risk-scale button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.risk-scale button:first-child { border-top: 0; }
+.risk-scale button b { font-family: var(--font-display); width: 22px; text-align: center; color: var(--muted); }
+.risk-scale button.on { background: var(--accent-soft); }
+.risk-scale button.on b, .risk-scale button.on .scale-name { color: var(--accent); font-weight: 700; }
+.link-pick { flex: 1 1 100%; min-width: 0; }
+.risk-add-measure { border-top: 1px solid var(--line); }
+details.card > summary { cursor: pointer; list-style: revert; }
