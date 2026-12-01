@@ -1,8 +1,8 @@
 // The sheet of one risk: its scores from Brut to Cible (and adjusted, with the reasons), what can be changed, its
 // measures and their effect, its links, its history. A side panel on a computer, a full sheet on a phone.
-import { Minus, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { type MitigationStatus, I_LABEL, P_LABEL, STATUS_LABEL, mitigationCode, riskCode, score } from "@shared/risks.ts";
+import { type MitigationStatus, I_HINT, I_LABEL, P_HINT, P_LABEL, STATUS_LABEL, ZONE_LABEL, mitigationCode, riskCode, score, zoneOf } from "@shared/risks.ts";
 import { Field, Segmented, Sheet, toast } from "./ui";
 import { type RiskModel, RiskScores, familyLabel } from "../lib/risks";
 import { useHousehold } from "../lib/hooks";
@@ -12,15 +12,31 @@ import type { Risk, RiskLink } from "../lib/types";
 
 type R = Risk & { code: number };
 
-function Stepper({ label, value, onChange, hint }: { label: string; value: number; onChange: (n: number) => void; hint: string }) {
+// A rating with its whole scale in view: 1 to 5, each with its name and its mark
+function Scale({ label, value, onChange, names, hints }: { label: string; value: number; onChange: (n: number) => void; names: string[]; hints: string[] }) {
   return (
-    <Field label={label} hint={hint}>
-      <div className="row" style={{ gap: 8 }}>
-        <button type="button" className="btn step" disabled={value <= 1} onClick={() => onChange(value - 1)} aria-label={`${label} moins un`}><Minus /></button>
-        <b className="num" style={{ minWidth: 28, textAlign: "center", fontSize: "1.3rem" }}>{value}</b>
-        <button type="button" className="btn step" disabled={value >= 5} onClick={() => onChange(value + 1)} aria-label={`${label} plus un`}><Plus /></button>
+    <div className="field">
+      <span className="label">{label}</span>
+      <div className="risk-scale" role="radiogroup" aria-label={label}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={n === value} className={n === value ? "on" : ""} onClick={() => onChange(n)}>
+            <b>{n}</b><span className="grow col" style={{ gap: 0 }}><span className="scale-name">{names[n]}</span><span className="small muted">{hints[n]}</span></span>
+          </button>
+        ))}
       </div>
-    </Field>
+    </div>
+  );
+}
+export function Rating({ p, i, onP, onI }: { p: number; i: number; onP: (n: number) => void; onI: (n: number) => void }) {
+  return (
+    <>
+      <div className="risk-scales">
+        <Scale label="Probabilité brute (sur 5 ans)" value={p} onChange={onP} names={P_LABEL} hints={P_HINT} />
+        <Scale label="Impact brut" value={i} onChange={onI} names={I_LABEL} hints={I_HINT} />
+      </div>
+      <p className="small" style={{ margin: 0 }}>Score brut : {p} × {i} = <span className={`zone-badge z-${zoneOf(p * i)}`}>{p * i} · {ZONE_LABEL[zoneOf(p * i)]}</span>
+        <span className="muted"> · sans aucune mesure</span></p>
+    </>
   );
 }
 const DELTAS = [{ value: "0", label: "0" }, { value: "-1", label: "−1" }, { value: "-2", label: "−2" }];
@@ -37,21 +53,10 @@ export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; 
       <RiskScores m={m} id={risk.id} />
       {adj && adj.reasons.length > 0 && <ul className="risk-reasons">{adj.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
       {risk.archived && <p className="tag warn" style={{ alignSelf: "flex-start" }}>Archivé</p>}
-      <Field label="Titre"><input className="input" defaultValue={risk.title} key={`t${risk.id}`} onBlur={(e) => e.target.value.trim() && e.target.value !== risk.title && save({ title: e.target.value.trim() })} /></Field>
-      <Field label="Sous-catégorie">
-        <select className="input" value={risk.subcategory_id} onChange={(e) => save({ subcategory_id: e.target.value })}>
-          {m.families.map((f) => <optgroup key={f.id} label={f.title}>{m.subcategories.filter((s) => s.family_id === f.id).map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}</optgroup>)}
-        </select>
-      </Field>
-      <div className="row" style={{ gap: 16, flexWrap: "wrap" }}>
-        <Stepper label="Probabilité brute" value={risk.p_gross} onChange={(n) => save({ p_gross: n })} hint={P_LABEL[risk.p_gross]} />
-        <Stepper label="Impact brut" value={risk.i_gross} onChange={(n) => save({ i_gross: n })} hint={I_LABEL[risk.i_gross]} />
-      </div>
-      <Field label="Description"><textarea className="input" rows={4} defaultValue={risk.description ?? ""} key={`d${risk.id}`} onBlur={(e) => e.target.value !== (risk.description ?? "") && save({ description: e.target.value.trim() || null })} /></Field>
-      <Field label="À préciser"><textarea className="input" rows={2} defaultValue={risk.open_questions ?? ""} key={`q${risk.id}`} onBlur={(e) => e.target.value !== (risk.open_questions ?? "") && save({ open_questions: e.target.value.trim() || null })} /></Field>
-
       <div className="card flush list">
-        <div className="head"><span className="label">Mesures liées</span></div>
+        <div className="head row" style={{ gap: 8 }}><span className="label grow">Mesures de mitigation ({effects.length})</span>
+          <span className="tiny muted">{effects.filter(({ x }) => x.status === "en_place").length} en place</span></div>
+        {!effects.length && <div className="small muted">Aucune mesure ne protège encore ce risque.</div>}
         {effects.map(({ e, x }) => {
           const alsoFor = m.effectRows.filter((y) => y.mitigation_id === x.id && y.risk_id !== risk.id).map((y) => m.riskById.get(y.risk_id)?.code).filter(Boolean);
           return (
@@ -63,9 +68,9 @@ export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; 
                 </select>
               </div>
               <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-                <span className="small muted">P</span><Segmented value={String(e.delta_p)} onChange={(v) => store.put("risk_mitigation_effects", { ...e, delta_p: Number(v) })} options={DELTAS} />
+                <span className="small muted">Effet · P</span><Segmented value={String(e.delta_p)} onChange={(v) => store.put("risk_mitigation_effects", { ...e, delta_p: Number(v) })} options={DELTAS} />
                 <span className="small muted">I</span><Segmented value={String(e.delta_i)} onChange={(v) => store.put("risk_mitigation_effects", { ...e, delta_i: Number(v) })} options={DELTAS} />
-                <button type="button" className="icon-btn plain" aria-label="Retirer le lien avec cette mesure" onClick={() => store.remove("risk_mitigation_effects", e.id)}><X /></button>
+                <button type="button" className="btn small" onClick={() => { store.remove("risk_mitigation_effects", e.id); toast(`${mitigationCode(x.code ?? 0)} ne protège plus ce risque`); }}>Retirer</button>
               </div>
               {alsoFor.length > 0 && <span className="tiny muted">Protège aussi {alsoFor.map((c) => riskCode(c!)).join(", ")}</span>}
             </div>
@@ -73,6 +78,25 @@ export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; 
         })}
         <AddMeasure m={m} riskId={risk.id} />
       </div>
+
+      <div className="card col" style={{ gap: 10 }}>
+        <span className="label">Cotation</span>
+        <Rating p={risk.p_gross} i={risk.i_gross} onP={(n) => save({ p_gross: n })} onI={(n) => save({ i_gross: n })} />
+      </div>
+      <details className="card" open={!risk.description}>
+        <summary className="label">Détails</summary>
+        <div className="col" style={{ gap: 12, marginTop: 10, alignItems: "stretch" }}>
+      <Field label="Titre"><input className="input" defaultValue={risk.title} key={`t${risk.id}`} onBlur={(e) => e.target.value.trim() && e.target.value !== risk.title && save({ title: e.target.value.trim() })} /></Field>
+      <Field label="Sous-catégorie">
+        <select className="input" value={risk.subcategory_id} onChange={(e) => save({ subcategory_id: e.target.value })}>
+          {m.families.map((f) => <optgroup key={f.id} label={f.title}>{m.subcategories.filter((s) => s.family_id === f.id).map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}</optgroup>)}
+        </select>
+      </Field>
+      <Field label="Description"><textarea className="input" rows={4} defaultValue={risk.description ?? ""} key={`d${risk.id}`} onBlur={(e) => e.target.value !== (risk.description ?? "") && save({ description: e.target.value.trim() || null })} /></Field>
+      <Field label="À préciser"><textarea className="input" rows={2} defaultValue={risk.open_questions ?? ""} key={`q${risk.id}`} onBlur={(e) => e.target.value !== (risk.open_questions ?? "") && save({ open_questions: e.target.value.trim() || null })} /></Field>
+
+        </div>
+      </details>
 
       <div className="card flush list">
         <div className="head"><span className="label">Corrélations</span></div>
@@ -99,26 +123,38 @@ export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; 
   return <Sheet title={title} onClose={onClose}>{body}</Sheet>;
 }
 
+// Add a measure to this risk: one already in the plan, or a new one; with its effect here (P and I: 0, −1, −2)
 function AddMeasure({ m, riskId }: { m: RiskModel; riskId: string }) {
-  const [pick, setPick] = useState(""), [title, setTitle] = useState("");
+  const [pick, setPick] = useState(""), [title, setTitle] = useState(""), [dp, setDp] = useState("0"), [di, setDi] = useState("-1");
   const linked = new Set(m.effectRows.filter((e) => e.risk_id === riskId).map((e) => e.mitigation_id));
   const choices = m.mitigationRows.filter((x) => !linked.has(x.id)).sort((a, b) => (a.code ?? 0) - (b.code ?? 0));
+  const ready = pick === "new" ? !!title.trim() : !!pick;
+  const add = () => {
+    let id = pick;
+    if (pick === "new") {
+      id = store.put("risk_mitigations", { code: Math.max(0, ...m.mitigationRows.map((y) => y.code ?? 0)) + 1, title: title.trim(), description: null, status: "a_faire",
+        owner_ids: [], due_date: null, is_reserve: false, cost_estimate: null, note: null, chore_occurrence_id: null }).id;
+    }
+    store.put("risk_mitigation_effects", { mitigation_id: id, risk_id: riskId, delta_p: Number(dp), delta_i: Number(di) });
+    setPick(""); setTitle(""); setDp("0"); setDi("-1");
+  };
   return (
-    <div className="col" style={{ alignItems: "stretch", gap: 8 }}>
-      <div className="row" style={{ gap: 8 }}>
-        <select className="input grow" value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Lier une mesure existante">
-          <option value="">Lier une mesure existante…</option>
-          {choices.map((x) => <option key={x.id} value={x.id}>{mitigationCode(x.code ?? 0)} · {x.title}</option>)}
-        </select>
-        <button className="btn small" disabled={!pick} onClick={() => { store.put("risk_mitigation_effects", { mitigation_id: pick, risk_id: riskId, delta_p: 0, delta_i: -1 }); setPick(""); }}>Lier</button>
-      </div>
-      <div className="row" style={{ gap: 8 }}>
-        <input className="input grow" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Nouvelle mesure" />
-        <button className="btn small" disabled={!title.trim()} onClick={() => {
-          const x = store.put("risk_mitigations", { code: Math.max(0, ...m.mitigationRows.map((y) => y.code ?? 0)) + 1, title: title.trim(), description: null, status: "a_faire", owner_ids: [], due_date: null, is_reserve: false, cost_estimate: null, note: null, chore_occurrence_id: null });
-          store.put("risk_mitigation_effects", { mitigation_id: x.id, risk_id: riskId, delta_p: 0, delta_i: -1 }); setTitle("");
-        }}>Ajouter</button>
-      </div>
+    <div className="col risk-add-measure" style={{ alignItems: "stretch", gap: 8 }}>
+      <span className="small" style={{ fontWeight: 700 }}>Ajouter une mesure</span>
+      <select className="input" value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Mesure à ajouter">
+        <option value="">Choisir une mesure du plan…</option>
+        <option value="new">Nouvelle mesure…</option>
+        {choices.map((x) => <option key={x.id} value={x.id}>{mitigationCode(x.code ?? 0)} · {x.title} ({STATUS_LABEL[x.status].toLowerCase()})</option>)}
+      </select>
+      {pick === "new" && <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Titre de la nouvelle mesure (à faire)" autoFocus />}
+      {pick && (
+        <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+          <span className="small muted">Effet · P</span><Segmented value={dp} onChange={setDp} options={DELTAS} />
+          <span className="small muted">I</span><Segmented value={di} onChange={setDi} options={DELTAS} />
+          <button className="btn small primary" disabled={!ready} onClick={add}><Plus />Ajouter</button>
+        </div>
+      )}
+      {pick && <span className="tiny muted">Prévention : baisse la probabilité (P). Protection : baisse l'impact (I). Les deux à 0 : un prérequis.</span>}
     </div>
   );
 }
@@ -151,11 +187,11 @@ export function AddLink({ m, self, others }: { m: RiskModel; self?: string; othe
   return (
     <div className="col" style={{ alignItems: "stretch", gap: 8 }}>
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-        {!self && <select className="input grow" value={a} onChange={(e) => setA(e.target.value)} aria-label="Risque A"><option value="">Risque A…</option>{all.map((r) => <option key={r.id} value={r.id}>{riskCode(r.code)} · {r.title}</option>)}</select>}
+        {!self && <select className="input grow link-pick" value={a} onChange={(e) => setA(e.target.value)} aria-label="Risque A"><option value="">Risque A…</option>{all.map((r) => <option key={r.id} value={r.id}>{riskCode(r.code)} · {r.title}</option>)}</select>}
         <select className="input compact" value={kind} onChange={(e) => setKind(e.target.value as RiskLink["kind"])} aria-label="Type">
           <option value="contagion">Contagion</option><option value="aggravation">{self ? "Aggrave" : "Aggravation (A → B)"}</option><option value="couverture">Couverture</option>
         </select>
-        <select className="input grow" value={b} onChange={(e) => setB(e.target.value)} aria-label="Risque lié"><option value="">{self ? "Avec le risque…" : "Risque B…"}</option>{all.filter((r) => r.id !== a).map((r) => <option key={r.id} value={r.id}>{riskCode(r.code)} · {r.title}</option>)}</select>
+        <select className="input grow link-pick" value={b} onChange={(e) => setB(e.target.value)} aria-label="Risque lié"><option value="">{self ? "Avec le risque…" : "Risque B…"}</option>{all.filter((r) => r.id !== a).map((r) => <option key={r.id} value={r.id}>{riskCode(r.code)} · {r.title}</option>)}</select>
         {kind !== "couverture" && <Segmented value={strength} onChange={setStrength} options={[{ value: "1", label: "1" }, { value: "2", label: "2" }, { value: "3", label: "3" }]} />}
         <button className="btn small" disabled={!a || !b} onClick={add}>Lier</button>
       </div>
@@ -200,11 +236,7 @@ export function NewRiskSheet({ m, onClose, onCreated }: { m: RiskModel; onClose:
           {m.families.map((f) => <optgroup key={f.id} label={f.title}>{m.subcategories.filter((s) => s.family_id === f.id).map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}</optgroup>)}
         </select>
       </Field>
-      <div className="row" style={{ gap: 16, flexWrap: "wrap" }}>
-        <Stepper label="Probabilité (5 ans)" value={p} onChange={setP} hint={P_LABEL[p]} />
-        <Stepper label="Impact" value={i} onChange={setI} hint={I_LABEL[i]} />
-      </div>
-      <p className="small muted" style={{ margin: 0 }}>Cotes brutes : sans aucune mesure. Score {p * i}.</p>
+      <Rating p={p} i={i} onP={setP} onI={setI} />
     </Sheet>
   );
 }
