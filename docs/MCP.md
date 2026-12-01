@@ -57,6 +57,15 @@ L'adresse donne accès aux données de la famille : la traiter comme un mot de p
 | `decompte_enregistrer` | Ajoute, modifie ou retire un décompte. |
 | `journal` | Qui a fait quoi : par domaine, action, personne, mots, période. |
 | `trajets` | Les trajets « Je rentre » d'une personne : prévenu, parti, annoncé, arrivé, durée et écart ; médianes de la période et par mois. |
+| `risques` | Les risques de la famille et leurs scores (vue brut, actuel ou cible, ajustée ou non, par famille). Adultes seulement ([RISKS.md](RISKS.md)). |
+| `risque_detail` | Un risque : description, scores des six vues et raisons, mesures, liens. |
+| `risque_ajouter`, `risque_modifier` | Ajoute ou change un risque (titre, sous-catégorie, cotes brutes, à préciser, archiver). |
+| `mesures` | Le plan de mitigation, par statut et par gain ; filtres statut, responsable, en retard. |
+| `mesure_ajouter`, `mesure_modifier`, `mesure_statut` | Ajoute ou change une mesure et ses effets ; un statut, avec l'effet sur l'exposition. |
+| `lien_risques_enregistrer` | Contagion, aggravation ou couverture entre deux risques. |
+| `risques_revue` | Enregistre une revue (instantané) et dit l'évolution. |
+| `risques_roue`, `taxonomie_modifier` | La taxonomie avec ses expositions ; ajouter, renommer, réordonner, archiver. |
+| `trousse`, `trousse_modifier`, `trousse_vers_courses` | La trousse d'autonomie : ce qui manque, la mettre à jour, l'envoyer aux courses. |
 
 Règles communes : rien n'est supprimé pour de bon ; l'icône d'une tâche, d'une liste ou d'un décompte (« icone ») est un
 nom de la liste partagée (`cat`, `trash`, `umbrella`…), jamais un emoji ; les personnes se désignent par leur prénom (ou « moi », « tous »,

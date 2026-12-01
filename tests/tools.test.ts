@@ -3,7 +3,7 @@
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadMembers, makeDb, type Db } from "../supabase/functions/_shared/db.ts";
-import { anthropicTools, instructions, runTool, tools, type Ctx } from "../supabase/functions/_shared/registry.ts";
+import { anthropicTools, instructions, runTool, tools, toolsFor, type Ctx } from "../supabase/functions/_shared/registry.ts";
 import { act, buttons, type Shown } from "../supabase/functions/_shared/notify-actions.ts";
 import { addDays, partsIn } from "../supabase/functions/_shared/time.ts";
 
@@ -251,6 +251,65 @@ describe("trips home", () => {
     expect(await ok(c, "trajets", { qui: "Sam" })).toContain("## Trajets de Sam");
     expect((await run(kiosk, "trajets")).error).toBe(true); // whose?
     expect(await ok(c, "trajets")).toContain("Aucun trajet d'Alex");
+  });
+});
+
+describe("the family's risks", () => {
+  const atKiosk = () => ({ ...c, via: "intercom" as const, place: "kiosk" as const });
+  it("are for an adult, never at the kiosk", async () => {
+    expect(toolsFor(c).some((t) => t.name === "risques")).toBe(true);
+    expect(toolsFor(sam).some((t) => t.name === "risques")).toBe(true);     // an adult on their phone
+    expect(anthropicTools(atKiosk()).some((t) => t.name === "risques")).toBe(false); // an adult picked on the kiosk
+    expect(anthropicTools(kiosk).some((t) => t.name.startsWith("risque") || t.name.startsWith("trousse") || t.name.startsWith("mesure"))).toBe(false);
+    const r = await run(atKiosk(), "risques");
+    expect([r.error, r.text]).toEqual([true, "Cet outil n'est pas disponible ici."]);
+    expect(await instructions(kiosk)).not.toContain("Risques de la famille");
+  });
+  it("list, add and detail risks with the shared engine", async () => {
+    expect(await ok(c, "risques")).toContain("R1 · Panne prolongée en hiver");
+    expect(await ok(c, "risque_ajouter", { titre: "Hameçonnage", sous_categorie: "num.fraude", p: 3, i: 2 })).toContain("R3 · Hameçonnage");
+    expect(await ok(sam, "risque_modifier", { risque: "R3", p: 4 })).toContain("Score actuel : 6 → 8");
+    const detail = await ok(c, "risque_detail", { risque: "panne" });
+    for (const part of ["## R1 · Panne prolongée en hiver", "Société et infrastructures › Énergie", "- Actuel ajusté :", "M1 · Trousse de 10 jours", "↔".length ? "contagion R2" : ""]) expect(detail).toContain(part);
+    expect(await ok(c, "risques", { categorie: "Numérique", vue: "brut" })).toContain("exposition 8");
+  });
+  it("plan measures: gain, status, effects, links", async () => {
+    expect(await ok(c, "mesure_ajouter", { titre: "Clé de sécurité", responsables: ["nous deux"], echeance: addDays(today, -3), effets: [{ risque: "R3", p: -2 }] }))
+      .toContain("M2 · Clé de sécurité (gain -4");
+    const plan = await ok(c, "mesures", { en_retard: true });
+    expect(plan).toContain("M2 · Clé de sécurité — À faire · gain -4");
+    expect(plan).toContain("(en retard)");
+    expect(await ok(sam, "mesure_statut", { mesure: "M2", statut: "en_place" })).toMatch(/Exposition actuelle (\d+) → (\d+) \(-4\)/);
+    expect(await ok(c, "mesure_modifier", { mesure: "clé", retirer_effets: ["R3"] })).toContain("Exposition actuelle");
+    expect(await ok(c, "lien_risques_enregistrer", { risque_a: "R3", risque_b: "R1", type: "aggravation", force: 2, raison: "un compte volé retarde tout" })).toContain("R3 aggrave R1");
+    expect(await ok(c, "lien_risques_enregistrer", { risque_a: "R3", risque_b: "R1", type: "aggravation", retirer: true })).toContain("Lien retiré");
+  });
+  it("keep reviews and the taxonomy", async () => {
+    expect(await ok(c, "risques_revue", { note: "première" })).toContain("C'est la première revue");
+    const second = await ok(c, "risques_revue");
+    expect(second, second).toMatch(/Depuis la revue du .+ : actuel \d+ → \d+/);
+    const wheel = await ok(c, "risques_roue");
+    expect(wheel).toContain("**Numérique** [num]");
+    expect(wheel).toContain("Fraude et paiements [num.fraude] : 1");
+    expect(await ok(c, "taxonomie_modifier", { niveau: "sous_categorie", action: "ajouter", cle: "num.vie_privee", titre: "Vie privée" })).toContain("Ajouté");
+    const no = await run(c, "taxonomie_modifier", { niveau: "sous_categorie", action: "archiver", cle: "num.fraude" });
+    expect([no.error, no.text]).toEqual([true, "Fraude et paiements contient encore des risques actifs : déplace-les ou archive-les d'abord."]);
+  });
+  it("keep the kit, and send what is missing to the shopping once", async () => {
+    expect(await ok(c, "trousse")).toContain("La trousse est vide");
+    expect(await ok(c, "trousse_modifier", { article: "Eau embouteillée", ajouter: true, type: "eau", cible: 120, en_stock: 40, unite: "L" })).toContain("Ajouté à la trousse");
+    expect(await ok(c, "trousse_modifier", { article: "Réchaud au butane", ajouter: true, type: "energie", cible: 1 })).toContain("extérieur seulement");
+    expect(await ok(c, "trousse")).toContain("Eau · Eau embouteillée : 40 sur 120 L");
+    expect(await ok(c, "trousse_vers_courses", { liste: "Épicerie" })).toContain("Eau embouteillée (80 L (trousse)) → Épicerie");
+    const again = await ok(c, "trousse_vers_courses", { liste: "Épicerie" });
+    expect(again, again).toContain("déjà sur la liste");
+  });
+  it("keep their lines of the journal and the overview for the adults", async () => {
+    expect(await ok(c, "journal", { texte: "Hameçonnage", jours: 2 })).toContain("« Hameçonnage »");
+    expect(await ok(kiosk, "journal", { texte: "Hameçonnage", jours: 2 })).toBe("Rien au journal pour ces critères.");
+    await ok(c, "mesure_ajouter", { titre: "Testaments", echeance: addDays(today, -1) });
+    expect(await ok(c, "hestia_aujourdhui")).toContain("Plan des risques : 1 mesure en retard.");
+    expect(await ok(kiosk, "hestia_aujourdhui")).not.toContain("Plan des risques");
   });
 });
 

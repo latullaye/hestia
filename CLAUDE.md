@@ -56,6 +56,7 @@ supabase/
   functions/_shared/      code commun aux fonctions ET à l'app (sans dépendance à Deno, sauf runtime.ts)
     tools*.ts, registry.ts  les outils de Claude (MCP + interphone)
     trips.ts              les chiffres des trajets (écran « Mes trajets » et outil trajets)
+    risks.ts, tools-risks.ts  le moteur des risques de la famille et ses outils (adultes seulement, docs/RISKS.md)
     gcal*.ts, calendar-codec.ts  le miroir Google Agenda
     schedule.ts           rythmes des tâches (même règle que private.chore_matches en SQL)
   functions/mcp|intercom|gcal-sync|notify|location|poster/   les six points d'entrée
@@ -85,6 +86,8 @@ docs/                     la documentation
 - Créer un formateur `Intl` (ou appeler `toLocaleDateString`/`toLocaleTimeString` avec des options) est lent : le kiosque
   en faisait des milliers par rendu, ce qui figeait les balayages sur tablette. Pour les dates et heures affichées en
   boucle, passer par `partsIn`, `fmtDay`, `fmtTime` (`_shared/time.ts`), qui gardent leurs formateurs.
+- Un outil marqué `adults` (les risques) n'est proposé qu'à un adulte, jamais au kiosque (`toolsFor`, `Ctx.place`). Une
+  nouvelle table de données sensibles s'ajoute à `private.adults_only_entity` (journal) et prend `private.setup_adult_table`.
 - L'interphone utilise `claude-opus-5-5` par défaut (secret `HESTIA_MODEL` pour changer), effort `low`, avec repli côté
   serveur (`fallbacks: "default"`).
 
