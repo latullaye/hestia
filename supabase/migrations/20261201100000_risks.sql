@@ -175,9 +175,13 @@ create or replace function private.risk_code() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if tg_op = 'UPDATE' then new.code := coalesce(new.code, old.code); return new; end if;
-  if new.code is null then
-    if tg_table_name = 'risks' then new.code := (select coalesce(max(code), 0) + 1 from public.risks);
-    else new.code := (select coalesce(max(code), 0) + 1 from public.risk_mitigations); end if;
+  -- A phone gives the next code it knows; if another phone took it meanwhile, the server gives the next free one
+  if tg_table_name = 'risks' then
+    if new.code is null or exists (select 1 from public.risks r where r.code = new.code and r.id <> new.id) then
+      new.code := (select coalesce(max(code), 0) + 1 from public.risks);
+    end if;
+  elsif new.code is null or exists (select 1 from public.risk_mitigations x where x.code = new.code and x.id <> new.id) then
+    new.code := (select coalesce(max(code), 0) + 1 from public.risk_mitigations);
   end if;
   return new;
 end $$;
