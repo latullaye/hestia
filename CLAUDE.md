@@ -86,6 +86,9 @@ docs/                     la documentation
 - Créer un formateur `Intl` (ou appeler `toLocaleDateString`/`toLocaleTimeString` avec des options) est lent : le kiosque
   en faisait des milliers par rendu, ce qui figeait les balayages sur tablette. Pour les dates et heures affichées en
   boucle, passer par `partsIn`, `fmtDay`, `fmtTime` (`_shared/time.ts`), qui gardent leurs formateurs.
+- Un nouvel écran se vérifie aussi sur ordinateur (1024 px et plus) : barre latérale au lieu des onglets, `page desk-wide`
+  pour un écran qui gagne à s'étaler, `days-grid` pour une liste de jours, `useDesktop()` (`src/lib/desktop.ts`) si le
+  contenu change (docs/FEATURES.md, « Sur ordinateur »).
 - Un outil marqué `adults` (les risques) n'est proposé qu'à un adulte, jamais au kiosque (`toolsFor`, `Ctx.place`). Une
   nouvelle table de données sensibles s'ajoute à `private.adults_only_entity` (journal) et prend `private.setup_adult_table`.
 - L'interphone utilise `claude-opus-5-5` par défaut (secret `HESTIA_MODEL` pour changer), effort `low`, avec repli côté
