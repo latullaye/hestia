@@ -9,6 +9,7 @@ import { Empty, Field, MemberChips, Segmented, Sheet, toast } from "../component
 import { useHousehold, useMembers, useTable, useToday } from "../lib/hooks";
 import { addDays } from "../lib/domain";
 import { Kpi, type RiskModel } from "../lib/risks";
+import { useDesktop } from "../lib/desktop";
 import { store } from "../lib/store";
 import type { RiskMitigation } from "../lib/types";
 
@@ -17,7 +18,7 @@ type Due = "all" | "late" | "30";
 const fx = (p: number, i: number) => [p ? `P ${p}` : "", i ? `I ${i}` : ""].filter(Boolean).join(" ") || "prérequis";
 
 export function RiskPlan({ m, onOpen }: { m: RiskModel; onOpen: (code: number) => void }) {
-  const { tz } = useHousehold(), today = useToday(tz), members = useMembers(), occurrences = useTable("chore_occurrences");
+  const { tz } = useHousehold(), today = useToday(tz), members = useMembers(), occurrences = useTable("chore_occurrences"), desk = useDesktop();
   const [status, setStatus] = useState<MitigationStatus | "all">("all"), [who, setWho] = useState<string[]>([]), [due, setDue] = useState<Due>("all");
   const [editing, setEditing] = useState<RiskMitigation | "new" | null>(null);
   const late = (x: RiskMitigation) => !!x.due_date && x.due_date < today && (x.status === "a_faire" || x.status === "en_cours");
@@ -39,28 +40,8 @@ export function RiskPlan({ m, onOpen }: { m: RiskModel; onOpen: (code: number) =
     toast("Tâche créée");
   };
 
-  return (
-    <>
-      <div className="card kpis">
-        <Kpi label="En place" value={inPlace} /><Kpi label="Restantes" value={m.mitigationRows.filter((x) => x.status === "a_faire" || x.status === "en_cours").length} />
-        <Kpi label="Exposition" value={`${now} → ${target}`} hint="actuelle → cible" />
-      </div>
-      {doneChores.map((x) => (
-        <div key={x.id} className="card row" style={{ gap: 10 }}>
-          <span className="grow small">La tâche de <b>{mitigationCode(x.code ?? 0)} · {x.title}</b> est faite. Passer la mesure en place ?</span>
-          <button className="btn small primary" onClick={() => store.put("risk_mitigations", { ...x, status: "en_place" })}>En place</button>
-        </div>
-      ))}
-      <Segmented value={status} onChange={setStatus} options={[{ value: "all", label: "Toutes" }, ...ORDER.map((s) => ({ value: s, label: STATUS_LABEL[s] }))]} />
-      <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-        <MemberChips value={who} onChange={setWho} options={members.adults} none="Tous" />
-        <Segmented value={due} onChange={setDue} options={[{ value: "all", label: "Toute échéance" }, { value: "late", label: "En retard" }, { value: "30", label: "30 jours" }]} />
-      </div>
-      <button className="btn" onClick={() => setEditing("new")}><Plus />Ajouter une mesure</button>
-      {!cards.length && <Empty>Aucune mesure pour ces filtres.</Empty>}
-      <div className="risk-cards">
-        {cards.map((x) => {
-          const g = gains.get(x.id) ?? 0, mine = m.effectRows.filter((e) => e.mitigation_id === x.id);
+  const card = (x: RiskMitigation) => {
+    const g = gains.get(x.id) ?? 0, mine = m.effectRows.filter((e) => e.mitigation_id === x.id);
           return (
             <div key={x.id} className={`card col risk-plan-card s-${x.status}`} style={{ gap: 8 }}>
               <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
@@ -81,8 +62,41 @@ export function RiskPlan({ m, onOpen }: { m: RiskModel; onOpen: (code: number) =
               </div>
             </div>
           );
-        })}
+
+  };
+  return (
+    <>
+      <div className="card kpis">
+        <Kpi label="En place" value={inPlace} /><Kpi label="Restantes" value={m.mitigationRows.filter((x) => x.status === "a_faire" || x.status === "en_cours").length} />
+        <Kpi label="Exposition" value={`${now} → ${target}`} hint="actuelle → cible" />
       </div>
+      {doneChores.map((x) => (
+        <div key={x.id} className="card row" style={{ gap: 10 }}>
+          <span className="grow small">La tâche de <b>{mitigationCode(x.code ?? 0)} · {x.title}</b> est faite. Passer la mesure en place ?</span>
+          <button className="btn small primary" onClick={() => store.put("risk_mitigations", { ...x, status: "en_place" })}>En place</button>
+        </div>
+      ))}
+      <Segmented value={status} onChange={setStatus} options={[{ value: "all", label: "Toutes" }, ...ORDER.map((s) => ({ value: s, label: STATUS_LABEL[s] }))]} />
+      <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+        <MemberChips value={who} onChange={setWho} options={members.adults} none="Tous" />
+        <Segmented value={due} onChange={setDue} options={[{ value: "all", label: "Toute échéance" }, { value: "late", label: "En retard" }, { value: "30", label: "30 jours" }]} />
+      </div>
+      <button className="btn" onClick={() => setEditing("new")}><Plus />Ajouter une mesure</button>
+      {!cards.length && <Empty>Aucune mesure pour ces filtres.</Empty>}
+      {desk && status === "all" ? (
+        <div className="risk-kanban">
+          {ORDER.map((st) => { const col = cards.filter((x) => x.status === st); return (
+            <div key={st} className="kanban-col">
+              <div className="kanban-head"><span className="label grow">{STATUS_LABEL[st]}</span><span className="tag">{col.length}</span></div>
+              {col.map(card)}
+              {!col.length && <span className="small muted">Aucune.</span>}
+            </div>); })}
+        </div>
+      ) : (
+      <div className="risk-cards">
+        {cards.map(card)}
+      </div>
+      )}
       {editing && <MeasureSheet m={m} x={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
     </>
   );

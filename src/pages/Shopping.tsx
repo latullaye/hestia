@@ -50,7 +50,7 @@ export function Shopping() {
   const left = items.filter((i) => i.needed).length;
 
   return (
-    <div className="page">
+    <div className="page desk-wide">
       <div className="top"><h1>Courses</h1><SyncPill /><button className="icon-btn" onClick={() => setManage(true)} aria-label="Organiser la liste"><Settings2 /></button></div>
       <div className="chips">{lists.map((l) => {
         const n = allItems.filter((i) => i.list_id === l.id && i.needed).length;
@@ -65,6 +65,7 @@ export function Shopping() {
       <div className="row"><span className="muted small grow">{left ? `${plural(left, "article")} à acheter` : "Rien à acheter"}</span>
         <button className={`chip small ${showAll ? "on" : ""}`} onClick={() => setShowAll(!showAll)}>Tous les articles</button></div>
 
+      <div className="shop-sections">
       {groups.map((g) => (
         <div key={g.section?.id ?? "none"} className="card flush list">
           <div className="head label">{g.section ? <><Glyph name={g.section.emoji} />{g.section.name}</> : "Sans rayon"}</div>
@@ -77,6 +78,7 @@ export function Shopping() {
           ))}
         </div>
       ))}
+      </div>
       {!groups.length && <Empty>{showAll ? "Cette liste est vide." : "Tout est acheté. Ajoute un article, ou affiche « Tous les articles » pour en remettre."}</Empty>}
       {justBought.length > 0 && !showAll && <button className="btn" onClick={() => setJustBought([])}><Undo2 />Masquer ce qui est coché</button>}
 

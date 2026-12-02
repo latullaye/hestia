@@ -49,7 +49,8 @@ export function Risks() {
   const body = tab === "matrice" ? <Matrix m={m} onOpen={setOpen} open={open} wide={wide} /> : tab === "roue" ? <RiskWheel m={m} onOpen={setOpen} />
     : tab === "plan" ? <RiskPlan m={m} onOpen={setOpen} /> : tab === "correlations" ? <RiskLinks m={m} onOpen={setOpen} wide={wide} />
     : tab === "registre" ? <Register m={m} onOpen={setOpen} /> : tab === "trousse" ? <RiskKit m={m} /> : <Overview m={m} onOpen={setOpen} />;
-  const sideBySide = wide && !!risk && (tab === "matrice" || tab === "registre" || tab === "correlations" || tab === undefined);
+  // On a computer, the risk sheet opens beside the screen (not over it), except beside the wheel, which has its own panel
+  const sideBySide = wide && !!risk && tab !== "roue" && tab !== "trousse";
   return (
     <div className={`page wide risks ${sideBySide ? "with-aside" : ""}`}>
       <div className="top"><h1 className="grow">Risques</h1><SyncPill /></div>
@@ -87,6 +88,7 @@ function Overview({ m, onOpen }: { m: RiskModel; onOpen: (code: number) => void 
         <span className="label">Par zone · vue {VIEW_LABEL[m.prefs.view].toLowerCase()}{adj ? " ajustée" : ""}</span>
         <div className="zone-row">{zones.map(({ z, n }) => <span key={z} className={`zone-badge z-${z}`}>{n} {ZONE_LABEL[z].toLowerCase()}{n > 1 && z !== "critique" ? "s" : ""}</span>)}</div>
       </div>
+      <div className="risk-overview">
       <div className="card flush list">
         <div className="head"><span className="label">Les plus lourds</span></div>
         {top.map((s) => { const r = m.riskById.get(s.id)!; return (
@@ -106,6 +108,7 @@ function Overview({ m, onOpen }: { m: RiskModel; onOpen: (code: number) => void 
           </button>)) : <div className="muted small">Rien d'urgent.</div>}
       </div>
       <History m={m} now={adj ? all.actuel_adj : all.actuel} />
+      </div>
     </>
   );
 }
@@ -185,7 +188,10 @@ function Register({ m, onOpen }: { m: RiskModel; onOpen: (code: number) => void 
   const [adding, setAdding] = useState(false), [review, setReview] = useState(false), [importing, setImporting] = useState(false);
   const views = useMemo(() => ({ brut: score(m.data, "brut"), actuel: score(m.data, "actuel"), cible: score(m.data, "cible"), adj: score(m.data, m.prefs.view, true) }), [m.data, m.prefs.view]);
   const at = (k: keyof typeof views, id: string) => views[k].find((s) => s.id === id)!;
-  const rows = m.active.filter((r) => m.shown(r)).map((r) => {
+  const [q, setQ] = useState("");
+  const words = q.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\s+/).filter(Boolean);
+  const hit = (r: { code: number; title: string; description: string | null }) => { const t = `r${r.code} ${r.title} ${r.description ?? ""}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); return words.every((w) => t.includes(w)); };
+  const rows = m.active.filter((r) => m.shown(r) && hit(r)).map((r) => {
     const mine = m.effectRows.filter((e) => e.risk_id === r.id).map((e) => m.mitigationRows.find((x) => x.id === e.mitigation_id)).filter(Boolean);
     return { r, brut: at("brut", r.id), actuel: at("actuel", r.id), cible: at("cible", r.id), adj: at("adj", r.id), placed: mine.filter((x) => x!.status === "en_place").length, of: mine.length };
   }).sort((a, b) => {
@@ -200,6 +206,7 @@ function Register({ m, onOpen }: { m: RiskModel; onOpen: (code: number) => void 
         <button className="btn" onClick={() => setAdding(true)}><Plus />Ajouter un risque</button>
         <button className="btn" onClick={() => { void navigator.clipboard.writeText(JSON.stringify(exportRegister(m), null, 1)).then(() => toast("Données copiées")); }}>Copier les données</button>
         <button className="btn" onClick={() => setImporting(true)}>Importer</button>
+        <input className="input grow risk-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un risque (titre, code, description)" aria-label="Chercher un risque" />
       </div>
       <div className="card flush risk-register">
         <table>

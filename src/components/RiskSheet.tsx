@@ -45,6 +45,13 @@ export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; 
   const [confirm, setConfirm] = useState(false), [editing, setEditing] = useState<RiskMitigation | null>(null);
   const { tz } = useHousehold(), today = useToday(tz), members = useMembers();
   const save = (patch: Partial<Risk>) => store.put("risks", { ...risk, ...patch });
+  // Beside the screen on a computer: Escape closes it, as the sheet does on a phone
+  useEffect(() => {
+    if (!aside) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [aside, onClose]);
   const adj = score(m.data, m.prefs.view, true).find((s) => s.id === risk.id);
   const effects = m.effectRows.filter((e) => e.risk_id === risk.id).map((e) => ({ e, x: m.mitigationRows.find((y) => y.id === e.mitigation_id)! })).filter((y) => y.x);
   const links = m.linkRows.filter((l) => l.risk_a_id === risk.id || l.risk_b_id === risk.id);
