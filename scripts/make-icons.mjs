@@ -33,6 +33,19 @@ for (const [name, icon] of Object.entries(NOTIFY)) {
   variants[`notify/${name}-badge.png`] = [96, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><g transform="translate(6 6) scale(3.5)">${shape("#ffffff", 2.4)}</g></svg>`];
 }
 
+// The app's shortcuts (a long press on its icon, on Android): a picture each, full-bleed and opaque (the launcher cuts its
+// own shape), the line icon of the screen kept in the middle, in two sizes
+const SHORTCUTS = { leaving: "House", shopping: "ShoppingCart", chores: "ListChecks", kiosk: "MonitorSmartphone" };
+for (const [name, icon] of Object.entries(SHORTCUTS)) {
+  const glyph = renderToStaticMarkup(createElement(lucide[icon], { size: 24 })).replace(/<svg[^>]*>/, "").replace("</svg>", "");
+  for (const size of [96, 192]) {
+    variants[`shortcut-${name}-${size}.png`] = [size, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" fill="#1f6f78"/>
+      <g transform="translate(54 54) scale(3.5)" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${glyph}</g></svg>`];
+  }
+}
+// ONLY=shortcut-: draw only the files whose name starts so (the others are committed and need not change)
+if (process.env.ONLY) for (const k of Object.keys(variants)) if (!k.startsWith(process.env.ONLY)) delete variants[k];
+
 const browser = await chromium.launch();
 for (const [name, [size, markup]] of Object.entries(variants)) {
   const page = await browser.newPage({ viewport: { width: size, height: size } });

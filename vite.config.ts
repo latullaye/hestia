@@ -12,6 +12,8 @@ const csp = (): Plugin => ({
     `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.open-meteo.com https://routing.openstreetmap.de; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'">`),
 });
 
+const shortcutIcons = (name: string) => [96, 192].map((n) => ({ src: `icons/shortcut-${name}-${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose: "any" }));
+
 export default defineConfig({
   // Relative paths: the same build works at https://<user>.github.io/hestia/ and at a domain's root
   base: "./",
@@ -43,11 +45,12 @@ export default defineConfig({
           { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },
           { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
+        // Their own icons, square and opaque with their type said: Android draws them in the long-press menu
         shortcuts: [
-          { name: "Je rentre", short_name: "Je rentre", description: "Prévenir que je rentre et à quelle heure", url: "./#/leaving", icons: [{ src: "icons/icon-192.png", sizes: "192x192" }] },
-          { name: "Courses", url: "./#/shopping", icons: [{ src: "icons/icon-192.png", sizes: "192x192" }] },
-          { name: "Tâches", url: "./#/chores", icons: [{ src: "icons/icon-192.png", sizes: "192x192" }] },
-          { name: "Kiosque", url: "./#/kiosk", icons: [{ src: "icons/icon-192.png", sizes: "192x192" }] },
+          { name: "Je rentre", short_name: "Je rentre", description: "Prévenir que je rentre et à quelle heure", url: "./#/leaving", icons: shortcutIcons("leaving") },
+          { name: "Courses", short_name: "Courses", description: "La liste de courses", url: "./#/shopping", icons: shortcutIcons("shopping") },
+          { name: "Tâches", short_name: "Tâches", description: "Les tâches du jour", url: "./#/chores", icons: shortcutIcons("chores") },
+          { name: "Kiosque", short_name: "Kiosque", description: "La vue de la cuisine", url: "./#/kiosk", icons: shortcutIcons("kiosk") },
         ],
       },
     }),
