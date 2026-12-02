@@ -20,7 +20,7 @@ export function More() {
   return (
     <div className="page">
       <div className="top"><h1>{me ? me.name : "Plus"}</h1><SyncPill /></div>
-      <div className="card flush list">{links.map((l) => <Link key={l.to} to={l.to} style={{ textDecoration: "none", color: "inherit" }}><span className="muted row">{l.icon}</span><span className="grow">{l.label}</span>{!!l.count && <span className="tag warn">{l.count}</span>}<ChevronRight size={18} className="muted" /></Link>)}</div>
+      <div className="card flush list more-list">{links.map((l) => <Link key={l.to} to={l.to} style={{ textDecoration: "none", color: "inherit" }}><span className="muted row">{l.icon}</span><span className="grow">{l.label}</span>{!!l.count && <span className="tag warn">{l.count}</span>}<ChevronRight size={18} className="muted" /></Link>)}</div>
     </div>
   );
 }

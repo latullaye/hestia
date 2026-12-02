@@ -44,7 +44,7 @@ export function Meals() {
   const inCourse = (d: Dish) => course === "all" || d.courses.includes(course);
   const shown = dishes.filter((d) => inCourse(d) && (!q || norm(`${d.name} ${d.tags.join(" ")} ${d.source || ""} ${d.ingredients || ""}`).includes(norm(q)))).sort((a, b) => Number(a.archived) - Number(b.archived) || Number(b.favorite) - Number(a.favorite) || a.name.localeCompare(b.name));
   return (
-    <div className="page">
+    <div className={`page ${tab === "week" ? "desk-wide" : ""}`}>
       <div className="top"><h1>Repas</h1><SyncPill /></div>
       <Segmented value={tab} onChange={setTab} options={[{ value: "week", label: "Semaine" }, { value: "dishes", label: `Nos plats (${dishes.filter((d) => !d.archived).length})` }]} />
       {tab === "week" && <>
@@ -55,14 +55,16 @@ export function Meals() {
           <button className="icon-btn" onClick={() => setStart(addDays(start, 7))} aria-label="Après"><ChevronRight /></button>
         </div>
         <p className="tiny muted" style={{ textAlign: "center", margin: 0 }}>Pour déplacer un plat : glisse-le vers un autre repas (au doigt, garde-le appuyé un instant).</p>
+        <div className="days-grid col" style={{ gap: 12 }}>
         {days.map((d) => (
-          <div key={d} className="col" style={{ gap: 6 }}>
+          <div key={d} className={`col ${d === today ? "is-today" : ""}`} style={{ gap: 6 }}>
             <div className="section-title"><h2>{dayTitle(d, today)}</h2>{dayTitle(d, today) !== cap(fmtDay(d, { weekday: "long", month: "long" })) && <span className="muted small">{fmtDay(d)}</span>}</div>
             {allAway(stayOn(stays, d), members.adults) && !mealsOn(meals, d).length
               ? <div className="card muted small">{stayLabel(stayOn(stays, d)!)} : pas de repas à prévoir.</div>
               : <div className="card flush list">{cell(d, "lunch")}{cell(d, "dinner")}</div>}
           </div>
         ))}
+        </div>
       </>}
       {tab === "dishes" && <>
         {courses.length > 0 && <div className="chips">

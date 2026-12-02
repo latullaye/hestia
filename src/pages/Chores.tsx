@@ -24,17 +24,18 @@ export function Chores() {
   const toggle = (o: Occurrence) => toggleOccurrence(o, actor?.id ?? null);
   const rules = [...chores].sort((a, b) => Number(b.active) - Number(a.active) || a.title.localeCompare(b.title));
   return (
-    <div className="page">
+    <div className={`page ${tab === "todo" ? "desk-wide" : ""}`}>
       <div className="top"><h1>Tâches</h1><SyncPill /></div>
       <Segmented value={tab} onChange={setTab} options={[{ value: "todo", label: "À faire" }, { value: "rules", label: `Tâches régulières (${chores.filter((c) => c.active).length})` }]} />
       {tab === "todo" && <>
         <div className="row"><div className="grow" style={{ maxWidth: 260 }}><Segmented value={who} onChange={setWho} options={[{ value: "all", label: "Tout le monde" }, { value: "me", label: "Moi" }]} /></div>
           <button className="btn primary right" onClick={() => setTask("new")}><Plus />Tâche ponctuelle</button></div>
+        <div className="days-grid col" style={{ gap: 12 }}>
         {days.map((d) => {
           const rows = occurrencesOn(occurrences, d, tz, today).filter(mine);
           if (!rows.length && d !== today) return null;
           return (
-            <div key={d} className="col" style={{ gap: 6 }}>
+            <div key={d} className={`col ${d === today ? "is-today" : ""}`} style={{ gap: 6 }}>
               <div className="section-title"><h2>{dayTitle(d, today)}</h2>{dayTitle(d, today) !== cap(fmtDay(d, { weekday: "long", month: "long" })) && <span className="muted small">{fmtDay(d)}</span>}</div>
               <div className="card flush list">
                 {rows.map((o) => <ChoreRow key={o.id} occurrence={o} today={today} members={members} onToggle={d === today ? toggle : () => {}} onOpen={setTask} />)}
@@ -43,6 +44,7 @@ export function Chores() {
             </div>
           );
         })}
+        </div>
       </>}
       {tab === "rules" && <>
         <button className="btn primary" onClick={() => setRule("new")}><Plus />Nouvelle tâche régulière</button>

@@ -361,6 +361,29 @@ texte, un appui long n'ouvre pas le menu du navigateur, ni un double toucher ni 
 détachent pas. Le texte reste sélectionnable dans les champs, et là où on peut vouloir le copier (lieu et description d'un événement :
 classe `selectable`). Réglage : `index.html` (viewport), `src/styles.css` (début) et `src/main.tsx`.
 
+## Sur ordinateur
+
+À partir de 1024 px de large (un ordinateur, ou une tablette tenue à l'horizontale), Hestia se met en page pour un grand
+écran. C'est la même app, avec les mêmes données et la même adresse ; seule la mise en page change. Elle est réglée par
+`@media (min-width: 1024px)` dans `src/styles.css`, et par `useDesktop()` (`src/lib/desktop.ts`) pour les écrans qui
+montrent plus de choses.
+- **Barre latérale** (`src/components/Sidebar.tsx`) au lieu de la barre d'onglets du bas. On y trouve les cinq écrans du
+  quotidien, puis ce que « Plus » range sur téléphone, sans menu à ouvrir. Sous « Risques », ses sept écrans s'affichent
+  dès qu'on y est. En bas : qui utilise l'app, et l'état de la synchro.
+- **Aujourd'hui** sur deux colonnes : à gauche, l'agenda, les anniversaires et les décomptes ; à droite, les repas, les
+  tâches et les courses.
+- **Agenda** : toute la semaine d'un coup, en grille, jours vides compris. Chaque jour a son « Ajouter », et on change de
+  semaine avec ‹ ›.
+- **Repas** et **Tâches** : les jours en grille. **Courses** : les rayons en colonnes. **Plus** : des tuiles.
+- **Risques** :
+  - la fiche s'ouvre à côté de l'écran (matrice, registre, plan, corrélations, vue d'ensemble), au lieu de le couvrir ;
+    Échap la ferme ;
+  - le plan se lit en colonnes, une par statut ;
+  - la vue d'ensemble est en grille ;
+  - le registre a une recherche, et se resserre quand la fiche est ouverte ;
+  - les raccourcis clavier restent : 1, 2, 3 pour les vues, A pour l'ajustement, les flèches d'un risque à l'autre.
+- **À la souris**, les lignes et les boutons réagissent au survol. Les feuilles d'édition s'ouvrent en fenêtre au centre.
+
 ## Hors ligne
 
 Tout se lit et se modifie hors ligne, sauf : l'interphone, le journal, la synchro Google, la création d'une adresse de

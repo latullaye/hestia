@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { HashRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Wordmark } from "./components/icons";
 import { InstallBanner } from "./components/InstallBanner";
+import { Sidebar } from "./components/Sidebar";
 import { IntercomFab } from "./components/Intercom";
 import { Toaster } from "./components/ui";
 import { useTable } from "./lib/hooks";
@@ -51,6 +52,7 @@ function Shell() {
   ];
   return (
     <div className="app">
+      <Sidebar badge={badge} />
       <InstallBanner />
       <Outlet />
       <IntercomFab />
