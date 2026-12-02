@@ -5,51 +5,52 @@ import { useEffect, useState, type ReactNode } from "react";
 import { type MitigationStatus, I_HINT, I_LABEL, P_HINT, P_LABEL, STATUS_LABEL, ZONE_LABEL, mitigationCode, riskCode, score, zoneOf } from "@shared/risks.ts";
 import { Field, Segmented, Sheet, toast } from "./ui";
 import { type RiskModel, RiskScores, familyLabel } from "../lib/risks";
-import { useHousehold } from "../lib/hooks";
+import { useHousehold, useMembers, useToday } from "../lib/hooks";
+import { fmtDay } from "@shared/time.ts";
+import { MeasureSheet } from "../pages/RiskPlan";
 import { store } from "../lib/store";
 import { supabase } from "../lib/supabase";
-import type { Risk, RiskLink } from "../lib/types";
+import type { Risk, RiskLink, RiskMitigation } from "../lib/types";
 
 type R = Risk & { code: number };
 
-// A rating with its whole scale in view: 1 to 5, each with its name and its mark
-function Scale({ label, value, onChange, names, hints }: { label: string; value: number; onChange: (n: number) => void; names: string[]; hints: string[] }) {
+// A rating as a slider (1 to 5): while it moves, the name and the mark of the value under the finger
+function Slider({ label, value, onChange, names, hints }: { label: string; value: number; onChange: (n: number) => void; names: string[]; hints: string[] }) {
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  const commit = (n: number) => { if (n !== value) onChange(n); };
   return (
-    <div className="field">
-      <span className="label">{label}</span>
-      <div className="risk-scale" role="radiogroup" aria-label={label}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={n === value} className={n === value ? "on" : ""} onClick={() => onChange(n)}>
-            <b>{n}</b><span className="grow col" style={{ gap: 0 }}><span className="scale-name">{names[n]}</span><span className="small muted">{hints[n]}</span></span>
-          </button>
-        ))}
-      </div>
-    </div>
+    <label className="risk-slider">
+      <span className="row" style={{ gap: 6, alignItems: "baseline" }}><span className="small muted">{label}</span><b>{v} · {names[v]}</b></span>
+      <span className="tiny muted">{hints[v]}</span>
+      <input type="range" min={1} max={5} step={1} value={v} aria-label={label} aria-valuetext={`${v}, ${names[v]}, ${hints[v]}`}
+        onChange={(e) => setV(Number(e.target.value))} onPointerUp={(e) => commit(Number((e.target as HTMLInputElement).value))}
+        onKeyUp={(e) => commit(Number((e.target as HTMLInputElement).value))} onBlur={(e) => commit(Number(e.target.value))} />
+      <span className="ticks" aria-hidden>{[1, 2, 3, 4, 5].map((n) => <span key={n} className={n === v ? "on" : ""}>{n}</span>)}</span>
+    </label>
   );
 }
 export function Rating({ p, i, onP, onI }: { p: number; i: number; onP: (n: number) => void; onI: (n: number) => void }) {
   return (
-    <>
-      <div className="risk-scales">
-        <Scale label="Probabilité brute (sur 5 ans)" value={p} onChange={onP} names={P_LABEL} hints={P_HINT} />
-        <Scale label="Impact brut" value={i} onChange={onI} names={I_LABEL} hints={I_HINT} />
-      </div>
-      <p className="small" style={{ margin: 0 }}>Score brut : {p} × {i} = <span className={`zone-badge z-${zoneOf(p * i)}`}>{p * i} · {ZONE_LABEL[zoneOf(p * i)]}</span>
-        <span className="muted"> · sans aucune mesure</span></p>
-    </>
+    <div className="col" style={{ gap: 10, alignItems: "stretch" }}>
+      <Slider label="Probabilité (5 ans)" value={p} onChange={onP} names={P_LABEL} hints={P_HINT} />
+      <Slider label="Impact" value={i} onChange={onI} names={I_LABEL} hints={I_HINT} />
+      <span className="small">Score brut {p} × {i} = <span className={`zone-badge z-${zoneOf(p * i)}`}>{p * i} · {ZONE_LABEL[zoneOf(p * i)]}</span> <span className="muted">sans aucune mesure</span></span>
+    </div>
   );
 }
 const DELTAS = [{ value: "0", label: "0" }, { value: "-1", label: "−1" }, { value: "-2", label: "−2" }];
 
 export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; onClose: () => void; aside: boolean }) {
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState(false), [editing, setEditing] = useState<RiskMitigation | null>(null);
+  const { tz } = useHousehold(), today = useToday(tz), members = useMembers();
   const save = (patch: Partial<Risk>) => store.put("risks", { ...risk, ...patch });
   const adj = score(m.data, m.prefs.view, true).find((s) => s.id === risk.id);
   const effects = m.effectRows.filter((e) => e.risk_id === risk.id).map((e) => ({ e, x: m.mitigationRows.find((y) => y.id === e.mitigation_id)! })).filter((y) => y.x);
   const links = m.linkRows.filter((l) => l.risk_a_id === risk.id || l.risk_b_id === risk.id);
   const others = m.active.filter((r) => r.id !== risk.id);
   const body: ReactNode = (
-    <>
+    <div className="risk-sheet">
       <RiskScores m={m} id={risk.id} />
       {adj && adj.reasons.length > 0 && <ul className="risk-reasons">{adj.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
       {risk.archived && <p className="tag warn" style={{ alignSelf: "flex-start" }}>Archivé</p>}
@@ -59,28 +60,35 @@ export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; 
         {!effects.length && <div className="small muted">Aucune mesure ne protège encore ce risque.</div>}
         {effects.map(({ e, x }) => {
           const alsoFor = m.effectRows.filter((y) => y.mitigation_id === x.id && y.risk_id !== risk.id).map((y) => m.riskById.get(y.risk_id)?.code).filter(Boolean);
+          const late = !!x.due_date && x.due_date < today && (x.status === "a_faire" || x.status === "en_cours");
           return (
-            <div key={e.id} className="col" style={{ alignItems: "stretch", gap: 8 }}>
-              <div className="row" style={{ gap: 8 }}>
-                <span className="grow"><b>{mitigationCode(x.code ?? 0)}</b> · {x.title}{x.is_reserve ? <span className="tag" style={{ marginLeft: 6 }}>réserve</span> : null}</span>
+            <div key={e.id} className="col risk-measure" style={{ alignItems: "stretch", gap: 6 }}>
+              <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
+                <button type="button" className="plain-btn grow" style={{ textAlign: "left" }} onClick={() => setEditing(x)}>
+                  <b>{mitigationCode(x.code ?? 0)}</b> · {x.title}{x.is_reserve ? <span className="tag" style={{ marginLeft: 6 }}>réserve</span> : null}
+                </button>
                 <select className="input compact" value={x.status} onChange={(ev) => store.put("risk_mitigations", { ...x, status: ev.target.value as MitigationStatus })} aria-label="Statut">
                   {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
               </div>
-              <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-                <span className="small muted">Effet · P</span><Segmented value={String(e.delta_p)} onChange={(v) => store.put("risk_mitigation_effects", { ...e, delta_p: Number(v) })} options={DELTAS} />
-                <span className="small muted">I</span><Segmented value={String(e.delta_i)} onChange={(v) => store.put("risk_mitigation_effects", { ...e, delta_i: Number(v) })} options={DELTAS} />
+              <div className="row" style={{ gap: 6 }}>
+                <span className="tiny muted grow">{x.owner_ids.length ? members.names(x.owner_ids) : "Personne"}{x.due_date ? <> · <span className={late ? "late" : ""}>{late ? "en retard, " : "échéance "}{fmtDay(x.due_date)}</span></> : ""}
+                  {alsoFor.length > 0 ? ` · protège aussi ${alsoFor.map((c) => riskCode(c!)).join(", ")}` : ""}</span>
+                <button type="button" className="btn small" onClick={() => setEditing(x)}>Suivi</button>
                 <button type="button" className="btn small" onClick={() => { store.remove("risk_mitigation_effects", e.id); toast(`${mitigationCode(x.code ?? 0)} ne protège plus ce risque`); }}>Retirer</button>
               </div>
-              {alsoFor.length > 0 && <span className="tiny muted">Protège aussi {alsoFor.map((c) => riskCode(c!)).join(", ")}</span>}
+              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                <span className="tiny muted">Effet sur ce risque · P</span><Segmented value={String(e.delta_p)} onChange={(v) => store.put("risk_mitigation_effects", { ...e, delta_p: Number(v) })} options={DELTAS} />
+                <span className="tiny muted">I</span><Segmented value={String(e.delta_i)} onChange={(v) => store.put("risk_mitigation_effects", { ...e, delta_i: Number(v) })} options={DELTAS} />
+              </div>
             </div>
           );
         })}
         <AddMeasure m={m} riskId={risk.id} />
       </div>
 
-      <div className="card col" style={{ gap: 10 }}>
-        <span className="label">Cotation</span>
+      <div className="card col" style={{ gap: 8, alignItems: "stretch" }}>
+        <span className="label">Cotation brute</span>
         <Rating p={risk.p_gross} i={risk.i_gross} onP={(n) => save({ p_gross: n })} onI={(n) => save({ i_gross: n })} />
       </div>
       <details className="card" open={!risk.description}>
@@ -111,7 +119,8 @@ export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; 
           <button className="btn danger grow" onClick={() => { save({ archived: !risk.archived }); setConfirm(false); toast(risk.archived ? "Risque rétabli" : "Risque archivé"); if (!risk.archived) onClose(); }}>{risk.archived ? "Confirmer : rétablir" : "Confirmer l'archivage"}</button>
         </div>
       ) : <button className="btn danger" onClick={() => setConfirm(true)}>{risk.archived ? "Rétablir" : "Archiver"}</button>}
-    </>
+      {editing && <MeasureSheet m={m} x={editing} onClose={() => setEditing(null)} />}
+    </div>
   );
   const title = <>{riskCode(risk.code)} · {risk.title}<span className="tiny muted" style={{ display: "block", fontFamily: "var(--font-body)" }}>{familyLabel(m.familyOf(risk))}</span></>;
   if (aside) return (
