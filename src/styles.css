@@ -145,6 +145,7 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.4; }
 .sheet-head { display: flex; align-items: center; gap: 10px; padding: 14px 14px 8px; }
 .sheet-head h2 { flex: 1; font-size: 1.15rem; }
 .sheet-body { padding: 4px 14px 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
+.sheet-body > *, .risk-aside > * { flex-shrink: 0; } /* a card that hides its overflow would otherwise be squeezed to nothing */
 .sheet-foot { display: flex; gap: 8px; padding: 10px 14px calc(12px + var(--safe-bottom)); border-top: 1px solid var(--line); background: var(--surface); border-radius: 0; }
 .sheet-foot .btn { flex: 1; }
 @media (min-width: 700px) { .backdrop { align-items: center; padding: 24px; } .sheet { border-radius: 22px; max-height: 88dvh; } .sheet-foot { border-radius: 0 0 22px 22px; } }
@@ -665,15 +666,22 @@ button.link { background: none; border: 0; padding: 4px 8px; margin: -4px 0; min
 @media (prefers-reduced-motion: reduce) { .risk-wheel path { transition: none; } }
 .risks .seg { overflow-x: auto; scrollbar-width: none; } .risks .seg::-webkit-scrollbar { display: none; }
 .risks .seg button { flex: 1 0 auto; }
-/* The rating's scale: 1 to 5, each with its name and its mark */
-.risk-scales { display: grid; gap: 12px; }
-@media (min-width: 700px) { .risk-scales { grid-template-columns: 1fr 1fr; } .risk-aside .risk-scales { grid-template-columns: 1fr; } }
-.risk-scale { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
-.risk-scale button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
-.risk-scale button:first-child { border-top: 0; }
-.risk-scale button b { font-family: var(--font-display); width: 22px; text-align: center; color: var(--muted); }
-.risk-scale button.on { background: var(--accent-soft); }
-.risk-scale button.on b, .risk-scale button.on .scale-name { color: var(--accent); font-weight: 700; }
+/* The rating as a slider, its value spelled out while it moves */
+.risk-slider { display: flex; flex-direction: column; gap: 2px; }
+.risk-slider b { font-size: 0.95rem; }
+.risk-slider input[type="range"] { width: 100%; height: 32px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.risk-slider .ticks { display: flex; justify-content: space-between; padding: 0 6px; font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.risk-slider .ticks .on { color: var(--accent); font-weight: 700; }
+/* A risk's sheet holds a lot: smaller type than the rest of the app (fields stay at 16 px: no zoom on a phone) */
+.risk-sheet { display: flex; flex-direction: column; gap: 10px; font-size: 0.88rem; }
+.risk-sheet > * { flex-shrink: 0; }
+.risk-sheet .card { padding: 10px 12px; } .risk-sheet .card.flush { padding: 0; }
+.risk-sheet .list > * { padding: 9px 12px; min-height: 0; }
+.risk-sheet .seg button { min-height: 30px; padding: 0 9px; font-size: 0.8rem; }
+.risk-sheet .btn.small { min-height: 32px; }
+.risk-measure .late { color: var(--warn); font-weight: 700; }
+.risk-sheet .risk-measure .seg button { padding: 0 7px; }
+.risk-sheet .risk-measure .btn.small { padding: 0 9px; font-size: 0.8rem; }
 .link-pick { flex: 1 1 100%; min-width: 0; }
 .risk-add-measure { border-top: 1px solid var(--line); }
 details.card > summary { cursor: pointer; list-style: revert; }
