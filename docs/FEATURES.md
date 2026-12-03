@@ -361,6 +361,11 @@ texte, un appui long n'ouvre pas le menu du navigateur, ni un double toucher ni 
 détachent pas. Le texte reste sélectionnable dans les champs, et là où on peut vouloir le copier (lieu et description d'un événement :
 classe `selectable`). Réglage : `index.html` (viewport), `src/styles.css` (début) et `src/main.tsx`.
 
+Un appui long sur l'icône de Hestia (Android) ouvre ses raccourcis : Je rentre, Courses, Tâches et Kiosque. Chacun a sa
+propre icône, carrée et opaque : le pictogramme de l'écran sur le bleu-vert, en 96 et 192 px
+(`public/icons/shortcut-*.png`, refaites par `ONLY=shortcut- npm run icons`, déclarées dans `vite.config.ts`). Android
+redessine les raccourcis quand Chrome met à jour l'app installée, ce qui peut prendre un jour après un changement.
+
 ## Sur ordinateur
 
 À partir de 1024 px de large (un ordinateur, ou une tablette tenue à l'horizontale), Hestia se met en page pour un grand
