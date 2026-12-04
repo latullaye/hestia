@@ -52,7 +52,7 @@ async function reminders() {
   const prefs = new Map((await db.all(`select id, notify_prefs from public.members`)).map((r) => [r.id, r.notify_prefs as NotifyPrefs]));
   const mine = (m: Member, ids: string[]) => !ids.length || ids.includes(m.id);
   const at = (hm: string | undefined, fallback: string) => { const d = minutes(local.time) - minutes(/^\d\d:\d\d$/.test(hm || "") ? hm! : fallback); return d >= 0 && d < 15; };
-  const report = { digest: 0, evening: 0, events: 0, held: 0, risks: 0 };
+  const report = { digest: 0, evening: 0, events: 0, held: 0, risks: 0, trips: 0 };
 
   // Pushes held during quiet hours (or lost on the way): sent now if their time has come. Not older than 12 hours, not
   // already read in the app.
@@ -81,6 +81,18 @@ async function reminders() {
       const waiting = pending.filter((e) => e.approver_ids.includes(m.id));
       if (waiting.length) lines.push(`À approuver : ${waiting.map((e) => e.title).join(", ")}`);
       if (lines.length && await once(db, `digest:${today}:${m.id}`)) { await notify(db, m.id, "digest", "Aujourd'hui", lines.join("\n"), "#/"); report.digest++; }
+    }
+  }
+  // A trip home still open 20 minutes after its time: ask the one coming home (once), so that the trip has its arrival
+  // (without OwnTracks, nothing else tells it). The buttons answer without opening the app (notify-actions.ts).
+  const open = await db.all(`select id, member_id, eta from public.arrivals where deleted_at is null and arrived_at is null
+    and eta between now() - interval '60 minutes' and now() - interval '20 minutes'`);
+  for (const t of open) {
+    if (await once(db, `trip-check:${t.id}`)) {
+      const at = fmtTime(Date.parse(t.eta), tz);
+      await notify(db, t.member_id, "trip_check", "Bien arrivé ?", `Ton trajet « Je rentre » est encore ouvert (arrivée prévue vers ${at}).`, "#/leaving",
+        { arrival_id: t.id, eta: new Date(t.eta).toISOString() });
+      report.trips++;
     }
   }
   // The plan of the family's risks: a measure due in 7 days, then on the day; the quarterly review. Words that say
