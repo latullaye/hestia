@@ -207,6 +207,23 @@ describe("notification buttons", () => {
     expect(again!.pushed_at).toBeNull();
     expect(again!.wait).toBeGreaterThan(540);
   });
+  it("a trip still open after its time: home at the time given, or just now", async () => {
+    const [t] = await db.exec(`insert into public.arrivals (member_id, from_label, left_at, eta, notify_ids, updated_via)
+      values ($1::uuid, 'du bureau', now() - interval '60 minutes', now() - interval '25 minutes', '{}', 'system') returning id, eta`, [c.actor!.id]);
+    await db.exec(`insert into public.notifications (member_id, kind, title, url, data) values ($1::uuid, 'trip_check', 'Bien arrivé ?', '#/leaving', $2::text::jsonb)`,
+      [c.actor!.id, JSON.stringify({ arrival_id: t.id, eta: new Date(t.eta).toISOString() })]);
+    const n = await latest("trip_check");
+    const b = await buttons(db, n);
+    expect(b.actions?.map((a) => a.action)).toEqual(["arrived_eta", "arrived_now"]);
+    expect(b.actions?.[0].title).toMatch(/^Arrivé vers \d+ h/);
+    expect((await act(db, n.action_token, "arrived_eta")).message).toMatch(/^Bienvenue à la maison : arrivée notée à \d+ h/);
+    const row = await db.one(`select arrived_at = eta as on_time from public.arrivals where id = $1::uuid`, [t.id]);
+    expect(row!.on_time).toBe(true);
+    expect(await act(db, n.action_token, "arrived_now")).toMatchObject({ ok: false, message: "Ce trajet était déjà terminé." });
+    // A button of the wrong kind of notification is refused
+    await db.exec(`insert into public.notifications (member_id, kind, title, url, data) values ($1::uuid, 'arrival', 'x', '#/', '{}')`, [c.actor!.id]);
+    expect((await act(db, (await latest("arrival")).action_token, "arrived_now")).status).toBe(400);
+  });
   it("someone coming home: see where, or just OK", async () => {
     await db.exec(`insert into public.notifications (member_id, kind, title, url, data) values ($1::uuid, 'arrival', 'Sam rentre', '#/trip/x', '{}')`, [c.actor!.id]);
     const n = await latest("arrival");
@@ -250,7 +267,7 @@ describe("trips home", () => {
     expect(text).toMatch(/arrivé \d+ h/);
     expect(await ok(c, "trajets", { qui: "Sam" })).toContain("## Trajets de Sam");
     expect((await run(kiosk, "trajets")).error).toBe(true); // whose?
-    expect(await ok(c, "trajets")).toContain("Aucun trajet d'Alex");
+    expect(await ok(c, "trajets", { du: "2020-01-01", au: "2020-01-31" })).toContain("Aucun trajet d'Alex");
   });
 });
 

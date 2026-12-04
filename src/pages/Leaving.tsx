@@ -37,7 +37,7 @@ function OnTheWay({ trip }: { trip: Arrival }) {
   const household = useHousehold(), members = useMembers(), navigate = useNavigate(), now = useNow(10_000);
   const [note, setNote] = useState(trip.note ?? "");
   const sharing = isSharing(trip);
-  const ownTracks = useOwnTracks(useSession().demo);
+  const { state: ownTracks, last: otLast } = useOwnTracks(useSession().demo);
   const loc = useTable("arrival_locations").find((l) => l.id === trip.id);
   const home = homeOf(household);
   const me: Point | null = loc?.lat != null && loc?.lng != null ? { lat: loc.lat, lng: loc.lng } : null;
@@ -80,7 +80,10 @@ function OnTheWay({ trip }: { trip: Arrival }) {
             {route && !route.straight ? ` · ${fmtDistance(route.meters)} jusqu'à la maison` : ""}
           </span>
           <span className="tiny muted">
-            {ownTracks === "used" ? "OwnTracks l'envoie même téléphone verrouillé : tu peux fermer Hestia."
+            {ownTracks === "used" ? (loc?.via === "owntracks" || now - Date.parse(trip.created_at ?? trip.left_at) < 5 * 60_000
+                ? "OwnTracks l'envoie même téléphone verrouillé : tu peux fermer Hestia."
+                : "OwnTracks n'a encore rien envoyé pour ce trajet : garde Hestia ouverte au cas où, et vérifie OwnTracks.")
+              : ownTracks === "stale" ? `OwnTracks n'envoie plus rien depuis le ${otLast ? new Date(otLast).toLocaleDateString("fr-CA", { day: "numeric", month: "long" }) : "?"} : garde Hestia ouverte (l'écran reste allumé) et vérifie OwnTracks (Réglages › Position en arrière-plan).`
               : ownTracks === "set" ? "OwnTracks n'a encore rien envoyé : ouvre-le pour vérifier. D'ici là, garde Hestia ouverte."
               : "Garde Hestia ouverte (l'écran reste allumé). Téléphone verrouillé : seule OwnTracks peut l'envoyer (Réglages)."}
             {!home && " La maison n'est pas encore placée : Réglages › La maison."}</span>

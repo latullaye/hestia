@@ -381,6 +381,11 @@ update public.arrivals set departed_at = null, first_eta = null where id = '7100
 do $$ begin
   assert (select departed_at is not null and first_eta is not null from public.arrivals where id = '71000000-0000-0000-0000-000000000001'), 'kept by the server';
 end $$;
+-- A departure given by hand replaces the one found (20261204100000)
+update public.arrivals set departed_at = now() - interval '7 minutes' where id = '71000000-0000-0000-0000-000000000001';
+do $$ begin
+  assert (select abs(extract(epoch from departed_at - (now() - interval '7 minutes'))) < 1 from public.arrivals where id = '71000000-0000-0000-0000-000000000001'), 'corrected by hand';
+end $$;
 -- The sharing switch is the trip's: off, the point is wiped and OwnTracks' points are not kept (no news for it)
 create temp table n0 as select count(*) as c from public.notifications where kind = 'arrival';
 update public.arrivals set share_location = false where id = '71000000-0000-0000-0000-000000000001';

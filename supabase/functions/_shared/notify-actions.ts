@@ -13,6 +13,10 @@ export async function buttons(db: Db, n: Shown): Promise<Pick<PushPayload, "acti
   if (n.kind === "approval_request") return { token, actions: [{ action: "approve", title: "Approuver" }, { action: "decline", title: "Refuser" }] };
   if (n.kind === "task_assigned" && n.data.occurrence_id) return { token, actions: [{ action: "done", title: "Fait" }, { action: "tomorrow", title: "Demain" }] };
   if (n.kind === "reminder" && n.data.occurrence_ids?.length) return { token, actions: [{ action: "done", title: "Tout est fait" }, { action: "tomorrow", title: "Demain" }] };
+  // A trip still open after its time: was one home at the time given, or just now? (the trips' statistics need it)
+  if (n.kind === "trip_check" && n.data.eta) {
+    return { token, actions: [{ action: "arrived_eta", title: `Arrivé vers ${fmtTime(Date.parse(n.data.eta), await householdTz(db))}` }, { action: "arrived_now", title: "À l'instant" }] };
+  }
   if (n.kind === "arrival") return { token, actions: [{ action: "open", title: "Voir le trajet" }, { action: "seen", title: "OK, vu" }], links: { open: n.url || "#/" } };
   if (n.kind === "reminder" && n.data.event_id) {
     const e = await db.one(`select location from public.events where id = $1::uuid`, [n.data.event_id]);
@@ -34,7 +38,8 @@ export type Answer = { status: number; ok: boolean; message?: string; quiet?: bo
 //   tomorrow            ... still to do tomorrow: a one-off task moves to tomorrow, a recurring one stays open a day more
 //   seen                read, nothing else ("OK, vu" on someone coming home)
 //   snooze              the same notification comes back in 10 minutes
-export const ACTIONS = ["approve", "decline", "done", "tomorrow", "seen", "snooze"];
+//   arrived_eta | arrived_now   a trip home still open: home at the time given, or just now
+export const ACTIONS = ["approve", "decline", "done", "tomorrow", "seen", "snooze", "arrived_eta", "arrived_now"];
 export async function act(db: Db, token: string, what: string): Promise<Answer> {
   if (!/^[0-9a-f]{64}$/.test(token) || !ACTIONS.includes(what)) return { status: 400, ok: false, message: "Demande invalide." };
   const n = await db.one(`select id, member_id, kind, data from public.notifications where action_token = $1`, [token]);
@@ -55,6 +60,14 @@ export async function act(db: Db, token: string, what: string): Promise<Answer> 
   if (what === "snooze") {
     await db.exec(`update public.notifications set pushed_at = null, read_at = null, send_after = now() + interval '10 minutes' where id = $1::uuid`, [n.id]);
     return { status: 200, ok: true, message: `Je te le rappelle à ${fmtTime(Date.now() + 10 * 60_000, await householdTz(db))}.` };
+  }
+  if (what === "arrived_eta" || what === "arrived_now") {
+    if (n.kind !== "trip_check") return { status: 400, ok: false, message: "Demande invalide." };
+    const rows = await db.exec(`update public.arrivals set arrived_at = case when $3 then least(eta, now()) else now() end, updated_by = $2::uuid, updated_via = 'app'
+      where id = $1::uuid and member_id = $2::uuid and arrived_at is null and deleted_at is null returning arrived_at`, [n.data.arrival_id, who, what === "arrived_eta"]);
+    await read();
+    if (!rows.length) return { status: 200, ok: false, message: "Ce trajet était déjà terminé." };
+    return { status: 200, ok: true, message: `Bienvenue à la maison : arrivée notée à ${fmtTime(Date.parse(rows[0].arrived_at), await householdTz(db))}.` };
   }
   // done | tomorrow: the chores named by the notification, only those still to do
   const ids: string[] = n.data.occurrence_ids ?? (n.data.occurrence_id ? [n.data.occurrence_id] : []);
