@@ -4,10 +4,12 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type TripStat, clock, gap, tripStats, tripSummary } from "@shared/trips.ts";
 import { fmtDay } from "@shared/time.ts";
-import { Empty, Segmented, SyncPill } from "../components/ui";
+import { Empty, Field, Segmented, Sheet, SyncPill, toast } from "../components/ui";
 import { useHousehold, useMembers, useTable, useToday } from "../lib/hooks";
 import { useSession } from "../lib/session";
-import { addDays } from "../lib/domain";
+import { addDays, instant, partsIn } from "../lib/domain";
+import { store } from "../lib/store";
+import type { Arrival } from "../lib/types";
 
 type Period = "30" | "90" | "all";
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
@@ -83,7 +85,7 @@ export function Trips() {
   const people = members.adults.filter((m) => m.id === me?.id || rows.some((r) => r.member_id === m.id && done(r)));
   const [who, setWho] = useState<string>(me?.id ?? "");
   const [period, setPeriod] = useState<Period>("30");
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null), [fixing, setFixing] = useState<Arrival | null>(null);
   const stats = useMemo(() => {
     const from = period === "all" ? "" : addDays(today, -Number(period));
     const mine = rows.filter((r) => r.member_id === who && done(r));
@@ -119,14 +121,37 @@ export function Trips() {
           {[...stats].reverse().map((s) => (
             <div key={s.id} onClick={() => setPicked(s.id)} className={s.id === shown?.id ? "on" : ""}>
               <span className="grow col" style={{ gap: 1 }}><span>{fmtDay(s.day)}{s.ride != null ? ` · ${s.ride} min` : ""}</span><span className="small muted">{line(s)}</span></span>
+              {who === me?.id && <button className="btn small" onClick={(e) => { e.stopPropagation(); setFixing(rows.find((r) => r.id === s.id) ?? null); }}>Corriger</button>}
             </div>
           ))}
         </div>
+        {fixing && <FixTrip trip={fixing} tz={tz} onClose={() => setFixing(null)} />}
         <p className="tiny muted" style={{ margin: 0 }}>
           Le départ vient de la position (200 m plus près de la maison qu'au moment de prévenir) ou du bouton « Je pars » ; l'arrivée, de la
           position près de la maison ou du bouton « Je suis à la maison ». « — » : pas connu.
         </p>
       </>}
     </div>
+  );
+}
+
+// Correct a trip by hand: the real departure and arrival, when the position missed them (no OwnTracks, Hestia closed)
+function FixTrip({ trip, tz, onClose }: { trip: Arrival; tz: string; onClose: () => void }) {
+  const day = partsIn(Date.parse(trip.created_at ?? trip.left_at), tz).day;
+  const hm = (iso: string | null | undefined) => (iso ? partsIn(Date.parse(iso), tz).time.slice(0, 5) : "");
+  const [left, setLeft] = useState(hm(trip.departed_at)), [home, setHome] = useState(hm(trip.arrived_at));
+  const at = (t: string) => { const d = instant(day, t, tz); return t < hm(trip.created_at ?? trip.left_at) && t < "06:00" ? new Date(d.getTime() + 864e5) : d; }; // past midnight: the next day
+  const save = () => {
+    if (left && home && at(home) < at(left)) return toast("L'arrivée doit suivre le départ.");
+    store.put("arrivals", { ...trip, departed_at: left ? at(left).toISOString() : trip.departed_at ?? null, arrived_at: home ? at(home).toISOString() : trip.arrived_at });
+    toast("Trajet corrigé"); onClose();
+  };
+  return (
+    <Sheet title={`Trajet du ${fmtDay(day, { weekday: "long", month: "long" })}`} onClose={onClose}
+      footer={<><button className="btn" onClick={onClose}>Annuler</button><button className="btn primary" onClick={save}>Enregistrer</button></>}>
+      <p className="small muted" style={{ margin: 0 }}>Prévenu à {hm(trip.created_at ?? trip.left_at)}, arrivée annoncée vers {hm(trip.first_eta ?? trip.eta)}.</p>
+      <Field label="Parti à"><input className="input" type="time" value={left} onChange={(e) => setLeft(e.target.value)} /></Field>
+      <Field label="Arrivé à"><input className="input" type="time" value={home} onChange={(e) => setHome(e.target.value)} /></Field>
+    </Sheet>
   );
 }

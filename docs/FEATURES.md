@@ -108,6 +108,8 @@ Plus › **Je rentre**, ou un appui long sur l'icône de Hestia sur Android (rac
   - d'**OwnTracks**, une app gratuite qui envoie la position même téléphone verrouillé : chacun crée son adresse secrète
     dans **Réglages › Position en arrière-plan** et la colle une fois dans OwnTracks ([SETUP.md](SETUP.md)). Hors d'un
     trajet, ce qu'envoie OwnTracks est ignoré.
+    L'app ne compte sur OwnTracks que s'il a envoyé une position dans les 48 dernières heures. Au-delà, l'écran du trajet
+    dit depuis quand il n'envoie plus rien et garde l'écran allumé, et Réglages explique quoi vérifier dans Android.
 - **Partager ma position** : un interrupteur du trajet (`arrivals.share_location`). Coupé, le point déjà gardé est
   effacé et plus rien n'est gardé, ni depuis Hestia ni depuis OwnTracks ; les autres lisent « ne partage pas sa
   position ». L'arrivée près de la maison termine quand même le trajet (le point est lu, pas gardé).
@@ -128,6 +130,11 @@ Plus › **Je rentre**, ou un appui long sur l'icône de Hestia sur Android (rac
     (seule cette distance est gardée, effacée avec le point) ; sinon du bouton « Je pars maintenant ». Partage coupé :
     seul le bouton compte.
   - L'**arrivée réelle** est l'heure du point près de la maison, ou du bouton « Je suis à la maison ».
+    Sans position, un trajet encore ouvert 20 minutes après l'heure annoncée envoie à la personne une notification « Bien
+    arrivé ? ». Elle a deux boutons, « Arrivé vers 17 h 50 » (l'heure annoncée) et « À l'instant », qui terminent le trajet
+    sans ouvrir l'app (`functions/notify`, `_shared/notify-actions.ts`).
+  - « **Corriger** » : à côté de chacun de ses trajets, on peut donner à la main l'heure de départ et l'heure d'arrivée
+    quand la position les a manquées.
 - Chez les autres, l'écran d'accueil montre « Alex arrive vers 17 h 30 », les minutes qui restent et le mot ; le
   kiosque aussi, en haut. Un compte à rebours dans la notification elle-même n'est pas possible pour une app web.
 
