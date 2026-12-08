@@ -2,6 +2,7 @@
 // Laid out at 1920 × 1080 and taken at twice the scale: a 3840 × 2160 (4K) picture. No clock and no weather: the TV
 // draws them itself in the bottom-right corner, which is left empty. Read from across the room, so large type.
 //   #/poster?v=semaine | aujourdhui | epure    (three looks, to choose from)
+//   &look=default | noel                        (else the household's choice, Réglages › Télé)
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Glyph, Wordmark } from "../components/icons";
@@ -10,7 +11,7 @@ import { Avatars } from "../components/ui";
 import { BIRTHDAY_ICON, KIND_ICON, STAY_ICON, addDays, birthdaysOn, cap, countdownsFrom, eventsOn, fmtDay, mealName, mealsOn, occurrencesOn,
   partsIn, startTime, stayLabel, stayOn, upcomingBirthdays } from "../lib/domain";
 import { nearlyDaily } from "@shared/schedule.ts";
-import { useHousehold, useMembers, useTable, useToday } from "../lib/hooks";
+import { useHousehold, useMembers, useTable, useToday, type PosterLook } from "../lib/hooks";
 import type { CalEvent, Meal } from "../lib/types";
 
 type Variant = "semaine" | "aujourdhui" | "epure";
@@ -55,10 +56,11 @@ const dayName = (d: string, i: number) => (i === 0 ? "Aujourd'hui" : i === 1 ? "
 const dayDate = (d: string) => fmtDay(d, { weekday: undefined, day: "numeric", month: "long" });
 
 type Count = { key: string; icon: string; text: string; in: number };
-function Head({ today, small, counts = [] }: { today: string; small?: boolean; counts?: Count[] }) {
+function Head({ today, small, counts = [], festive }: { today: string; small?: boolean; counts?: Count[]; festive?: boolean }) {
   return (
     <header className="p-head">
       <span className="p-logo"><Wordmark height={small ? 56 : 72} /></span>
+      {festive && <span className="p-greeting">Joyeuses fêtes</span>}
       <span className="p-head-right">
         <span className="p-date">{cap(fmtDay(today, { weekday: "long", day: "numeric", month: "long" }))}</span>
         {counts.map((c) => <span key={c.key} className="p-count"><Glyph name={c.icon} />{c.text}<b>{c.in === 0 ? "aujourd'hui" : c.in === 1 ? "demain" : `dans ${c.in} jours`}</b></span>)}
@@ -191,7 +193,46 @@ function fitLines(box: HTMLElement | null) {
 }
 const notOver = (e: CalEvent, now: number) => e.all_day || (e.ends_at ? Date.parse(e.ends_at) : Date.parse(e.starts_at) + 3_600_000) > now;
 
-function Aujourdhui() {
+// The holiday look: snow falling behind the glass. Drawn once from a fixed seed, so the same picture gives the same hash
+// (scripts/poster.mjs) and the flakes never jump from one picture to the next. Crystals and specks on a jittered grid,
+// the small ones fainter (farther away); the TV's corner (clock, weather) stays clear.
+const W = 1920, H = 1080;
+// Where text stands on the bare background (header, next days, the lines under the card): only faint specks there.
+// Behind the glass, crystals are welcome: the blur softens them.
+const TEXT: [number, number, number, number][] = [[60, 40, 640, 150], [1080, 40, 1880, 150], [1060, 150, 1880, 790], [60, 780, 1080, 900]];
+function seeded(seed: number) {
+  return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const FLAKES = (() => {
+  const rnd = seeded(2512), out: { x: number; y: number; r: number; crystal: boolean; turn: number; o: number }[] = [];
+  const cols = 14, rows = 8;
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+    const x = (i + 0.15 + rnd() * 0.7) * (W / cols), y = (j + 0.15 + rnd() * 0.7) * (H / rows);
+    if (x > W - 600 && y > H - 250) continue; // the TV's corner
+    const open = TEXT.some(([x0, y0, x1, y1]) => x > x0 && x < x1 && y > y0 && y < y1);
+    const crystal = rnd() < (y > 880 ? 0.7 : 0.5) && !open, /* the free band at the bottom gets the most */ r = crystal ? 9 + rnd() ** 2 * 26 : 1.6 + rnd() * 2.8;
+    out.push({ x, y, r, crystal, turn: rnd() * 60, o: crystal ? 0.16 + (r / 35) * 0.34 : open ? 0.12 + rnd() * 0.14 : 0.22 + rnd() * 0.4 });
+    if (rnd() < 0.55) out.push({ x: x + (rnd() - 0.5) * 120, y: y + (rnd() - 0.5) * 110, r: 1.2 + rnd() * 2, crystal: false, turn: 0, o: 0.18 + rnd() * 0.3 });
+  }
+  return out.filter((f) => !(f.x > W - 600 && f.y > H - 250));
+})();
+function Snow() {
+  return (
+    <svg className="p-snow" viewBox={`0 0 ${W} ${H}`} aria-hidden>
+      <defs>
+        {/* One arm with two pairs of twigs, turned six times: a crystal 2 units across */}
+        <g id="p-arm"><path d="M0 0V-1M0 -.42l-.2 -.2M0 -.42l.2 -.2M0 -.7l-.14 -.14M0 -.7l.14 -.14" /></g>
+        <g id="p-flake">{[0, 60, 120, 180, 240, 300].map((a) => <use key={a} href="#p-arm" transform={`rotate(${a})`} />)}</g>
+      </defs>
+      {FLAKES.map((f, i) => f.crystal
+        ? <use key={i} href="#p-flake" transform={`translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) rotate(${f.turn.toFixed(1)}) scale(${f.r.toFixed(2)})`}
+            opacity={f.o.toFixed(2)} strokeWidth={(2.4 / f.r).toFixed(3)} />
+        : <circle key={i} cx={f.x.toFixed(1)} cy={f.y.toFixed(1)} r={f.r.toFixed(2)} opacity={f.o.toFixed(2)} />)}
+    </svg>
+  );
+}
+
+function Aujourdhui({ look }: { look: PosterLook }) {
   const { tz, today, members, days, chores, birthdays, counts, dish } = useDays(10);
   const now = Date.now(), evening = partsIn(now, tz).time >= EVENING;
   const arrivals = useTable("arrivals").filter((a) => !a.deleted_at && !a.arrived_at && Date.parse(a.eta) + ARRIVAL_SHOWN_MS > now)
@@ -210,9 +251,10 @@ function Aujourdhui() {
   const when = (n: number) => (n === 0 ? "aujourd'hui" : n === 1 ? "demain" : `dans ${n} jours`);
   const menu = (l: Meal[], d: Meal[]) => (l.length || d.length) ? <div className="p-meals"><Meals list={l} dish={dish} label="Dîner" /><Meals list={d} dish={dish} label="Souper" /></div> : null;
   return (
-    <div className="poster p-aujourdhui">
+    <div className={`poster p-aujourdhui${look === "noel" ? " p-noel" : ""}`} data-look={look}>
       <span className="p-orb one" /><span className="p-orb two" /><span className="p-orb three" />
-      <Head today={today} counts={counts} />
+      {look === "noel" && <Snow />}
+      <Head today={today} counts={counts} festive={look === "noel"} />
       <div className="p-split">
         <div className="p-left">
           {arrivals.map((a) => (
@@ -300,10 +342,12 @@ export function Poster() {
   const [params] = useSearchParams();
   const v = (params.get("v") as Variant) || "aujourdhui"; // the family chose "aujourdhui"; the others stay to try
   const theme = params.get("theme") === "light" ? "light" : "dark"; // a TV in a dim room: dark by default
+  const { posterLook } = useHousehold(), asked = params.get("look");
+  const look: PosterLook = asked === "noel" || asked === "default" ? asked : posterLook;
   useEffect(() => {
     const root = document.documentElement, before = root.dataset.theme;
     root.dataset.theme = theme;
     return () => { if (before) root.dataset.theme = before; else delete root.dataset.theme; };
   }, [theme]);
-  return v === "aujourdhui" ? <Aujourdhui /> : v === "epure" ? <Epure /> : <Semaine />;
+  return v === "aujourdhui" ? <Aujourdhui look={look} /> : v === "epure" ? <Epure /> : <Semaine />;
 }
