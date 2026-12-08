@@ -44,7 +44,10 @@ try {
   await page.waitForSelector(".poster", { timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
-  const hash = createHash("sha256").update(`${VARIANT}@${SCALE}\n${await page.locator(".poster").innerText()}`).digest("hex");
+  // The look (Réglages › Télé) is in the hash too: choosing it redraws the picture even when nothing else changed.
+  // The usual look adds nothing, so that its hash stays what it was before there was a choice.
+  const poster = page.locator(".poster"), look = (await poster.getAttribute("data-look")) || "default";
+  const hash = createHash("sha256").update(`${VARIANT}@${SCALE}${look === "default" ? "" : `:${look}`}\n${await poster.innerText()}`).digest("hex");
   if (hash === last && !process.env.HESTIA_POSTER_FORCE) { console.log("Affiche inchangée : rien à envoyer."); process.exit(0); }
   // PNG, not JPEG: no compression halo around the letters, which shows on a dark background on a large screen
   const png = await page.screenshot({ type: "png" });

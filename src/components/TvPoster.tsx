@@ -3,8 +3,10 @@
 import { Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useHousehold, type PosterLook } from "../lib/hooks";
+import { store } from "../lib/store";
 import { callFunction } from "../lib/supabase";
-import { toast } from "./ui";
+import { Segmented, toast } from "./ui";
 
 type Status = { client: boolean; linked: boolean; key: boolean; album: boolean; at: string | null };
 const when = (iso: string) => new Date(iso).toLocaleString("fr-CA", { dateStyle: "medium", timeStyle: "short" });
@@ -53,6 +55,25 @@ export function TvPosterCard() {
         {status.album && <span className="tiny muted">Sur la télé : app Google Home › la Chromecast › Écran de veille › Google Photos › album « Hestia · Télé ».
           De temps en temps : Google Photos › album « Hestia · À supprimer » › tout sélectionner › supprimer.</span>}
       </>}
+    </div>
+  );
+}
+
+// The look of the picture: the usual one, or a festive one for the holidays (snowflakes, night blue, a touch of gold).
+// Kept in the household settings, which the picture is drawn from: the next check (30 minutes at most) redraws it.
+export function PosterLookCard() {
+  const { posterLook } = useHousehold();
+  const set = (look: PosterLook) => {
+    if (look === posterLook) return;
+    const current = store.byId("settings", "household");
+    store.put("settings", { id: "household", value: { ...(current?.value || {}), poster_look: look } });
+    toast(look === "noel" ? "Thème de Noël choisi : la télé change d'image d'ici 30 minutes" : "Thème habituel choisi : la télé change d'image d'ici 30 minutes");
+  };
+  return (
+    <div className="card col">
+      <div className="row"><span className="grow"><b>Thème de l'affiche</b><div className="small muted">L'image de la télé, au quotidien ou pour les fêtes.</div></span></div>
+      <Segmented value={posterLook} onChange={set} options={[{ value: "default", label: "Par défaut" }, { value: "noel", label: "Noël" }]} />
+      <a className="tiny muted" href={`#/poster?look=${posterLook}`} target="_blank" rel="noreferrer">Voir l'affiche</a>
     </div>
   );
 }

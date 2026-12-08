@@ -9,6 +9,8 @@ export function useTable<T extends TableName>(table: T): Tables[T][] {
 export const useSyncStatus = () => useSyncExternalStore(store.subscribe, store.getStatus);
 
 // The household's settings (time zone, weather place…)
+export type PosterLook = "default" | "noel";
+
 export function useHousehold() {
   const settings = useTable("settings");
   return useMemo(() => {
@@ -19,6 +21,7 @@ export function useHousehold() {
       weather: (h.weather as { label: string; latitude: number; longitude: number }) || { label: "Montréal", latitude: 45.5019, longitude: -73.5674 },
       reminders: settings.find((s) => s.id === "reminders")?.value || {},
       home: (h.home as { lat: number; lng: number } | undefined) ?? null, // for "Je rentre": the way home, and arriving
+      posterLook: (h.poster_look === "noel" ? "noel" : "default") as PosterLook, // the TV picture's look (Réglages › Télé)
 
     };
   }, [settings]);
