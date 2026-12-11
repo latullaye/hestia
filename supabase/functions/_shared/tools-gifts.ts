@@ -19,7 +19,7 @@ async function load(c: Ctx): Promise<Gifts> {
   const me = actorId(c);
   const [ppl, bdays, all] = [
     await c.db.all(`select * from public.gift_people where deleted_at is null order by name`),
-    await c.db.all(`select id, name, month, day, year from public.birthdays where deleted_at is null`),
+    await c.db.all(`select id, name, month, day, year from public.birthdays where deleted_at is null and kind = 'birthday'`),
     await c.db.all(`select * from public.gifts where deleted_at is null order by title`),
   ];
   const byPerson = new Map(ppl.map((p) => [p.id as string, p]));
@@ -32,6 +32,10 @@ const isMine = (c: Ctx, p: Row) => !!p.member_id && p.member_id === actorId(c);
 const isWish = (g: Row, p: Row | undefined) => !!p?.member_id && g.created_by === p.member_id;
 const birthdayOf = (d: Gifts, p: Row) => (p.birthday_id ? d.birthdays.get(p.birthday_id) : undefined);
 const birthdayNext = (c: Ctx, d: Gifts, p: Row) => { const b = birthdayOf(d, p); return b ? nextDate(today(c), b.month, b.day) : null; };
+// The age turned on the birthday of that year, when the birth year is known (same rule as the screen)
+const ageAt = (d: Gifts, p: Row, year: number) => { const b = birthdayOf(d, p); return b?.year && year > b.year ? year - b.year : null; };
+const ageWord = (n: number) => `${n} an${n > 1 ? "s" : ""}`;
+const ageText = (n: number | null) => (n ? `, ${ageWord(n)}` : "");
 const inDays = (n: number) => (n === 0 ? "aujourd'hui" : n === 1 ? "demain" : `dans ${n} jours`);
 const KIND = { main: "gros cadeau", stocking: "bas de Noël" } as Record<string, string>;
 const OCC = { birthday: "anniversaire", christmas: "Noël" } as Record<string, string>;
@@ -136,7 +140,7 @@ export const giftTools = [
         out.push(`## ${p.name}${isMine(c, p) ? " (toi)" : ""}`);
         out.push([
           `Occasions : ${list([p.for_birthday ? "anniversaire" : "", p.for_christmas ? "Noël" : ""].filter(Boolean)) || "aucune"}.`,
-          p.for_birthday ? (b && next ? ` Anniversaire : ${fmtDay(next)} (${inDays(daysBetween(t, next))}).` : " Pas de date d'anniversaire reliée (à ajouter dans les anniversaires).") : "",
+          p.for_birthday ? (b && next ? ` Anniversaire : ${fmtDay(next)} (${inDays(daysBetween(t, next))}${ageText(ageAt(d, p, Number(next.slice(0, 4))))}).` : " Pas de date d'anniversaire reliée (à ajouter dans les anniversaires).") : "",
           p.note ? ` Note : ${p.note}` : "",
         ].join(""));
         if (isMine(c, p)) {
@@ -152,7 +156,7 @@ export const giftTools = [
         }
         for (const [o, y] of occs) {
           const rows = planned(d, p.id, o, y);
-          out.push(`**${o === "christmas" ? "Noël" : "Anniversaire"} ${y}** : ${rows.length ? `\n${rows.map((g) => `- ${giftLine(c, d, g)}`).join("\n")}` : "rien de prévu."}`);
+          out.push(`**${o === "christmas" ? "Noël" : "Anniversaire"} ${y}${o === "birthday" && ageAt(d, p, y) ? ` (${ageWord(ageAt(d, p, y)!)})` : ""}** : ${rows.length ? `\n${rows.map((g) => `- ${giftLine(c, d, g)}`).join("\n")}` : "rien de prévu."}`);
         }
         const open = ideas(c, d, p.id);
         out.push(`**Idées** : ${open.length ? `\n${open.map((g) => `- ${giftLine(c, d, g)}`).join("\n")}` : "aucune."}`);
@@ -165,7 +169,7 @@ export const giftTools = [
       let due = dueSoon(c, d, AHEAD, a.occasion === "noel");
       if (a.occasion) due = due.filter((x) => x.occasion === toOccasion(a.occasion!));
       if (a.annee) due = due.map((x) => ({ ...x, year: a.annee! }));
-      const out = due.map((x) => `## ${x.occasion === "christmas" ? `Noël ${x.year}` : `Anniversaire de ${x.people[0].name}`} · ${fmtDay(x.date)} (${inDays(x.in)})\n`
+      const out = due.map((x) => `## ${x.occasion === "christmas" ? `Noël ${x.year}` : `Anniversaire de ${x.people[0].name}`} · ${fmtDay(x.date)} (${inDays(x.in)}${x.occasion === "birthday" ? ageText(ageAt(d, x.people[0], x.year)) : ""})\n`
         + x.people.map((p) => personAt(c, d, p, x.occasion, x.year)).join("\n"));
       if (!out.length) out.push(`Aucune occasion dans les ${AHEAD} prochains jours.`);
       const undated = d.people.filter((p) => p.for_birthday && !p.birthday_id).map((p) => p.name);
@@ -202,7 +206,7 @@ export const giftTools = [
   tool({
     name: "cadeau_modifier",
     title: "Modifier un cadeau",
-    description: "Change un cadeau ou une idée (trouvé par son titre, « personne » pour préciser) : titre, note, lien ; le prévoir pour une occasion (occasion, annee, type) ou le remettre en idée (occasion: idee) ; "
+    description: "Change un cadeau ou une idée (trouvé par son titre, « personne » pour préciser) : titre, note, lien ; le prévoir pour une occasion (occasion, annee, type) ou le remettre en idée (occasion: idee : plus de date, plus acheté) ; "
       + "« achete: true/false » ; « retirer: true » le retire (rien n'est effacé). Prévoir ou acheter le souhait de quelqu'un en fait une copie que cette personne ne voit pas.",
     shape: {
       cadeau: z.string(), personne: z.string().optional(), titre: z.string().optional(), note: z.string().optional(), lien: z.string().optional(),
@@ -237,10 +241,15 @@ export const giftTools = [
       }
       const mine = isMine(c, p);
       if (mine && (a.occasion || a.achete !== undefined)) fail("C'est un de tes souhaits : ce sont les autres qui le prévoient et l'achètent.");
+      // Back to an idea: the copy answering a wish goes away (the wish is the idea); otherwise no date and not bought
+      if (a.occasion === "idee" && g.wish_id) {
+        await c.db.exec(`update public.gifts set deleted_at = now(), updated_by = $2::uuid, updated_via = $3 where id = $1::uuid`, [g.id, actorId(c), c.via]);
+        return `${g.title} n'est plus prévu : c'est de nouveau un souhait de ${p.name}.`;
+      }
       const occasion = a.occasion ? toOccasion(a.occasion) : g.occasion;
       const year = a.occasion ? yearFor(c, d, p, occasion, a.annee) : occasion ? a.annee ?? g.year : null;
       const kind = occasion === "christmas" ? (a.type ? (a.type === "bas" ? "stocking" : "main") : g.kind ?? "main") : null;
-      const bought = a.achete === undefined ? "bought_at" : a.achete ? "coalesce(bought_at, now())" : "null";
+      const bought = a.occasion === "idee" || a.achete === false ? "null" : a.achete ? "coalesce(bought_at, now())" : "bought_at";
       await c.db.exec(`update public.gifts set title = $2, note = $3, url = $4, occasion = $5, year = $6, kind = $7, bought_at = ${bought}, updated_by = $8::uuid, updated_via = $9 where id = $1::uuid`,
         [g.id, a.titre?.trim() || g.title, a.note !== undefined ? a.note.trim() || null : g.note, a.lien !== undefined ? a.lien.trim() || null : g.url, occasion, year, kind, actorId(c), c.via]);
       const after = await c.db.one(`select * from public.gifts where id = $1::uuid`, [g.id]);

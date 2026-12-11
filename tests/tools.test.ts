@@ -374,3 +374,18 @@ describe("gifts", () => {
     expect(await ok(kiosk, "hestia_aujourdhui")).not.toContain("Cadeaux");
   });
 });
+
+describe("gifts, back to ideas and ages", () => {
+  it("tells the age turned, and puts a present back among the ideas", async () => {
+    await ok(c, "anniversaire_enregistrer", { nom: "Mamie Jo", annee: 1950 });
+    const y = Number(addDays(today, 5).slice(0, 4));
+    expect(await ok(c, "cadeaux")).toContain(`(dans 5 jours, ${y - 1950} ans)`);
+    expect(await ok(c, "cadeaux", { personne: "Mamie" })).toContain(`${y - 1950} ans`);
+    await ok(c, "cadeau_ajouter", { personne: "Mamie", titre: "Théière", occasion: "anniversaire", achete: true });
+    expect(await ok(c, "cadeau_modifier", { cadeau: "Théière", occasion: "idee" })).toContain("en idée");
+    expect(await ok(c, "cadeaux", { personne: "Mamie" })).toMatch(/\*\*Idées\*\* : [\s\S]*Théière/);
+    // A present answering a wish goes away: the wish is the idea again
+    expect(await ok(c, "cadeau_modifier", { cadeau: "Envie de Sam", occasion: "idee" })).toContain("de nouveau un souhait de Sam");
+    expect(await ok(c, "cadeaux", { personne: "Sam" })).toMatch(/\*\*Idées\*\* : [\s\S]*Envie de Sam · souhait de Sam/);
+  });
+});

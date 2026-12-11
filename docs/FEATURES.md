@@ -176,6 +176,11 @@ Plus › **Cadeaux** (adultes seulement ; le kiosque ne les voit pas). Écran : 
   sapin) et le **bas de Noël** (petites attentions).
 - Une fiche par personne : ses idées, ce qui a été prévu et offert les années passées ; une fiche par cadeau : précision,
   lien, occasion.
+- **Remettre en idée** (fiche d'un cadeau prévu) : on ne l'offre pas cette fois, mais on le garde. Il perd sa date et
+  son « acheté », et revient parmi les idées de la personne. Si c'était la copie cachée d'une envie, la copie s'en va :
+  l'envie, restée intacte, redevient l'idée.
+- **L'âge** : quand l'année de naissance est connue (Anniversaires), l'anniversaire dit l'âge que la personne va avoir
+  (« Anniversaire de Noah · 5 ans », et dans la liste des personnes). Claude le dit aussi.
 - **Confidentialité** : ce qu'on prévoit pour une personne qui utilise Hestia lui est **caché** (le serveur le filtre :
   `private.gift_visible`). Ce qu'elle écrit pour elle-même est une **envie**, que les autres voient ; quand l'un d'eux la
   prévoit ou l'achète, Hestia en fait une copie cachée, et l'envie reste intacte chez elle. Les cadeaux ne passent pas

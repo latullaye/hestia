@@ -1,11 +1,11 @@
 // Gifts: the birthdays and Christmas of the coming two months, what is planned and bought for each person, and their ideas.
 // What is planned for someone who uses Hestia is hidden from them; what they write for themselves is a wish the others see.
-import { ChevronRight, ExternalLink, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, ExternalLink, Lightbulb, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Glyph } from "../components/icons";
 import { CheckBox, Empty, Field, Segmented, Sheet, SyncPill, toast } from "../components/ui";
 import { cap, fmtDay, inDays, plural } from "../lib/domain";
-import { AHEAD_DAYS, KIND_LABEL, OCCASION_LABEL, type Due, addGift, birthdayIn, dueSoon, giftView, isWish, planIdea, toggleBought, yearOptions } from "../lib/gifts";
+import { AHEAD_DAYS, KIND_LABEL, OCCASION_LABEL, type Due, addGift, ageAt, ageLabel, backToIdeas, birthdayIn, dueSoon, giftView, isWish, planIdea, toggleBought, yearOptions } from "../lib/gifts";
 import { useHousehold, useMembers, useTable, useToday } from "../lib/hooks";
 import { useSession } from "../lib/session";
 import { store } from "../lib/store";
@@ -35,7 +35,8 @@ export function Gifts() {
         <div key={d.key} className="card flush list">
           <div className="head row" style={{ gap: 8 }}>
             <Glyph name={d.occasion === "christmas" ? "tree-pine" : "cake"} />
-            <b className="grow">{d.occasion === "christmas" ? "Noël" : `Anniversaire de ${d.people[0].name}`}</b>
+            <b className="grow">{d.occasion === "christmas" ? "Noël" : `Anniversaire de ${d.people[0].name}`}
+              {d.occasion === "birthday" && ageAt(d.people[0], bdays, d.year) && <span className="muted" style={{ fontWeight: 400 }}> · {ageLabel(ageAt(d.people[0], bdays, d.year))}</span>}</b>
             <span className="small muted">{cap(fmtDay(d.date, { weekday: "short", month: "short" }))}</span>
             <span className={`tag ${d.in <= 14 ? "warn" : ""}`}>{inDays(d.in)}</span>
           </div>
@@ -52,7 +53,7 @@ export function Gifts() {
             <button key={p.id} onClick={() => setPerson(p)}>
               <span className="grow col" style={{ gap: 2 }}>
                 <b>{p.name}{view.isMine(p) ? " (toi)" : ""}</b>
-                <span className="small muted">{[date && `Anniversaire ${fmtDay(date, { weekday: undefined, month: "short" })}`, p.for_birthday && !date && "Anniversaire (date inconnue)", p.for_christmas && "Noël"].filter(Boolean).join(" · ") || "Aucune occasion"}</span>
+                <span className="small muted">{[date && `Anniversaire ${fmtDay(date, { weekday: undefined, month: "short" })}${ageAt(p, bdays, Number(date.slice(0, 4))) ? ` (${ageLabel(ageAt(p, bdays, Number(date.slice(0, 4))))})` : ""}`, p.for_birthday && !date && "Anniversaire (date inconnue)", p.for_christmas && "Noël"].filter(Boolean).join(" · ") || "Aucune occasion"}</span>
               </span>
               {ideas > 0 && <span className="tag">{plural(ideas, view.isMine(p) ? "envie" : "idée")}</span>}
               <ChevronRight size={18} className="muted" />
@@ -225,9 +226,13 @@ function GiftSheet({ gift, person, me, today, onClose }: { gift: Gift; person: G
     // Someone else's wish is never changed: planning it makes a hidden copy
     const kind = occasion === "christmas" ? f.kind : null;
     if (theirWish) { if (occasion) planIdea(gift, person, me, occasion, year, false, kind); onClose(); return; }
-    store.put("gifts", { ...gift, title: f.title.trim(), note: f.note.trim() || null, url: f.url.trim() || null, occasion, year, kind });
+    if (!occasion && gift.occasion && gift.wish_id) { backToIdeas(gift); onClose(); return; } // their wish is the idea
+    // Back to an idea: no longer "bought" either, or it would vanish from the ideas
+    const bought = occasion ? {} : { bought_at: null, bought_by: null };
+    store.put("gifts", { ...gift, title: f.title.trim(), note: f.note.trim() || null, url: f.url.trim() || null, occasion, year, kind, ...bought });
     onClose();
   };
+  const toIdea = () => { backToIdeas(gift); toast(gift.wish_id ? `${gift.title} : de nouveau une envie de ${person.name}` : `${gift.title} : remis dans les idées`); onClose(); };
   return (
     <Sheet title={gift.title} onClose={onClose} footer={<>
       {!theirWish && <button className="btn danger" onClick={() => { store.remove("gifts", gift.id); onClose(); }}><Trash2 />Supprimer</button>}
@@ -243,6 +248,10 @@ function GiftSheet({ gift, person, me, today, onClose }: { gift: Gift; person: G
       )}
       {f.when.startsWith("christmas") && (
         <Segmented value={f.kind} onChange={(kind) => set({ kind })} options={(["main", "stocking"] as GiftKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))} />
+      )}
+      {!theirWish && gift.occasion && (
+        <button className="btn" onClick={toIdea}><Lightbulb />Remettre en idée
+          <span className="small muted" style={{ fontWeight: 400 }}>{gift.wish_id ? `· l'envie de ${person.name} reste` : "· pas cette fois, on le garde"}</span></button>
       )}
       {gift.bought_at && <p className="small muted">Acheté le {new Date(gift.bought_at).toLocaleDateString("fr-CA", { dateStyle: "long" })}.</p>}
     </Sheet>
