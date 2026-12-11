@@ -180,6 +180,11 @@ Plus › **Cadeaux** (adultes seulement ; le kiosque ne les voit pas). Écran : 
   `private.gift_visible`). Ce qu'elle écrit pour elle-même est une **envie**, que les autres voient ; quand l'un d'eux la
   prévoit ou l'achète, Hestia en fait une copie cachée, et l'envie reste intacte chez elle. Les cadeaux ne passent pas
   par le journal, que toute la famille lit.
+- **Avec Claude** (MCP et interphone, adultes, jamais au kiosque) : `cadeaux`, `cadeau_ajouter`, `cadeau_modifier`,
+  `cadeau_personne_enregistrer` (« qu'est-ce qu'il reste à acheter pour Noël ? », « note une idée de cadeau pour Mamie :
+  un livre de recettes », « le pull pour Sam est acheté »). Mêmes règles que l'écran : la surprise est gardée (rien
+  n'est lu, ni compté, à la personne pour qui c'est), un souhait se reprend par une copie cachée. La vue d'ensemble
+  (`hestia_aujourdhui`) dit, à trois semaines d'une occasion, combien de cadeaux restent à acheter.
 
 ## Risques de la famille (adultes)
 

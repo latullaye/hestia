@@ -57,6 +57,7 @@ supabase/
     tools*.ts, registry.ts  les outils de Claude (MCP + interphone)
     trips.ts              les chiffres des trajets (écran « Mes trajets » et outil trajets)
     risks.ts, tools-risks.ts  le moteur des risques de la famille et ses outils (adultes seulement, docs/RISKS.md)
+    tools-gifts.ts        les cadeaux (adultes seulement ; la surprise gardée comme private.gift_visible)
     gcal*.ts, calendar-codec.ts  le miroir Google Agenda
     schedule.ts           rythmes des tâches (même règle que private.chore_matches en SQL)
   functions/mcp|intercom|gcal-sync|notify|location|poster/   les six points d'entrée
@@ -89,7 +90,8 @@ docs/                     la documentation
 - Un nouvel écran se vérifie aussi sur ordinateur (1024 px et plus) : barre latérale au lieu des onglets, `page desk-wide`
   pour un écran qui gagne à s'étaler, `days-grid` pour une liste de jours, `useDesktop()` (`src/lib/desktop.ts`) si le
   contenu change (docs/FEATURES.md, « Sur ordinateur »).
-- Un outil marqué `adults` (les risques) n'est proposé qu'à un adulte, jamais au kiosque (`toolsFor`, `Ctx.place`). Une
+- Un outil marqué `adults` (les risques, les cadeaux) n'est proposé qu'à un adulte, jamais au kiosque (`adultsHere`, `Ctx.place`).
+  Les outils lisent la base sans RLS : les cadeaux refont eux-mêmes le filtre de `private.gift_visible` (`tools-gifts.ts`). Une
   nouvelle table de données sensibles s'ajoute à `private.adults_only_entity` (journal) et prend `private.setup_adult_table`.
 - L'interphone utilise `claude-opus-5-5` par défaut (secret `HESTIA_MODEL` pour changer), effort `low`, avec repli côté
   serveur (`fallbacks: "default"`).
