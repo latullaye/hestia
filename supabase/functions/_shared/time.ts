@@ -47,6 +47,15 @@ export function instant(day: string, time: string, tz: string): Date {
 
 export const addDays = (day: string, n: number) => new Date(Date.parse(day + "T12:00:00Z") + n * DAY_MS).toISOString().slice(0, 10);
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / DAY_MS);
+// The next time a month and day come round, today included (29 February falls on the 28th in other years)
+export function nextDate(today: string, month: number, day: number): string {
+  const at = (y: number) => {
+    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    return `${y}-${String(month).padStart(2, "0")}-${String(month === 2 && day === 29 && !leap ? 28 : day).padStart(2, "0")}`;
+  };
+  const y = Number(today.slice(0, 4));
+  return at(y) >= today ? at(y) : at(y + 1);
+}
 export const isDay = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + "T12:00:00Z"));
 
 // "sam. 14 nov."

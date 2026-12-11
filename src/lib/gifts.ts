@@ -1,6 +1,7 @@
 // Gifts: what is due soon, and who may see what.
 // The server hides a present from the person it is for (private.gift_visible); the app applies the same rule so that
 // a row never shows before the server has answered, and in the demo.
+import { nextDate } from "@shared/time.ts";
 import { daysBetween } from "./domain";
 import { store } from "./store";
 import type { Birthday, Gift, GiftKind, GiftPerson, Occasion } from "./types";
@@ -10,18 +11,9 @@ export const AHEAD_DAYS = 60;
 // At Christmas: the big present under the tree, and the small ones for the stocking
 export const KIND_LABEL: Record<GiftKind, string> = { main: "Gros cadeau", stocking: "Bas de Noël" }; // how far ahead the gifts screen looks
 
-export type Due = { key: string; occasion: Occasion; year: number; date: string; in: number; people: GiftPerson[] };
+export { nextDate };
 
-const pad = (n: number) => String(n).padStart(2, "0");
-// The next time a month and day come round, today included (29 February falls on the 28th in other years)
-export function nextDate(today: string, month: number, day: number): string {
-  const at = (y: number) => {
-    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-    return `${y}-${pad(month)}-${pad(month === 2 && day === 29 && !leap ? 28 : day)}`;
-  };
-  const y = Number(today.slice(0, 4));
-  return at(y) >= today ? at(y) : at(y + 1);
-}
+export type Due = { key: string; occasion: Occasion; year: number; date: string; in: number; people: GiftPerson[] };
 
 // Birthdays and Christmas within the coming days, for the people we give presents to, soonest first
 export function dueSoon(people: GiftPerson[], birthdays: Map<string, Birthday>, today: string, days = AHEAD_DAYS): Due[] {

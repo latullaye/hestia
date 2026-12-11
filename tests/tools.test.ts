@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadMembers, makeDb, type Db } from "../supabase/functions/_shared/db.ts";
 import { anthropicTools, instructions, runTool, tools, toolsFor, type Ctx } from "../supabase/functions/_shared/registry.ts";
 import { act, buttons, type Shown } from "../supabase/functions/_shared/notify-actions.ts";
-import { addDays, partsIn } from "../supabase/functions/_shared/time.ts";
+import { addDays, nextDate, partsIn } from "../supabase/functions/_shared/time.ts";
 
 const host = process.env.HESTIA_TEST_PG_HOST, port = Number(process.env.HESTIA_TEST_PG_PORT);
 const sql = postgres({ host, port, database: "hestia", username: "postgres", prepare: false, onnotice: () => {} });
@@ -330,3 +330,47 @@ describe("the family's risks", () => {
   });
 });
 
+
+describe("gifts", () => {
+  const xmas = Number(nextDate(today, 12, 25).slice(0, 4));
+  const atKiosk = () => ({ ...c, via: "intercom" as const, place: "kiosk" as const });
+  it("are for an adult on their own device, never the kiosk", async () => {
+    expect(toolsFor(c).some((t) => t.name === "cadeaux")).toBe(true);
+    expect(anthropicTools(kiosk).some((t) => t.name.startsWith("cadeau"))).toBe(false);
+    expect(anthropicTools(atKiosk()).some((t) => t.name.startsWith("cadeau"))).toBe(false);
+    expect((await run(atKiosk(), "cadeaux")).error).toBe(true);
+    expect(await instructions(c)).toContain("cadeaux");
+    expect(await instructions(kiosk)).not.toContain("cadeaux");
+  });
+  it("keep the surprise from the person they are for", async () => {
+    expect(await ok(c, "cadeau_personne_enregistrer", { nom: "Mamie", anniversaire: "Mamie Jo" })).toContain("Modifié : Mamie, anniversaire et Noël (le ");
+    expect(await ok(c, "cadeau_ajouter", { personne: "Sam", titre: "Livre de cuisine", occasion: "noel", annee: xmas })).toBe(`Ajouté pour Sam : Livre de cuisine (gros cadeau), Noël ${xmas}.`);
+    const alex = await ok(c, "cadeaux", { occasion: "noel", annee: xmas });
+    expect(alex).toContain("Livre de cuisine (gros cadeau) · à acheter");
+    const mine = await ok(sam, "cadeaux", { personne: "Sam" });
+    expect(mine).toContain("Envie de Sam");
+    expect(mine).not.toContain("Livre de cuisine");
+    expect(mine).not.toContain("Surprise");
+    const list = await ok(sam, "cadeaux", { occasion: "noel" });
+    expect(list).toContain("ce qu'on t'offre reste une surprise");
+    expect(list).not.toContain("Livre de cuisine");
+    expect((await run(sam, "cadeau_modifier", { cadeau: "Livre de cuisine" })).error).toBe(true); // not even found
+  });
+  it("answer a wish with a copy its author does not see", async () => {
+    expect(await ok(c, "cadeau_modifier", { cadeau: "Envie de Sam", occasion: "noel", annee: xmas, type: "bas" })).toContain("Sam ne le verra pas");
+    expect((await run(c, "cadeau_modifier", { personne: "Sam", cadeau: "Envie" })).error).toBe(false); // the copy, not the wish
+    expect(await ok(c, "cadeau_modifier", { cadeau: "Envie de Sam", achete: true })).toContain("Envie de Sam (bas de Noël) · acheté par Alex · répond à son souhait");
+    const mine = await ok(sam, "cadeaux", { personne: "Sam" });
+    expect(mine).toContain("Envie de Sam");
+    expect(mine).not.toContain("acheté");
+  });
+  it("take wishes, people, and show in the overview", async () => {
+    expect(await ok(sam, "cadeau_ajouter", { personne: "Sam", titre: "Gants", occasion: "noel" })).toContain("Ajouté à tes souhaits : Gants");
+    expect(await ok(c, "cadeaux", { personne: "Sam" })).toContain("Gants · souhait de Sam");
+    expect((await run(c, "cadeau_modifier", { cadeau: "Gants", titre: "Mitaines" })).error).toBe(true);
+    expect(await ok(c, "cadeau_personne_enregistrer", { nom: "Oncle Paul", pour_anniversaire: false })).toBe("Ajouté : Oncle Paul, Noël.");
+    expect(await ok(c, "cadeau_personne_enregistrer", { nom: "oncle paul", retirer: true })).toContain("retiré");
+    expect(await ok(c, "hestia_aujourdhui")).toContain("anniversaire de Mamie dans 5 jours");
+    expect(await ok(kiosk, "hestia_aujourdhui")).not.toContain("Cadeaux");
+  });
+});
