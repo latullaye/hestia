@@ -7,7 +7,7 @@
 import { z } from "zod";
 import { type Db, type Member, type Row, isUuid } from "./db.ts";
 import { ICON_KEYS } from "./icons.ts";
-import { addDays, daysBetween, fmtDay, fmtTime, isDay, norm, partsIn, relDay } from "./time.ts";
+import { addDays, daysBetween, fmtDay, fmtTime, isDay, nextDate, norm, partsIn, relDay } from "./time.ts";
 
 export type Ctx = {
   db: Db;
@@ -25,7 +25,7 @@ export type Tool<S extends z.ZodRawShape = any> = {
   description: string;
   shape: S;
   write: boolean;
-  adults?: boolean;           // the family's risks: an adult only, never at the kiosk (tools-risks.ts); not offered otherwise
+  adults?: boolean;           // the family's risks and gifts: an adult only, never at the kiosk (adultsHere); not offered otherwise
   run: (args: z.infer<z.ZodObject<S>>, c: Ctx) => Promise<string>;
 };
 // An error the model should read and act on ("which one?", "missing caregiver")
@@ -44,6 +44,8 @@ export const nameOf = (c: Ctx, id: string | null | undefined) => c.members.find(
 export const namesOf = (c: Ctx, ids: string[] | null | undefined, empty = "toute la famille") =>
   ids && ids.length ? ids.map((id) => nameOf(c, id)).join(", ") : empty;
 export const actorId = (c: Ctx) => c.actor?.id ?? null;
+// An adult, on their own device: the family's risks and the gifts (a surprise) are never read at the kiosk
+export const adultsHere = (c: Ctx) => c.actor?.role === "adult" && c.place !== "kiosk";
 export const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} et ${xs[xs.length - 1]}`);
 
 const EVERYONE = new Set(["tous", "tout le monde", "famille", "la famille", "toute la famille", "nous", "nous tous", "everyone"]);
@@ -110,5 +112,5 @@ export const when = (c: Ctx, e: Row) => {
   return `${relDay(t, s.day)} ${fmtTime(s.time, c.tz)}${end}`;
 };
 
-export { z, addDays, daysBetween, fmtDay, fmtTime, isDay, norm, partsIn, relDay, isUuid };
+export { z, addDays, daysBetween, fmtDay, fmtTime, isDay, nextDate, norm, partsIn, relDay, isUuid };
 export type { Db, Member, Row };

@@ -2,13 +2,13 @@
 // keep a review; the 10-day kit. Adults only, and never at the kiosk (risksAllowed): the tools are not even offered there
 // (registry.ts). The scores come from the same engine as the screens (risks.ts).
 import { homeTools } from "./tools-home.ts";
-import { type Ctx, type Row, actorId, addDays, fail, fmtDay, isDay, nameOf, norm, people, pick, today, tool, z } from "./tools.ts";
+import { type Ctx, type Row, actorId, addDays, adultsHere, fail, fmtDay, isDay, nameOf, norm, people, pick, today, tool, z } from "./tools.ts";
 import {
   type MitigationStatus, type RiskData, type View, I_LABEL, P_LABEL, STATUS_LABEL, VIEW_LABEL, ZONE_LABEL, byTaxon, gain, mitigationCode, riskCode,
   score, scoreAll, total, totals,
 } from "./risks.ts";
 
-export const risksAllowed = (c: Ctx) => c.actor?.role === "adult" && c.place !== "kiosk";
+export const risksAllowed = adultsHere;
 function guard(c: Ctx) {
   if (c.place === "kiosk") fail("Les risques de la famille ne se consultent pas au kiosque : demande-le depuis ton téléphone.");
   if (c.actor?.role !== "adult") fail("Les risques de la famille sont réservés aux adultes.");
