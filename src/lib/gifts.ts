@@ -75,6 +75,20 @@ export function toggleBought(g: Gift, person: GiftPerson, me: string | null) {
   return store.put("gifts", { ...g, bought_at: new Date().toISOString(), bought_by: me });
 }
 
+// Not given after all, kept as an idea: no date, no "bought". A hidden copy answering someone's wish goes away instead,
+// since the wish itself is still there among the ideas.
+export function backToIdeas(g: Gift) {
+  if (g.wish_id) return store.remove("gifts", g.id);
+  return store.put("gifts", { ...g, occasion: null, year: null, kind: null, bought_at: null, bought_by: null });
+}
+
+// The age a person turns on their birthday of that year, when the birth year is known
+export function ageAt(p: GiftPerson, birthdays: Map<string, Birthday>, year: number): number | null {
+  const b = p.birthday_id ? birthdays.get(p.birthday_id) : undefined;
+  return b?.year && b.kind === "birthday" && year > b.year ? year - b.year : null;
+}
+export const ageLabel = (n: number | null) => (n ? `${n} an${n > 1 ? "s" : ""}` : "");
+
 export const dueLabel = (d: Due, name?: string) => (d.occasion === "christmas" ? "Noël" : `Anniversaire de ${name ?? d.people[0]?.name}`);
 export const yearOptions = (today: string) => { const y = Number(today.slice(0, 4)); return [y, y + 1]; };
 export const birthdayIn = (p: GiftPerson, birthdays: Map<string, Birthday>, today: string) => {
