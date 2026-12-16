@@ -561,7 +561,24 @@ update public.risks set loss_low = null, loss_high = null where id = '90000000-0
 -- ---------- The assumptions of the dollars (20261216120000): written, the same as DEFAULT_MODEL ----------
 do $$ begin
   assert (select (value->>'draws')::int from public.settings where id = 'risk_model') = 100000, 'the risk model is stored';
-  assert (select value->'p5'->>4 from public.settings where id = 'risk_model') = '0.9', 'its probabilities are those of the engine';
+  assert (select value->'p5'->>4 from public.settings where id = 'risk_model') = '0.7', 'its probabilities are those of the engine (recalibrated)';
+end $$;
+
+-- ---------- A risk's nature and own probability (20261216130000) ----------
+do $$ begin
+  assert (select nature from public.risks where id = '90000000-0000-0000-0000-000000000001') = 'evenement', 'a risk is an event by default';
+  update public.risks set nature = 'condition', p_override = 0.1 where id = '90000000-0000-0000-0000-000000000001';
+  begin
+    update public.risks set nature = 'autre' where id = '90000000-0000-0000-0000-000000000001';
+    assert false, 'three natures only';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.risks set p_override = 1 where id = '90000000-0000-0000-0000-000000000001';
+    assert false, 'a probability stays below 1';
+  exception when check_violation then null;
+  end;
+  update public.risks set nature = 'evenement', p_override = null where id = '90000000-0000-0000-0000-000000000001';
 end $$;
 
 -- ---------- A member removed for good: nothing blocks, their name leaves the rows ----------

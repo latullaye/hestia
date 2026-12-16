@@ -35,11 +35,14 @@ aux adultes.
 
 | Cote | Probabilité | Impact |
 |---|---|---|
-| 1 | Rare (< 5 %) | Négligeable |
-| 2 | Peu probable (5 à 20 %) | Mineur |
-| 3 | Possible (20 à 50 %) | Modéré |
-| 4 | Probable (50 à 80 %) | Majeur |
-| 5 | Quasi certain (> 80 %) | Critique |
+| 1 | Rare (moins de 3 %) | Négligeable (500 $ à 5 k$, simple désagrément) |
+| 2 | Peu probable (3 à 10 %) | Mineur (5 à 15 k$, absorbable) |
+| 3 | Possible (10 à 25 %) | Modéré (15 à 50 k$, plusieurs mois de stress) |
+| 4 | Probable (25 à 50 %) | Majeur (50 à 200 k$, change le plan de vie) |
+| 5 | Très probable (plus de 50 %) | Critique (200 k$ à 1 M$, ou irréversible) |
+
+Les libellés sont fixes (`P_LABEL`, `P_HINT`, `I_LABEL`, `I_HINT` dans `_shared/risks.ts`) : ils suivent le barème par
+défaut des dollars, à l'échelle du ménage, même si un adulte change les hypothèses.
 
 **Score = P × I.** Les zones :
 
@@ -100,28 +103,38 @@ Les points ne parlent pas d'argent. Une deuxième lecture du même registre donn
 - **Perte attendue** : la perte moyenne (affichée aussi par an, ÷ 5).
 - **VaR 95** : dans 95 % des cas, la famille perd moins que ce montant.
 - **CVaR 95** : la perte moyenne dans les 5 % pires cas. C'est le chiffre des coups durs, et la clé de tri du plan.
-- **Probabilité de perdre plus de 250 k$.**
+- **Probabilité de perdre plus que le seuil** (100 k$ par défaut, réglable).
 
 Dans l'app, « Comprendre les chiffres » reprend ces mots un à un, avec un exemple aux montants ronds et la phrase
 « Chez vous » tirée des chiffres du moment (`DollarGlossary`, `src/components/RiskDollars.tsx`). La roue peut donner à
 chaque secteur la taille de ses points, de sa part de la CVaR 95 ou de sa perte attendue.
 
-Partout : « Pertes financières et équivalents en dollars (frais, revenus perdus, stress converti selon l'échelle
-d'impact). La détresse n'est pas chiffrée. Ordres de grandeur, pas des prévisions. » Les points restent pour la matrice
-et la roue.
+Partout : « Coût net pour le ménage : frais payés, revenus perdus, montants assumés pour un proche. Le stress et la
+détresse sont suivis dans les points, pas en dollars. Ordres de grandeur, pas des prévisions. » Les points restent pour
+la matrice et la roue.
 
-**Probabilité d'un risque sur 5 ans**, selon sa cote P : 3 %, 12 %, 35 %, 65 %, 90 %.
+**Nature d'un risque** (`risks.nature`) : seuls les **événements** (ce qui peut arriver, la valeur par défaut) comptent
+dans les dollars.
+- **Condition** : un état ou une tendance qui rend d'autres risques plus chers (pas de testament, épuisement). Elle reste
+  dans les points et dans les liens : son score déclenche toujours l'aggravation des risques qu'elle aggrave, mais sa
+  probabilité est nulle dans les tirages et sa perte attendue est 0. Un petit losange la marque sur la matrice et la roue ;
+  sa fiche dit « Condition : n'entre pas dans les dollars ; aggrave R… ».
+- **Coût prévu** : un coût connu et budgété. Il reste dans les points, pas dans les dollars.
+
+**Probabilité d'un risque sur 5 ans**, selon sa cote P : 2 %, 6 %, 15 %, 35 %, 70 %. Un risque peut avoir **sa propre
+probabilité** (`p_override`, une fraction, au niveau brut) quand la cote est trop grossière : elle remplace la cote au
+niveau brut, et une mesure qui baisse la cote P la multiplie par p(P vue) / p(P brut).
 
 **Montant s'il arrive** : une loi log-normale dont la fourchette de la cote I est l'intervalle P5–P95
 (μ = (ln bas + ln haut) / 2, σ = (ln haut − ln bas) / (2 × 1,645)).
 
 | Cote I | Bas (P5) | Haut (P95) |
 |---|---|---|
-| 1 | 1 000 $ | 5 000 $ |
-| 2 | 5 000 $ | 25 000 $ |
-| 3 | 25 000 $ | 100 000 $ |
-| 4 | 100 000 $ | 300 000 $ |
-| 5 | 300 000 $ | 1 500 000 $ |
+| 1 | 500 $ | 5 000 $ |
+| 2 | 5 000 $ | 15 000 $ |
+| 3 | 15 000 $ | 50 000 $ |
+| 4 | 50 000 $ | 200 000 $ |
+| 5 | 200 000 $ | 1 000 000 $ |
 
 Un risque peut avoir **sa propre fourchette** (`loss_low`, `loss_high`, au niveau d'impact brut), quand la bande dit mal ce
 qu'il coûterait (un impact 5 qui tient à la garde d'un enfant plus qu'à l'argent). Une mesure qui baisse l'impact la
@@ -152,8 +165,11 @@ même pour la perte attendue.
 
 **Hypothèses** : réglables par un adulte (Vue d'ensemble › Hypothèses), dans `settings`, clé `risk_model` ; une valeur
 hors bornes garde sa valeur par défaut. La ligne existe dès l'installation (migration `…_risk_model_defaults`, mêmes valeurs
-que `DEFAULT_MODEL`, comparées par un test). Chaque revue garde les indicateurs en dollars et les hypothèses
-(`snapshot.model`).
+que `DEFAULT_MODEL`, comparées par un test ; le recalibrage `…_risk_recalibration` y a écrit le barème ci-dessus). Chaque
+revue garde les indicateurs en dollars et les hypothèses (`snapshot.model`). La courbe « VaR 95 au fil des revues » ne
+relie pas deux points calculés avec des hypothèses différentes (probabilités, bandes, aggravation, corrélations) : un
+trait pointillé marque « recalibré » entre eux. Une revue dont la VaR a été gardée sans ses hypothèses compte comme un
+autre modèle.
 
 **Lignes supprimées** : une mesure, un effet, un lien ou un risque supprimé reste dans sa table (`deleted_at`) ; le
 moteur, les outils, les revues et l'export n'en tiennent aucun compte (test dans `tests/risk-var.test.ts` et
@@ -170,7 +186,7 @@ Voir [DATA_MODEL.md](DATA_MODEL.md), section « Risques ».
 | Table | Contenu |
 |---|---|
 | `risk_families` › `risk_subcategories` | Taxonomie. Une sous-catégorie qui a encore des risques actifs ne s'archive pas. |
-| `risks` | Les risques. Code R1, R2… donné par le serveur ; fourchette de perte propre, facultative. |
+| `risks` | Les risques. Code R1, R2… donné par le serveur ; nature (événement, condition, coût prévu) ; fourchette de perte et probabilité propres, facultatives. |
 | `risk_mitigations` | Les mesures. Code M1, M2… ; `done_at` posé au passage en place. |
 | `risk_mitigation_effects` | L'effet de chaque mesure sur chaque risque. |
 | `risk_links` | Les liens : une ligne par paire, et une par sens pour une aggravation. |

@@ -11,7 +11,7 @@ function report(d: RiskData, model: RiskModel): DollarReport {
     const sim = simulate(d, v, model, dr), flat = simulate(d, v, model, dr, { corr: false }).stats;
     const { levels, ...stats } = sim.stats;
     const marks = MARKS.map((x) => { let n = 0; for (const y of sim.t) if (y > x) n++; return n / sim.t.length; });
-    views[v] = { ...stats, levels, marks, curve: exceedance(sim.t, 2e4), shares: tailShares(sim, dr), flat: { el: flat.el, var95: flat.var95, cvar95: flat.cvar95, pOver: flat.pOver } };
+    views[v] = { ...stats, levels, marks, curve: exceedance(sim.t, 1e4, 2e6), shares: tailShares(sim, dr), flat: { el: flat.el, var95: flat.var95, cvar95: flat.cvar95, pOver: flat.pOver } };
   }
   return { views, gains: dollarGains(d, model, dr), ms: Math.round(performance.now() - t0) };
 }

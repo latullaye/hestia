@@ -300,14 +300,29 @@ describe("the family's risks", () => {
       select m.id, r.id, -2, -2, now(), 'system' from public.risk_mitigations m, public.risks r where m.code = 1 and r.code = 3`);
     expect(await ok(c, "risques_dollars")).toBe(usd);
     expect(await ok(c, "risque_detail", { risque: "R3" })).not.toContain("Trousse de 10 jours");
-    for (const part of ["## Risques en dollars, vue Actuel, sur 5 ans", "- Perte attendue :", "- CVaR 95 :", "Probabilité de perdre plus de 250 k$", "Brut ", "La détresse n'est pas chiffrée"]) expect(usd).toContain(part);
+    for (const part of ["## Risques en dollars, vue Actuel, sur 5 ans", "- Perte attendue :", "- CVaR 95 :", "Probabilité de perdre plus de 100 k$", "Brut ", "Le stress et la détresse sont suivis dans les points"]) expect(usd).toContain(part);
     expect(await ok(c, "risques_dollars", { vue: "brut", correlation: false })).toContain("vue Brut, sans corrélation");
     expect(await ok(c, "risque_modifier", { risque: "R2", perte_min: 20_000, perte_max: 80_000 })).toContain("Perte si ça arrive : 20 k$ à 80 k$.");
     expect(await ok(c, "risque_detail", { risque: "R2" })).toContain("(fourchette propre au risque)");
     const half = await run(c, "risque_modifier", { risque: "R2", perte_max: null });
     expect([half.error, half.text]).toEqual([true, "Donne les deux bornes de la perte, ou null aux deux pour revenir à l'échelle d'impact."]);
     expect((await run(c, "risque_modifier", { risque: "R2", perte_min: 90_000 })).error).toBe(true);
-    expect(await ok(c, "risque_modifier", { risque: "R2", perte_min: null, perte_max: null })).toContain("Perte : selon l'échelle d'impact.");
+    expect(await ok(c, "risque_modifier", { risque: "R2", perte_min: null, perte_max: null })).toContain("Perte : selon l'échelle d'impact.");  });
+  it("keep a condition out of the dollars, and take a risk's own probability", async () => {
+    const before = await ok(c, "risques_dollars");
+    await ok(c, "lien_risques_enregistrer", { risque_a: "R2", risque_b: "R1", type: "aggravation", force: 2 });
+    expect(await ok(c, "risque_modifier", { risque: "R2", nature: "condition" })).toContain("Nature : condition (pas dans les dollars).");
+    const detail = await ok(c, "risque_detail", { risque: "R2" });
+    expect(detail).toContain("Nature : condition");
+    expect(detail).toContain("Condition : n'entre pas dans les dollars ; aggrave R1.");
+    expect(await ok(c, "risques")).toContain("[condition]");
+    expect(await ok(c, "risques_dollars")).not.toBe(before);
+    expect(await ok(c, "risque_modifier", { risque: "R2", nature: "evenement", probabilite: 10 })).toContain("Probabilité propre : 10 % sur 5 ans.");
+    expect(await ok(c, "risque_detail", { risque: "R2" })).toContain("(propre au risque : 10 % au niveau brut)");
+    expect((await db.one(`select p_override::text as p from public.risks where code = 2`))?.p).toBe("0.1");
+    expect(await ok(c, "risque_modifier", { risque: "R2", probabilite: null })).toContain("Probabilité : selon la cote P.");
+    await ok(c, "lien_risques_enregistrer", { risque_a: "R2", risque_b: "R1", type: "aggravation", retirer: true });
+    expect(await ok(c, "risques_dollars")).toBe(before);
   });
   it("plan measures: gain, status, effects, links", async () => {
     expect(await ok(c, "mesure_ajouter", { titre: "Clé de sécurité", responsables: ["nous deux"], echeance: addDays(today, -3), effets: [{ risque: "R3", p: -2 }] }))

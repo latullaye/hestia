@@ -57,8 +57,12 @@ export function useDollars(data: RiskData, model: RiskModel): { report: DollarRe
 type Review = { id: string; reviewed_on: string; totals?: Record<string, unknown> | null; snapshot?: Record<string, unknown> | null };
 const redone = new Map<string, number>();
 const live = <T,>(xs: unknown): T[] => (Array.isArray(xs) ? xs : []).filter((x) => x && !(x as { deleted_at?: string | null }).deleted_at) as T[];
-export function useReviewVar(reviews: Review[], model: RiskModel): { day: string; v: number | null; redone: boolean; lost?: boolean }[] {
-  const [, tick] = useState(0), mk = JSON.stringify(model);
+// What makes two VaR comparable: the probabilities, the bands and the links' weights (not the threshold or the draws)
+export const modelKey = (m: RiskModel) => JSON.stringify([m.p5, m.bands, m.aggravation, m.rho, m.rhoCover]);
+// Each point says which model made it: the one kept in its snapshot, or today's when it is recomputed;
+// a value kept without its model (before the models were kept) is "?" and never joined to today's
+export function useReviewVar(reviews: Review[], model: RiskModel): { day: string; v: number | null; redone: boolean; lost?: boolean; model: string }[] {
+  const [, tick] = useState(0), mk = JSON.stringify(model), now = modelKey(model);
   useEffect(() => {
     let alive = true;
     for (const r of reviews) {
@@ -72,9 +76,12 @@ export function useReviewVar(reviews: Review[], model: RiskModel): { day: string
   }, [reviews, mk]); // eslint-disable-line react-hooks/exhaustive-deps
   return reviews.map((r) => {
     const kept = r.totals?.var_actuel;
-    if (typeof kept === "number") return { day: r.reviewed_on, v: kept, redone: false };
-    if (!Array.isArray(r.snapshot?.risks)) return { day: r.reviewed_on, v: null, redone: true, lost: true };
-    return { day: r.reviewed_on, v: redone.get(`${r.id}|${mk}`) ?? null, redone: true };
+    if (typeof kept === "number") {
+      const own = r.snapshot?.model;
+      return { day: r.reviewed_on, v: kept, redone: false, model: own && typeof own === "object" ? modelKey(modelFrom(own as Partial<RiskModel>)) : "?" };
+    }
+    if (!Array.isArray(r.snapshot?.risks)) return { day: r.reviewed_on, v: null, redone: true, lost: true, model: now };
+    return { day: r.reviewed_on, v: redone.get(`${r.id}|${mk}`) ?? null, redone: true, model: now };
   });
 }
 

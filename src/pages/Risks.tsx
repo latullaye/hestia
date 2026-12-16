@@ -9,7 +9,7 @@ import { fmtDay } from "@shared/time.ts";
 import { RiskSheet, NewRiskSheet } from "../components/RiskSheet";
 import { AssumptionsSheet, DollarBanner, ExceedanceCurve, TailBars, useRiskDollars } from "../components/RiskDollars";
 import { type RiskModel as Assumptions, dollarTotals, makeDraws, money } from "@shared/risk-var.ts";
-import { useReviewVar } from "../lib/risk-dollars";
+import { modelKey, useReviewVar } from "../lib/risk-dollars";
 import { Empty, Field, Sheet, SyncPill, toast } from "../components/ui";
 import { useHousehold, useMembers, useToday } from "../lib/hooks";
 import { addDays } from "../lib/domain";
@@ -104,7 +104,7 @@ function Overview({ m, onOpen }: { m: RiskModel; onOpen: (code: number) => void 
         <div className="head"><span className="label">Les plus lourds</span></div>
         {top.map((s) => { const r = m.riskById.get(s.id)!; return (
           <button key={s.id} type="button" onClick={() => onOpen(s.code)}>
-            <RiskToken s={s} title={r.title} small />
+            <RiskToken s={s} title={r.title} small condition={r.nature === "condition"} />
             <span className="grow col" style={{ gap: 1 }}><span>{r.title}</span><span className="tiny muted">{familyLabel(m.familyOf(r))} › {subLabel(m.subById.get(r.subcategory_id))}</span></span>
             <ZoneBadge s={s} />
           </button>); })}
@@ -130,22 +130,28 @@ const shortDay = (day: string) => `${Number(day.slice(8))} ${MONTHS[Number(day.s
 // snapshot with today's assumptions: a hollow point, said under the curve.
 function History({ m, now, model }: { m: RiskModel; now: number | null; model: Assumptions }) {
   const past = useReviewVar(m.reviews, model);
-  const pts = [...past.filter((p) => p.v != null), ...(now != null ? [{ day: "", v: now, redone: false }] : [])] as { day: string; v: number; redone: boolean }[];
+  const pts = [...past.filter((p) => p.v != null), ...(now != null ? [{ day: "", v: now, redone: false, model: modelKey(model) }] : [])] as { day: string; v: number; redone: boolean; model: string }[];
   if (pts.length < 2) return <div className="card small muted">{past.some((p) => p.v == null && !p.lost) ? "Calcul de la VaR des revues…" : "La courbe de la VaR apparaîtra après la première revue (Registre › Faire une revue)."}</div>;
   const W = 320, H = 120, P = 26, max = Math.max(...pts.map((p) => p.v)) * 1.15 || 1;
   const x = (i: number) => P + (i * (W - 2 * P)) / (pts.length - 1), y = (v: number) => H - P - (v / max) * (H - 2 * P);
   const redone = pts.filter((p) => p.redone);
+  // Points made with different assumptions are not joined: a dashed line marks where the model changed
+  const runs: number[][] = [], breaks: number[] = [];
+  pts.forEach((p, i) => { if (!i || p.model !== pts[i - 1].model) { if (i) breaks.push(i); runs.push([]); } runs[runs.length - 1].push(i); });
   return (
     <div className="card">
       <span className="label">VaR 95 au fil des revues · vue actuelle</span>
-      <svg viewBox={`0 0 ${W} ${H}`} className="risk-history" role="img" aria-label={`VaR 95 au fil des revues : ${pts.map((p) => `${p.day ? shortDay(p.day) : "aujourd'hui"} ${money(p.v)}`).join(", ")}`}>
-        <polyline points={pts.map((p, i) => `${x(i)},${y(p.v)}`).join(" ")} />
+      <svg viewBox={`0 0 ${W} ${H}`} className="risk-history" role="img" aria-label={`VaR 95 au fil des revues : ${pts.map((p, i) => `${breaks.includes(i) ? "modèle recalibré, " : ""}${p.day ? shortDay(p.day) : "aujourd'hui"} ${money(p.v)}`).join(", ")}`}>
+        {breaks.map((i) => { const bx = (x(i - 1) + x(i)) / 2; return <g key={`b${i}`} className="recal"><line x1={bx} x2={bx} y1={14} y2={H - P + 4} />
+          <text x={bx} y={9} textAnchor="middle" className="axis">recalibré</text></g>; })}
+        {runs.filter((r) => r.length > 1).map((r) => <polyline key={r[0]} points={r.map((i) => `${x(i)},${y(pts[i].v)}`).join(" ")} />)}
         {pts.map((p, i) => <g key={i}><circle cx={x(i)} cy={y(p.v)} r={4} className={p.redone ? "redone" : ""}><title>{`${p.day ? shortDay(p.day) : "Aujourd'hui"} : VaR 95 ${money(p.v)}`}</title></circle>
           <text x={x(i)} y={y(p.v) - 9} textAnchor={i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"}>{money(p.v)}</text>
           <text x={x(i)} y={H - 4} textAnchor={i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"} className="axis">{p.day ? shortDay(p.day) : "auj."}</text></g>)}
       </svg>
       <p className="tiny muted" style={{ margin: "6px 0 0" }}>Dans 95 % des cas, la perte sur 5 ans reste sous ce montant.
-        {redone.length > 0 && ` Point creux : revue faite avant les montants, recalculée sur le registre de ce jour-là avec les hypothèses d'aujourd'hui.`}</p>
+        {redone.length > 0 && ` Point creux : revue faite avant les montants, recalculée sur le registre de ce jour-là avec les hypothèses d'aujourd'hui.`}
+        {breaks.length > 0 && ` Modèle recalibré : les points de part et d'autre du trait pointillé sont calculés avec des hypothèses différentes ; ils ne se comparent pas.`}</p>
     </div>
   );
 }
@@ -170,7 +176,7 @@ function Matrix({ m, onOpen, open, wide }: { m: RiskModel; onOpen: (code: number
                 <div key={i} role="gridcell" className={`mcell z-${zoneOf(p * i)}`} aria-label={`P ${p}, I ${i}, score ${p * i}`}>
                   <span className="mscore">{p * i}</span>
                   <div className="mtokens">{cell(p, i).map((s) => { const r = m.riskById.get(s.id)!, ref = m.refById.get(s.id);
-                    return <RiskToken key={s.id} s={s} title={r.title} moved={!!ref && (ref.p !== s.p || ref.i !== s.i) && (m.prefs.view !== "brut" || m.prefs.adjusted)} onClick={() => onOpen(s.code)} />; })}</div>
+                    return <RiskToken key={s.id} s={s} title={r.title} condition={r.nature === "condition"} moved={!!ref && (ref.p !== s.p || ref.i !== s.i) && (m.prefs.view !== "brut" || m.prefs.adjusted)} onClick={() => onOpen(s.code)} />; })}</div>
                 </div>
               ))}
             </div>
@@ -179,7 +185,8 @@ function Matrix({ m, onOpen, open, wide }: { m: RiskModel; onOpen: (code: number
           <span className="axis-x-title">Impact</span>
           {path && <Trajectory path={path} />}
         </div>
-        <p className="tiny muted" style={{ margin: "8px 0 0" }}>Un anneau marque un risque déplacé {m.prefs.adjusted ? "par l'ajustement" : "par rapport au brut"}. Touche un jeton pour sa fiche.</p>
+        <p className="tiny muted" style={{ margin: "8px 0 0" }}>Un anneau marque un risque déplacé {m.prefs.adjusted ? "par l'ajustement" : "par rapport au brut"}.
+          {m.active.some((r) => r.nature === "condition") && " Un petit losange marque une condition : elle aggrave d'autres risques, sans dollars à elle."} Touche un jeton pour sa fiche.</p>
       </div>
       <button className="btn" onClick={() => setAdding(true)}><Plus />Ajouter un risque</button>
       {adding && <NewRiskSheet m={m} onClose={() => setAdding(false)} onCreated={(code) => { setAdding(false); onOpen(code); }} />}
@@ -277,7 +284,8 @@ function exportRegister(m: RiskModel) {
   const subKey = (id: string) => m.subById.get(id)?.key;
   return {
     taxonomy: m.families.map((f) => ({ key: f.key, title: f.title, subcategories: m.subcategories.filter((s) => s.family_id === f.id).map((s) => ({ key: s.key, title: s.title })) })),
-    risks: m.data.risks.map((r) => { const x = m.riskById.get(r.id)!; return { code: x.code, title: x.title, subcategory: subKey(x.subcategory_id), description: x.description, p_gross: x.p_gross, i_gross: x.i_gross, open_questions: x.open_questions }; }),
+    risks: m.data.risks.map((r) => { const x = m.riskById.get(r.id)!; return { code: x.code, title: x.title, subcategory: subKey(x.subcategory_id), description: x.description, p_gross: x.p_gross, i_gross: x.i_gross, open_questions: x.open_questions,
+      nature: x.nature ?? "evenement", p_override: x.p_override ?? null, loss_low: x.loss_low ?? null, loss_high: x.loss_high ?? null }; }),
     mitigations: m.mitigationRows.map((x) => ({ code: x.code, title: x.title, status: x.status, owner_ids: x.owner_ids, due_date: x.due_date, is_reserve: x.is_reserve,
       effects: m.effectRows.filter((e) => e.mitigation_id === x.id).map((e) => ({ risk: code(e.risk_id), delta_p: e.delta_p, delta_i: e.delta_i })) })),
     links: m.linkRows.map((l) => ({ risk_a: code(l.risk_a_id), risk_b: code(l.risk_b_id), kind: l.kind, strength: l.strength, rationale: l.rationale })),
@@ -302,7 +310,9 @@ function ImportSheet({ m, onClose }: { m: RiskModel; onClose: () => void }) {
       const sub = subId(r.subcategory); if (!sub) continue;
       const was = m.data.risks.find((x) => x.code === r.code);
       const row = store.put("risks", { ...(was ? m.riskById.get(was.id) : {}), code: r.code, title: r.title, subcategory_id: sub, description: r.description ?? null, p_gross: r.p_gross, i_gross: r.i_gross,
-        open_questions: r.open_questions ?? null, owner_id: null, sort_order: 0, archived: false } as never);
+        open_questions: r.open_questions ?? null, owner_id: null, sort_order: 0, archived: false,
+        // An older export has none of these: the risk keeps what it had
+        ...Object.fromEntries((["nature", "p_override", "loss_low", "loss_high"] as const).filter((k) => k in r).map((k) => [k, r[k]])) } as never);
       rid.set(r.code, row.id);
     }
     for (const x of plan.mitigations) {

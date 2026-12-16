@@ -605,6 +605,11 @@ button.link { background: none; border: 0; padding: 4px 8px; margin: -4px 0; min
 .risk-token.z-critique { background: var(--z-critique-ink); border-color: var(--z-critique-ink); color: var(--surface); }
 .risk-token.moved { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
 .risk-token.sm { width: 26px; height: 26px; font-size: 0.74rem; }
+/* A condition: a small diamond on the token's shoulder, in the token's own ink */
+.risk-token { position: relative; }
+.risk-token.cond::after { content: ""; position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; transform: rotate(45deg);
+  background: currentColor; border: 1.5px solid var(--surface); }
+.risk-token.z-critique.cond::after { background: var(--z-critique-ink); }
 .risk-token:focus-visible, .risk-wheel path:focus-visible, .risk-wheel .wheel-center:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .risk-matrix-card { padding: 10px; }
 .risk-matrix { position: relative; display: flex; flex-direction: column; gap: 3px; padding-left: 14px; }
@@ -632,6 +637,7 @@ button.link { background: none; border: 0; padding: 4px 8px; margin: -4px 0; min
 .risk-history { width: 100%; height: auto; }
 .risk-history polyline { fill: none; stroke: var(--accent); stroke-width: 2; }
 .risk-history circle { fill: var(--accent); } .risk-history circle.redone { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
+.risk-history .recal line { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .risk-history text { font-size: 10px; fill: var(--ink); font-weight: 700; } .risk-history text.axis { fill: var(--muted); font-weight: 400; }
 .risk-history-list { margin: 8px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
 .btn.step { width: 44px; min-width: 44px; padding: 0; }
@@ -673,6 +679,7 @@ button.link { background: none; border: 0; padding: 4px 8px; margin: -4px 0; min
 .risk-wheel g.dim { opacity: 0.3; }
 .risk-wheel .wheel-label { fill: var(--ink); font-weight: 700; pointer-events: none; }
 .risk-wheel .wheel-code { fill: var(--ink); font-family: var(--font-display); font-weight: 700; }
+.risk-wheel .wheel-cond { fill: var(--ink); stroke: var(--surface); stroke-width: 1.5; }
 .risk-wheel .wheel-center circle { fill: var(--surface); stroke: var(--line); cursor: pointer; }
 .risk-wheel .wheel-total { font-family: var(--font-display); font-size: 26px; font-weight: 700; fill: var(--ink); }
 .risk-wheel .wheel-sub { font-size: 11px; fill: var(--muted); }

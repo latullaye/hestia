@@ -208,19 +208,21 @@ dans [RISKS.md](RISKS.md). Rien n'en paraît au kiosque ni dans les notification
   - **En haut de chaque écran** : la vue (Brut, Actuel, Cible), l'interrupteur « Ajuster pour les corrélations » et les
     familles. Gardés sur le téléphone. Au clavier : 1, 2, 3, A, et les flèches d'une fiche à l'autre.
   - **Vue d'ensemble** : d'abord **en dollars** sur 5 ans, pour la vue choisie : perte attendue (et par an), VaR 95,
-    CVaR 95, probabilité de perdre plus de 250 k$, et le chemin Brut → Actuel → Cible. L'interrupteur « Sans corrélation »
+    CVaR 95, probabilité de perdre plus que le seuil (100 k$ par défaut), et le chemin Brut → Actuel → Cible. L'interrupteur « Sans corrélation »
     montre la prime de corrélation. « Hypothèses » ouvre le modèle (probabilités, fourchettes, liens, tirages).
     « Comprendre les chiffres » (aussi sur la roue, le plan et chaque fiche) explique chaque mot (perte attendue, VaR 95,
     CVaR 95, part de la CVaR, gain d'une mesure, seuil, courbe, corrélation, Brut/Actuel/Cible, points ou dollars,
-    montant si ça arrive) avec un exemple aux montants ronds et une phrase « Chez vous » tirée des chiffres du moment. La
-    **courbe de dépassement** (une courbe par vue, échelle logarithmique, repères à 100 k$, 250 k$, 500 k$, 1 M$ ; au
+    montant si ça arrive, probabilité propre, condition et coût prévu) avec un exemple aux montants ronds et une phrase « Chez vous » tirée des chiffres du moment. La
+    **courbe de dépassement** (une courbe par vue, échelle logarithmique, repères à 50 k$, 100 k$, 250 k$, 500 k$ ; au
     survol, les trois probabilités) et son tableau. **Qui pèse dans les coups durs** : les 8 plus fortes parts de la
     CVaR 95. Puis les expositions en points, le nombre de risques par zone, les mesures en place, les 5 risques les plus
     lourds, les mesures en retard ou à échéance dans 30 jours, et la **VaR 95 au fil des revues** (vue actuelle, jusqu'à
-    aujourd'hui ; une revue faite avant les montants est recalculée sur son instantané avec les hypothèses du jour, point creux). Les montants se
+    aujourd'hui ; une revue faite avant les montants est recalculée sur son instantané avec les hypothèses du jour, point creux ; deux
+    points calculés avec des hypothèses différentes ne sont pas reliés, un trait pointillé « recalibré » les sépare). Les montants se
     calculent dans un Web Worker (100 000 tirages) ; méthode dans [RISKS.md](RISKS.md), « En dollars ».
   - **Matrice** 5 × 5 : un jeton numéroté par risque, le score toujours écrit. Un anneau marque un risque déplacé par
-    rapport au brut, ou par l'ajustement. Sur ordinateur, la fiche s'ouvre à côté, avec la trajectoire Brut → Actuel →
+    rapport au brut, ou par l'ajustement ; un petit losange, une condition (elle aggrave d'autres risques, sans dollars à
+    elle ; aussi sur la roue). Sur ordinateur, la fiche s'ouvre à côté, avec la trajectoire Brut → Actuel →
     Cible.
   - **Roue** : les familles, leurs sous-catégories, puis un secteur par risque, coloré selon sa zone, et au centre, au
     choix, l'exposition en points, la CVaR 95 ou la perte attendue de la sélection. **Taille** : chaque risque la même
@@ -231,18 +233,20 @@ dans [RISKS.md](RISKS.md). Rien n'en paraît au kiosque ni dans les notification
     peut l'exporter en PNG.
   - **Fiche** (`?r=16`) : les scores de Brut à Cible, avec les raisons de l'ajustement.
     - **En dollars**, pour la vue choisie : probabilité sur 5 ans, fourchette de perte, perte attendue du risque, sa part
-      de la CVaR 95. « Montant si ça arrive » : une fourchette propre au risque (bas et haut), « laisse vide pour utiliser
-      l'échelle d'impact ».
+      de la CVaR 95. « Montant et probabilité propres » : une fourchette propre au risque (bas et haut), « laisse vide
+      pour utiliser l'échelle d'impact », et une probabilité sur 5 ans en %, « laisse vide pour la cote P ». Pour une
+      condition : « Condition : n'entre pas dans les dollars ; aggrave R… » ; pour un coût prévu : « Coût prévu :
+      budgété, n'entre pas dans les dollars ».
     - Juste dessous, les **mesures** : pour chacune, son statut, ses responsables, son échéance (en retard en ambre),
       les autres risques qu'elle protège et son effet sur ce risque (P et I à 0, −1 ou −2), tout modifiable sur place.
       « Suivi » ouvre la mesure entière (responsables, échéance, réserve, coût, note). « Retirer » l'enlève de ce risque
       sans l'effacer du plan, après confirmation (un toucher à côté de « Suivi » en avait retiré sans qu'on le voie). « Ajouter une mesure » prend une mesure du plan ou en crée une, avec son effet.
     - Puis la **cotation brute** : deux curseurs de 1 à 5. En glissant, la valeur s'écrit avec son nom et son repère
-      (« 4 · Majeur · 100 à 300 k$, change le plan de vie »), et le score brut suit.
-    - Puis les détails (titre, sous-catégorie, description, à préciser), les corrélations et l'historique. On archive
+      (« 4 · Majeur · 50 à 200 k$, change le plan de vie »), et le score brut suit.
+    - Puis les détails (titre, sous-catégorie, nature : événement, condition ou coût prévu, description, à préciser), les corrélations et l'historique. On archive
       en deux temps.
     - **Rien ne s'enregistre sans confirmation** : chaque modification de la fiche (titre, sous-catégorie, curseurs,
-      description, à préciser, montant si ça arrive, effet ou statut d'une mesure, retrait d'une mesure, force, raison ou
+      nature, description, à préciser, montant ou probabilité propres, effet ou statut d'une mesure, retrait d'une mesure, force, raison ou
       retrait d'un lien) ouvre une petite fenêtre qui dit ce qui change, « avant → après » (le score brut et sa zone
       quand un curseur bouge). « Annuler » ou Échap remet le champ comme avant. La création (risque, mesure, lien) ne
       demande rien.
@@ -254,7 +258,8 @@ dans [RISKS.md](RISKS.md). Rien n'en paraît au kiosque ni dans les notification
     ajustement, l'effet de l'ajustement risque par risque, les liens (modifiables) et, sur ordinateur, une carte des
     corrélations.
   - **Registre** : le tableau complet, trié au choix, en cartes sur téléphone. On y fait une revue (un instantané), on
-    copie les données en JSON, on les importe (fusion par code, avec un aperçu).
+    copie les données en JSON (avec la nature, la probabilité et la fourchette propres), on les importe (fusion par code,
+    avec un aperçu ; un ancien export garde ce que le risque avait).
   - **Trousse** : la trousse d'autonomie de 10 jours, par type. Une liste de départ se calcule selon le foyer (âge de
     l'enfant compris) et le nombre de jours. On y voit la complétion et ce qui périme dans les 60 jours. « Envoyer ce qui
     manque aux courses » met sur la liste (Costco par défaut) seulement ce qui manque, sans doublon ; un article acheté est
