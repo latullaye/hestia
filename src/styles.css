@@ -661,6 +661,8 @@ button.link { background: none; border: 0; padding: 4px 8px; margin: -4px 0; min
 .wheel-layout { display: flex; flex-direction: column; gap: 12px; }
 .wheel-box { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
 @media (min-width: 1024px) { .wheel-layout { flex-direction: row; align-items: flex-start; } .wheel-box { flex: 0 1 640px; } .wheel-panel { flex: 1; min-width: 300px; } }
+.wheel-controls { display: grid; grid-template-columns: auto auto; align-items: center; gap: 6px 10px; max-width: 100%; }
+.wheel-controls .seg button { padding: 0 8px; font-size: 0.82rem; }
 .risk-wheel { display: block; overflow: visible; }
 .risk-wheel path { stroke: var(--surface); stroke-width: 1.5; cursor: pointer; transition: opacity 0.15s; }
 /* families in two quiet greys (the zones keep the colour); a family may have its own colour (risk_families.color_*) */
@@ -813,3 +815,16 @@ details.card > summary { cursor: pointer; list-style: revert; }
   .risk-register { overflow-x: auto; }
   .with-aside .risk-register td[data-label="Famille"], .with-aside .risk-register th:nth-child(3) { display: none; }
 }
+
+/* Confirmation of a change (confirmDialog): centred, above any sheet, what was → what becomes */
+.confirm-backdrop { z-index: 90; align-items: center; padding: 16px; }
+.confirm { background: var(--bg); border: 1px solid var(--line); border-radius: 20px; width: 100%; max-width: 440px; max-height: 86dvh; overflow: auto;
+  padding: 20px; display: flex; flex-direction: column; gap: 14px; animation: rise 0.18s ease-out; }
+.confirm h2 { margin: 0; font-size: 1.15rem; }
+.confirm-changes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.confirm-changes li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; }
+.confirm-arrow { color: var(--accent); font-weight: 700; }
+.glossary-term h3 { margin: 0; font-size: 1rem; }
+.glossary-term p { margin: 0; }
+.glossary-term .label { margin: 0 6px 0 0; }
+.glossary-here { padding: 8px 10px; border-radius: 10px; background: var(--accent-soft, var(--group)); }

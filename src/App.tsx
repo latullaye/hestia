@@ -8,7 +8,7 @@ import { Wordmark } from "./components/icons";
 import { InstallBanner } from "./components/InstallBanner";
 import { Sidebar } from "./components/Sidebar";
 import { IntercomFab } from "./components/Intercom";
-import { Toaster } from "./components/ui";
+import { Confirmer, Toaster } from "./components/ui";
 import { useTable } from "./lib/hooks";
 import { SessionProvider, useSession } from "./lib/session";
 import { Birthdays } from "./pages/Birthdays";
@@ -104,6 +104,7 @@ export function App() {
     <SessionProvider>
       <HashRouter><Routed /></HashRouter>
       <Toaster />
+      <Confirmer />
     </SessionProvider>
   );
 }

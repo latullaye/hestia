@@ -9,7 +9,7 @@ import { Empty, Field, MemberChips, Segmented, Sheet, toast } from "../component
 import { useHousehold, useMembers, useTable, useToday } from "../lib/hooks";
 import { addDays } from "../lib/domain";
 import { Kpi, type RiskModel } from "../lib/risks";
-import { DollarNote, useRiskDollars } from "../components/RiskDollars";
+import { DollarNote, GlossaryButton, useRiskDollars } from "../components/RiskDollars";
 import { money } from "@shared/risk-var.ts";
 import { useDesktop } from "../lib/desktop";
 import { store } from "../lib/store";
@@ -106,7 +106,7 @@ export function RiskPlan({ m, onOpen }: { m: RiskModel; onOpen: (code: number) =
         {cards.map(card)}
       </div>
       )}
-      <DollarNote />
+      <div className="row" style={{ gap: 8, alignItems: "flex-end" }}><DollarNote /><GlossaryButton m={m} /></div>
       {editing && <MeasureSheet m={m} x={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
     </>
   );

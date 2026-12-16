@@ -102,6 +102,10 @@ Les points ne parlent pas d'argent. Une deuxième lecture du même registre donn
 - **CVaR 95** : la perte moyenne dans les 5 % pires cas. C'est le chiffre des coups durs, et la clé de tri du plan.
 - **Probabilité de perdre plus de 250 k$.**
 
+Dans l'app, « Comprendre les chiffres » reprend ces mots un à un, avec un exemple aux montants ronds et la phrase
+« Chez vous » tirée des chiffres du moment (`DollarGlossary`, `src/components/RiskDollars.tsx`). La roue peut donner à
+chaque secteur la taille de ses points, de sa part de la CVaR 95 ou de sa perte attendue.
+
 Partout : « Pertes financières et équivalents en dollars (frais, revenus perdus, stress converti selon l'échelle
 d'impact). La détresse n'est pas chiffrée. Ordres de grandeur, pas des prévisions. » Les points restent pour la matrice
 et la roue.

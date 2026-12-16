@@ -1,12 +1,13 @@
 // The risks in dollars on the screens (docs/RISKS.md, « En dollars »): the banner of the overview, the loss exceedance
 // curve, who weighs in the hard times, the dollars of one risk, its own loss range, and the model's assumptions.
 // The numbers come from the worker (lib/risk-dollars.ts); points stay for the matrix and the wheel.
-import { useMemo, useRef, useState } from "react";
-import { type View, I_LABEL, VIEW_LABEL, riskCode } from "@shared/risks.ts";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { type View, I_LABEL, VIEW_LABEL, mitigationCode, riskCode } from "@shared/risks.ts";
 import { type RiskModel as Assumptions, DEFAULT_MODEL, DOLLARS_NOTE, modelFrom, money, pct } from "@shared/risk-var.ts";
 import { Field, Sheet, toast } from "./ui";
+import { CircleHelp } from "lucide-react";
 import { MARKS, type DollarReport, useDollars, useRiskAssumptions } from "../lib/risk-dollars";
-import { type RiskModel, Kpi, setRiskPrefs } from "../lib/risks";
+import { type RiskModel, Kpi, saveRisk, setRiskPrefs } from "../lib/risks";
 import { store } from "../lib/store";
 import type { Risk } from "../lib/types";
 
@@ -48,6 +49,9 @@ export function DollarBanner({ m, report, model, busy, onHypotheses }: { m: Risk
       </div>
       <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
         <DollarNote />
+      </div>
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <GlossaryButton m={m} />
         <button type="button" className="btn small" style={{ flex: "none" }} onClick={onHypotheses}>Hypothèses</button>
       </div>
     </div>
@@ -115,17 +119,82 @@ export function TailBars({ m, report, view, onOpen }: { m: RiskModel; report: Do
   );
 }
 
+// ---------- What the numbers mean: each word, one example, and the family's own figure in the view chosen ----------
+// The examples use round, made-up amounts; « Chez vous » reads the current report, so the sentence matches the screen.
+type Term = { id: string; name: string; what: ReactNode; example: string; here?: string | null };
+export function DollarGlossary({ m, onClose }: { m: RiskModel; onClose: () => void }) {
+  const { report, model } = useRiskDollars(m), v = m.prefs.view, r = report?.views[v], th = money(model.threshold);
+  const top = r?.shares.length ? [...r.shares].sort((a, b) => b.value - a.value)[0] : null, topRisk = top ? m.riskById.get(top.id) : null;
+  const gain = report?.gains.length ? [...report.gains].sort((a, b) => b.cvar - a.cvar)[0] : null, gainX = gain ? m.mitigationRows.find((x) => x.id === gain.id) : null;
+  const view = `vue « ${VIEW_LABEL[v]} »`;
+  const terms: Term[] = [
+    { id: "el", name: "Perte attendue", what: "La moyenne de ce que les risques coûteraient sur 5 ans, chaque perte pesée par sa probabilité. C'est le coût « normal » du risque, celui qu'une assurance juste ferait payer.",
+      example: "Un dégât d'eau a 12 % de chances d'arriver d'ici 5 ans et coûterait environ 20 000 $ : sa perte attendue est 12 % × 20 000 $ = 2 400 $.",
+      here: r && `En ${view}, la perte attendue de la famille est de ${money(r.el)} sur 5 ans, environ ${money(r.el / 5)} par an. Certaines années ne coûtent rien, d'autres beaucoup plus : c'est la moyenne.` },
+    { id: "var", name: "VaR 95 (valeur à risque)", what: "Le montant que la perte sur 5 ans ne dépasse pas dans 95 % des cas. Il reste 1 chance sur 20 de faire pire, et la VaR ne dit pas de combien.",
+      example: "Une VaR 95 de 300 k$ veut dire : sur 20 avenirs possibles, 19 coûtent moins de 300 k$ ; le vingtième coûte plus.",
+      here: r && `En ${view} : dans 19 avenirs sur 20, la famille perd moins de ${money(r.var95)} en 5 ans.` },
+    { id: "cvar", name: "CVaR 95 (perte moyenne des pires cas)", what: "La moyenne des pertes dans les 5 % pires cas, ceux qui dépassent la VaR. Elle répond à « si ça tourne mal, combien en moyenne ? ». C'est elle qui classe le plan et qui compte le plus.",
+      example: "VaR 95 de 300 k$, CVaR 95 de 450 k$ : dans le pire avenir sur 20, la perte est en moyenne de 450 k$.",
+      here: r && `En ${view} : quand les 5 années tournent mal (1 fois sur 20), la famille perd en moyenne ${money(r.cvar95)}.` },
+    { id: "share", name: "Part de la CVaR", what: "Ce qu'un risque coûte en moyenne dans ces 5 % pires cas. Les parts de tous les risques s'additionnent pour donner la CVaR 95 : elles disent qui fait les mauvais jours.",
+      example: "Une part de 150 k$ dans une CVaR de 1 M$ : ce risque fait 15 % des pires scénarios.",
+      here: r && top && topRisk && `Le plus lourd en ${view} : ${riskCode(top.code)} · ${topRisk.title}, ${money(top.value)}, soit ${Math.round((top.value / (r.cvar95 || 1)) * 100)} % de la CVaR 95.` },
+    { id: "gain", name: "Gain d'une mesure", what: "De combien la CVaR 95 et la perte attendue baisseraient si la mesure était en place, tout le reste égal. Le plan est trié par le gain sur la CVaR.",
+      example: "« Gain CVaR −80 k$, perte attendue −20 k$ » : avec cette mesure en place, les pires cas coûtent 80 k$ de moins en moyenne et le coût moyen baisse de 20 k$.",
+      here: gain && gainX && gain.cvar > 0 ? `La mesure qui rapporte le plus : ${mitigationCode(gainX.code ?? 0)} · ${gainX.title}, CVaR −${money(gain.cvar)}, perte attendue −${money(gain.el)}.` : null },
+    { id: "over", name: `Plus de ${th}`, what: "La probabilité que la perte totale sur 5 ans dépasse ce seuil. Le seuil se change dans les Hypothèses.",
+      example: "12 % : environ 1 chance sur 8 de perdre plus que le seuil en 5 ans.",
+      here: r && `En ${view} : ${pct(r.pOver)} de chances de perdre plus de ${th} d'ici 5 ans.` },
+    { id: "curve", name: "La courbe « Probabilité de perdre plus de… »", what: "Pour chaque montant, la chance de perdre davantage en 5 ans. Une ligne par vue ; plus elle est basse, mieux c'est. L'écart entre Brut et Actuel, c'est ce que les mesures en place protègent déjà.",
+      example: "Au point 500 k$, la ligne Actuel est à 20 % : 1 chance sur 5 de perdre plus de 500 k$ en 5 ans." },
+    { id: "corr", name: "Corrélation (et « Sans corrélation »)", what: "Des malheurs qui arrivent ensemble (une maladie qui fait perdre un revenu) alourdissent les pires cas, sans changer la perte attendue. « Sans corrélation » montre les chiffres comme si chaque risque arrivait seul ; l'écart est la prime de corrélation.",
+      example: "CVaR 95 de 1 M$ avec corrélation, 800 k$ sans : 200 k$ viennent du fait que les malheurs se suivent.",
+      here: r && `En ${view} : ${money(r.flat.cvar95)} sans corrélation, ${money(r.cvar95)} avec.` },
+    { id: "views", name: "Brut, Actuel, Cible", what: "Brut : sans aucune mesure. Actuel : avec les mesures en place. Cible : si les mesures en cours et à faire étaient en place aussi.",
+      example: "Perte attendue 500 k$ → 250 k$ → 80 k$ : les mesures en place en évitent déjà la moitié ; le plan en retirerait encore les deux tiers." },
+    { id: "pts", name: "Points ou dollars", what: "Les points (probabilité × impact, de 1 à 25) classent vite. Les dollars disent combien. Un risque rare mais très cher pèse peu en points et beaucoup dans la CVaR.",
+      example: "Une poursuite en responsabilité : probabilité 1, impact 5, donc 5 points seulement, mais une part de la CVaR de 200 k$." },
+    { id: "range", name: "Montant si ça arrive", what: "Le bas et le haut encadrent 90 % des cas, au niveau d'impact brut : 1 fois sur 20 ça coûte moins que le bas, 1 fois sur 20 plus que le haut. Vide : l'échelle d'impact donne le montant.",
+      example: "Bas 25 000 $, haut 150 000 $ : si ça arrive, la facture est presque toujours entre les deux, le plus souvent autour de 60 000 $." },
+  ];
+  return (
+    <Sheet title="Comprendre les chiffres" onClose={onClose}>
+      <p className="small muted" style={{ margin: 0 }}>Tous les montants portent sur les 5 prochaines années, calculés en tirant 100 000 avenirs possibles au hasard.</p>
+      {terms.map((t) => (
+        <section key={t.id} className="card col glossary-term" style={{ gap: 6, alignItems: "stretch" }}>
+          <h3>{t.name}</h3>
+          <p>{t.what}</p>
+          <p className="small"><span className="label">Exemple</span> {t.example}</p>
+          {t.here && <p className="small glossary-here"><span className="label">Chez vous</span> {t.here}</p>}
+        </section>
+      ))}
+      <DollarNote />
+    </Sheet>
+  );
+}
+export function GlossaryButton({ m, small = true }: { m: RiskModel; small?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button type="button" className={`btn ${small ? "small" : ""}`} style={{ flex: "none" }} onClick={() => setOpen(true)}><CircleHelp />Comprendre les chiffres</button>
+    {open && <DollarGlossary m={m} onClose={() => setOpen(false)} />}
+  </>;
+}
+
 // ---------- One risk in dollars (its sheet) ----------
 export function RiskDollarsCard({ m, risk }: { m: RiskModel; risk: Risk & { code: number } }) {
   const { report, model } = useRiskDollars(m), view = m.prefs.view;
   const lv = report?.views[view].levels.find((l) => l.id === risk.id), share = report?.views[view].shares.find((x) => x.id === risk.id)?.value ?? 0;
   const [lo, setLo] = useState(risk.loss_low != null ? String(risk.loss_low) : ""), [hi, setHi] = useState(risk.loss_high != null ? String(risk.loss_high) : "");
   const num = (s: string) => (s.trim() ? Number(s.replace(/[\s$]/g, "").replace(",", ".")) : null);
-  const save = () => {
+  const reset = () => { setLo(risk.loss_low != null ? String(risk.loss_low) : ""); setHi(risk.loss_high != null ? String(risk.loss_high) : ""); };
+  // When the focus leaves the two fields (not from one to the other); asked first, put back on a « no »
+  const save = async () => {
     const a = num(lo), b = num(hi);
-    if (a == null && b == null) { if (risk.loss_low != null) { store.put("risks", { ...risk, loss_low: null, loss_high: null }); toast("Montant : échelle d'impact"); } return; }
-    if (a == null || b == null || !(a > 0) || !(b > a)) return toast("Donne un bas et un haut, le bas plus petit que le haut");
-    if (a !== risk.loss_low || b !== risk.loss_high) { store.put("risks", { ...risk, loss_low: a, loss_high: b }); toast("Montant enregistré"); }
+    if ((a == null) !== (b == null)) return toast(a == null ? "Donne aussi le bas" : "Donne aussi le haut");
+    if (a != null && b != null && (!(a > 0) || !(b > a))) return toast("Le bas doit être plus petit que le haut");
+    if (a === (risk.loss_low ?? null) && b === (risk.loss_high ?? null)) return;
+    if (await saveRisk(m, risk, { loss_low: a, loss_high: b })) toast(a == null ? "Montant : échelle d'impact" : "Montant enregistré"); else reset();
   };
   const band = model.bands[risk.i_gross - 1];
   return (
@@ -139,12 +208,13 @@ export function RiskDollarsCard({ m, risk }: { m: RiskModel; risk: Risk & { code
           <Kpi label="Part de la CVaR 95" value={money(share)} />
         </div>
       )}
+      <div className="row"><GlossaryButton m={m} /></div>
       <details>
         <summary className="small" style={{ fontWeight: 700 }}>Montant si ça arrive</summary>
         <div className="col" style={{ gap: 8, marginTop: 8, alignItems: "stretch" }}>
-          <div className="row" style={{ gap: 8 }}>
-            <Field label="Bas ($)"><input className="input" inputMode="numeric" value={lo} onChange={(e) => setLo(e.target.value)} onBlur={save} placeholder={String(band[0])} /></Field>
-            <Field label="Haut ($)"><input className="input" inputMode="numeric" value={hi} onChange={(e) => setHi(e.target.value)} onBlur={save} placeholder={String(band[1])} /></Field>
+          <div className="row" style={{ gap: 8 }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void save(); }}>
+            <Field label="Bas ($)"><input className="input" inputMode="numeric" value={lo} onChange={(e) => setLo(e.target.value)} placeholder={String(band[0])} /></Field>
+            <Field label="Haut ($)"><input className="input" inputMode="numeric" value={hi} onChange={(e) => setHi(e.target.value)} placeholder={String(band[1])} /></Field>
           </div>
           <span className="tiny muted">Laisse vide pour utiliser l'échelle d'impact ({I_LABEL[risk.i_gross].toLowerCase()} : {money(band[0])} à {money(band[1])}).
             Le bas et le haut encadrent 90 % des cas, au niveau d'impact brut ; une mesure qui baisse l'impact les réduit d'autant.</span>

@@ -3,15 +3,18 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
-  type RiskData, type Scored, type View, VIEW_LABEL, ZONE_LABEL, activeRisks, riskCode, score, total,
+  type RiskData, type Scored, type View, I_LABEL, P_LABEL, VIEW_LABEL, ZONE_LABEL, activeRisks, riskCode, score, total, zoneOf,
 } from "@shared/risks.ts";
-import { Segmented } from "../components/ui";
+import { money } from "@shared/risk-var.ts";
+import { type Change, Segmented, confirmDialog } from "../components/ui";
+import { store } from "./store";
 import { useTable } from "./hooks";
 import type { Risk, RiskFamily, RiskSubcategory } from "./types";
 
-export type RiskPrefs = { view: View; adjusted: boolean; families: string[]; flat: boolean; center: "points" | "cvar" | "el" };
+export type WheelMeasure = "points" | "cvar" | "el";
+export type RiskPrefs = { view: View; adjusted: boolean; families: string[]; flat: boolean; center: WheelMeasure; size: "egal" | WheelMeasure };
 const KEY = "hestia:risks:view";
-const DEFAULTS: RiskPrefs = { view: "actuel", adjusted: false, families: [], flat: false, center: "points" };
+const DEFAULTS: RiskPrefs = { view: "actuel", adjusted: false, families: [], flat: false, center: "points", size: "egal" };
 const read = (): RiskPrefs => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return DEFAULTS; } };
 const listeners = new Set<() => void>();
 let prefs = read();
@@ -136,3 +139,30 @@ export function Kpi({ label, value, hint }: { label: string; value: ReactNode; h
 }
 export const familyLabel = (f: RiskFamily | undefined) => f?.short_title || f?.title || "?";
 export const subLabel = (s: RiskSubcategory | undefined) => s?.short_title || s?.title || "?";
+
+// ---------- A change to a risk, asked before it is saved ----------
+// What the patch changes, as « was → becomes », in the words of the screen
+export function riskChanges(m: RiskModel, risk: Risk, patch: Partial<Risk>): Change[] {
+  const next = { ...risk, ...patch }, out: Change[] = [];
+  const text = (v: string | null | undefined) => (!v?.trim() ? "(vide)" : v.length > 90 ? `${v.slice(0, 88).trim()}…` : v.trim());
+  const sub = (id: string) => { const x = m.subById.get(id); return `${familyLabel(m.famById.get(x?.family_id ?? ""))} › ${x?.title ?? "?"}`; };
+  const rated = (n: number) => `${n} · ${ZONE_LABEL[zoneOf(n)]}`;
+  const range = (r: Risk) => (r.loss_low != null && r.loss_high != null ? `${money(r.loss_low)} à ${money(r.loss_high)}` : "échelle d'impact");
+  if (next.title !== risk.title) out.push({ label: "Titre", from: risk.title, to: next.title });
+  if (next.subcategory_id !== risk.subcategory_id) out.push({ label: "Sous-catégorie", from: sub(risk.subcategory_id), to: sub(next.subcategory_id) });
+  if (next.p_gross !== risk.p_gross) out.push({ label: "Probabilité brute (5 ans)", from: `${risk.p_gross} · ${P_LABEL[risk.p_gross]}`, to: `${next.p_gross} · ${P_LABEL[next.p_gross]}` });
+  if (next.i_gross !== risk.i_gross) out.push({ label: "Impact brut", from: `${risk.i_gross} · ${I_LABEL[risk.i_gross]}`, to: `${next.i_gross} · ${I_LABEL[next.i_gross]}` });
+  if (next.p_gross * next.i_gross !== risk.p_gross * risk.i_gross) out.push({ label: "Score brut", from: rated(risk.p_gross * risk.i_gross), to: rated(next.p_gross * next.i_gross) });
+  if ((next.description ?? "") !== (risk.description ?? "")) out.push({ label: "Description", from: text(risk.description), to: text(next.description) });
+  if ((next.open_questions ?? "") !== (risk.open_questions ?? "")) out.push({ label: "À préciser", from: text(risk.open_questions), to: text(next.open_questions) });
+  if (range(next) !== range(risk)) out.push({ label: "Montant si ça arrive", from: range(risk), to: range(next) });
+  return out;
+}
+// Asks, then saves; false when the person said no (the screen puts its field back)
+export async function saveRisk(m: RiskModel, risk: Risk & { code: number }, patch: Partial<Risk>): Promise<boolean> {
+  const changes = riskChanges(m, risk, patch);
+  if (!changes.length) return true;
+  if (!(await confirmDialog({ title: `Modifier ${riskCode(risk.code)} ?`, changes }))) return false;
+  store.put("risks", { ...risk, ...patch });
+  return true;
+}
