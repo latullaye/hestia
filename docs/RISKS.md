@@ -68,7 +68,7 @@ Une mesure abandonnée ne compte jamais.
 - Une mesure sans effet est un prérequis.
 
 **Gain d'une mesure** : l'exposition actuelle si elle passait en place, moins l'exposition actuelle d'aujourd'hui. Le plan
-est trié par gain.
+est trié par gain en dollars (voir « En dollars »), ce gain en points restant affiché.
 
 **Vue ajustée.** Elle tient compte des risques qui arrivent ensemble. Les règles s'appliquent dans cet ordre :
 
@@ -92,6 +92,71 @@ ajustement.
 Le moteur est `supabase/functions/_shared/risks.ts`, le même pour l'app et pour Claude. Il est testé contre la table de
 référence de la méthode (`tests/risks.test.ts` : 28 risques × 6 vues, totaux, raisons, gains).
 
+## En dollars
+
+Les points ne parlent pas d'argent. Une deuxième lecture du même registre donne, pour chaque vue, des montants sur 5 ans,
+à la manière des méthodes quantitatives (FAIR, VaR) :
+
+- **Perte attendue** : la perte moyenne (affichée aussi par an, ÷ 5).
+- **VaR 95** : dans 95 % des cas, la famille perd moins que ce montant.
+- **CVaR 95** : la perte moyenne dans les 5 % pires cas. C'est le chiffre des coups durs, et la clé de tri du plan.
+- **Probabilité de perdre plus de 250 k$.**
+
+Dans l'app, « Comprendre les chiffres » reprend ces mots un à un, avec un exemple aux montants ronds et la phrase
+« Chez vous » tirée des chiffres du moment (`DollarGlossary`, `src/components/RiskDollars.tsx`). La roue peut donner à
+chaque secteur la taille de ses points, de sa part de la CVaR 95 ou de sa perte attendue.
+
+Partout : « Pertes financières et équivalents en dollars (frais, revenus perdus, stress converti selon l'échelle
+d'impact). La détresse n'est pas chiffrée. Ordres de grandeur, pas des prévisions. » Les points restent pour la matrice
+et la roue.
+
+**Probabilité d'un risque sur 5 ans**, selon sa cote P : 3 %, 12 %, 35 %, 65 %, 90 %.
+
+**Montant s'il arrive** : une loi log-normale dont la fourchette de la cote I est l'intervalle P5–P95
+(μ = (ln bas + ln haut) / 2, σ = (ln haut − ln bas) / (2 × 1,645)).
+
+| Cote I | Bas (P5) | Haut (P95) |
+|---|---|---|
+| 1 | 1 000 $ | 5 000 $ |
+| 2 | 5 000 $ | 25 000 $ |
+| 3 | 25 000 $ | 100 000 $ |
+| 4 | 100 000 $ | 300 000 $ |
+| 5 | 300 000 $ | 1 500 000 $ |
+
+Un risque peut avoir **sa propre fourchette** (`loss_low`, `loss_high`, au niveau d'impact brut), quand la bande dit mal ce
+qu'il coûterait (un impact 5 qui tient à la garde d'un enfant plus qu'à l'argent). Une mesure qui baisse l'impact la
+multiplie par GM(I vue) / GM(I brut), GM étant la moyenne géométrique d'une bande.
+
+**Niveaux P et I** : ceux du moteur des points (mesures comptées selon la vue, réserve partagée), avec deux différences :
+- **aggravation** : le montant est multiplié par 1,5 (au lieu d'un cran d'impact, qui le multiplierait par 4 environ)
+  quand le risque aggravant a un score de 10 ou plus dans la vue ;
+- **contagion** : pas de cran de probabilité ; elle passe dans les corrélations (sinon elle compterait deux fois).
+
+**Corrélations** (copule gaussienne) : ρ = 0,2 × force pour une contagion ou une aggravation, −0,2 pour une couverture,
+0 ailleurs ; sur une paire à deux liens, le plus fort. Une matrice qui n'est pas définie positive est réparée (valeurs
+propres ramenées à 1e-6 au moins, diagonale remise à 1).
+
+**Simulation** : 100 000 tirages, graine fixe, les mêmes nombres pour toutes les vues et pour chaque mesure essayée (les
+écarts sont stables). Dans un tirage, le risque j arrive si sa normale corrélée Z_j < Φ⁻¹(p_j), et coûte un montant tiré
+dans sa log-normale (tirages de montant indépendants). VaR : le quantile 95 (interpolé, comme numpy) ; CVaR : la moyenne
+des tirages au-delà. La perte attendue affichée est exacte, Σ p_j × exp(μ_j + σ_j² / 2) ; la moyenne des tirages la
+vérifie.
+
+**« Sans corrélation »** : des tirages indépendants, et sans la réserve partagée ni l'aggravation (qui viennent des
+liens). L'écart avec la vue normale est la **prime de corrélation**.
+
+**Contribution d'un risque** : sa perte moyenne dans les tirages au-delà de la VaR 95. Leur somme est la CVaR.
+
+**Gain d'une mesure en dollars** : CVaR 95 actuelle, moins la même si la mesure passait en place (mêmes tirages) ; de
+même pour la perte attendue.
+
+**Hypothèses** : réglables par un adulte (Vue d'ensemble › Hypothèses), dans `settings`, clé `risk_model` ; une valeur
+hors bornes garde sa valeur par défaut. Chaque revue garde les indicateurs en dollars et les hypothèses.
+
+Le moteur est `supabase/functions/_shared/risk-var.ts` : le même pour l'app (dans un Web Worker, `src/lib/risk-worker.ts`)
+et pour Claude (fonction `mcp` et interphone). Testé dans `tests/risk-var.test.ts` ; vérifié sur le registre réel (hors
+dépôt) contre l'implémentation de référence en Python : perte attendue au dollar près, le reste à moins de 1 %.
+
 ## Données
 
 Voir [DATA_MODEL.md](DATA_MODEL.md), section « Risques ».
@@ -99,12 +164,12 @@ Voir [DATA_MODEL.md](DATA_MODEL.md), section « Risques ».
 | Table | Contenu |
 |---|---|
 | `risk_families` › `risk_subcategories` | Taxonomie. Une sous-catégorie qui a encore des risques actifs ne s'archive pas. |
-| `risks` | Les risques. Code R1, R2… donné par le serveur. |
+| `risks` | Les risques. Code R1, R2… donné par le serveur ; fourchette de perte propre, facultative. |
 | `risk_mitigations` | Les mesures. Code M1, M2… ; `done_at` posé au passage en place. |
 | `risk_mitigation_effects` | L'effet de chaque mesure sur chaque risque. |
 | `risk_links` | Les liens : une ligne par paire, et une par sens pour une aggravation. |
 | `risk_scenarios` et `risk_scenario_members` | Les scénarios et leurs risques. |
-| `risk_reviews` | Les instantanés : tout le registre et les scores des six vues, avec leurs totaux. |
+| `risk_reviews` | Les instantanés : tout le registre, les scores des six vues et les hypothèses en dollars, avec leurs totaux (points et dollars). |
 | `preparedness_items` | La trousse d'autonomie de 10 jours, reliée à une liste de courses. |
 
 ## Rappels

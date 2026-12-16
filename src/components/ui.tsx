@@ -1,15 +1,19 @@
 // Small building blocks shared by every screen.
 import { Check, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSyncStatus, type Members } from "../lib/hooks";
 import type { Member } from "../lib/types";
 
+// Sheets open one over another (a risk, then its glossary): Escape closes only the one on top
+const openSheets: object[] = [];
 export function Sheet({ title, onClose, children, footer }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  const close = useRef(onClose); close.current = onClose;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const me = {}; openSheets.push(me);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && openSheets[openSheets.length - 1] === me) close.current(); };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    return () => { window.removeEventListener("keydown", onKey); openSheets.splice(openSheets.indexOf(me), 1); };
+  }, []);
   return (
     <div className="backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="sheet" role="dialog" aria-modal="true">
@@ -76,6 +80,52 @@ export function Toaster() {
     return () => clearTimeout(t);
   }, []);
   return text ? <div className="toast" role="status">{text}</div> : null;
+}
+
+// ---------- Confirmation: `await confirmDialog({ title, changes })` from anywhere; true once confirmed ----------
+// Each change says what it was and what it becomes, so that nothing is saved without being seen. Above any sheet;
+// Escape answers « Annuler » without closing the sheet below (caught first, then stopped).
+export type Change = { label: string; from?: string; to: string };
+type Ask = { title: string; changes: Change[]; note?: string; ok: string; danger?: boolean; done: (ok: boolean) => void };
+let ask: ((a: Ask) => void) | null = null;
+export const confirmDialog = (a: { title: string; changes: Change[]; note?: string; ok?: string; danger?: boolean }) =>
+  new Promise<boolean>((done) => (ask ? ask({ ok: "Enregistrer", ...a, done }) : done(window.confirm(a.title))));
+export function Confirmer() {
+  const [queue, setQueue] = useState<Ask[]>([]), okRef = useRef<HTMLButtonElement>(null), before = useRef<Element | null>(null);
+  useEffect(() => { ask = (a) => setQueue((q) => [...q, a]); return () => { ask = null; }; }, []);
+  const cur = queue[0];
+  const answer = (ok: boolean) => {
+    if (!cur) return;
+    cur.done(ok); setQueue((q) => q.slice(1));
+    const el = before.current as HTMLElement | null; before.current = null;
+    if (el?.isConnected && queue.length === 1) el.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    if (!cur) return;
+    before.current ??= document.activeElement; okRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); answer(false); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [cur]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!cur) return null;
+  return (
+    <div className="backdrop confirm-backdrop" onClick={(e) => { if (e.target === e.currentTarget) answer(false); }}>
+      <div className="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+        <h2 id="confirm-title">{cur.title}</h2>
+        <ul className="confirm-changes">
+          {cur.changes.map((c, k) => (
+            <li key={k}><span className="tiny muted">{c.label}</span>
+              <span>{c.from != null && <><span className="muted">{c.from}</span><span className="confirm-arrow" aria-label="devient"> → </span></>}<b>{c.to}</b></span></li>
+          ))}
+        </ul>
+        {cur.note && <p className="small muted">{cur.note}</p>}
+        <div className="row" style={{ gap: 8 }}>
+          <button type="button" className="btn grow" onClick={() => answer(false)}>Annuler</button>
+          <button type="button" ref={okRef} className={`btn grow ${cur.danger ? "danger" : "primary"}`} onClick={() => answer(true)}>{cur.ok}</button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export const Empty = ({ children }: { children: ReactNode }) => <div className="empty">{children}</div>;

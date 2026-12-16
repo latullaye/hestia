@@ -61,12 +61,13 @@ L'adresse donne accès aux données de la famille : la traiter comme un mot de p
 | `cadeau_personne_enregistrer` | Ajoute, change ou retire une personne de la liste (occasions, anniversaire relié, membre qui utilise Hestia). |
 | `trajets` | Les trajets « Je rentre » d'une personne : prévenu, parti, annoncé, arrivé, durée et écart ; médianes de la période et par mois. |
 | `risques` | Les risques de la famille et leurs scores (vue brut, actuel ou cible, ajustée ou non, par famille). Adultes seulement ([RISKS.md](RISKS.md)). |
-| `risque_detail` | Un risque : description, scores des six vues et raisons, mesures, liens. |
-| `risque_ajouter`, `risque_modifier` | Ajoute ou change un risque (titre, sous-catégorie, cotes brutes, à préciser, archiver). |
-| `mesures` | Le plan de mitigation, par statut et par gain ; filtres statut, responsable, en retard. |
+| `risques_dollars` | Les risques en dollars sur 5 ans pour une vue (`vue`, `correlation`) : perte attendue (et par an), VaR 95, CVaR 95, probabilité de perdre plus de 250 k$, les 8 plus fortes parts de la CVaR, Brut → Actuel → Cible. |
+| `risque_detail` | Un risque : description, scores des six vues et raisons, en dollars (probabilité, fourchette, perte attendue, part de la CVaR), mesures, liens. |
+| `risque_ajouter`, `risque_modifier` | Ajoute ou change un risque (titre, sous-catégorie, cotes brutes, à préciser, archiver ; `perte_min`, `perte_max` : sa fourchette de perte propre, null pour revenir à l'échelle d'impact). |
+| `mesures` | Le plan de mitigation, par statut puis par gain en dollars (CVaR 95 et perte attendue ; `tri: "points"` pour l'ancien ordre) ; filtres statut, responsable, en retard. |
 | `mesure_ajouter`, `mesure_modifier`, `mesure_statut` | Ajoute ou change une mesure et ses effets ; un statut, avec l'effet sur l'exposition. |
 | `lien_risques_enregistrer` | Contagion, aggravation ou couverture entre deux risques. |
-| `risques_revue` | Enregistre une revue (instantané) et dit l'évolution. |
+| `risques_revue` | Enregistre une revue (instantané, avec les indicateurs en dollars et les hypothèses) et dit l'évolution. |
 | `risques_roue`, `taxonomie_modifier` | La taxonomie avec ses expositions ; ajouter, renommer, réordonner, archiver. |
 | `trousse`, `trousse_modifier`, `trousse_vers_courses` | La trousse d'autonomie : ce qui manque, la mettre à jour, l'envoyer aux courses. |
 

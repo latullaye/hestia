@@ -169,7 +169,9 @@ export function demoTables(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     ["imm.batiment", "Dégât d'eau majeur", 2, 4], ["imm.location", "Logement vacant plusieurs mois", 3, 2], ["vie.parents", "Maladie grave d'un parent", 2, 5], ["vie.bien", "Épuisement parental", 3, 3],
     ["jur.succ", "Testament et mandat non faits", 5, 2], ["phy.accidents", "Accident de vélo", 2, 4], ["soc.energie", "Panne électrique prolongée en hiver", 3, 3], ["soc.sante", "Pandémie et confinement", 2, 3],
     ["soc.appro", "Rupture d'approvisionnement", 2, 2], ["num.fraude", "Fraude par hameçonnage", 3, 2], ["num.donnees", "Perte d'accès aux comptes", 2, 3]];
-  const risks: Tables["risks"][] = R.map(([sub, title, p, i], n) => ({ id: `rk-${n + 1}`, code: n + 1, title, description: null, subcategory_id: `rs-${sub}`, p_gross: p, i_gross: i, open_questions: null, owner_id: null, sort_order: 0, archived: false }));
+  const risks: Tables["risks"][] = R.map(([sub, title, p, i], n) => ({ id: `rk-${n + 1}`, code: n + 1, title, description: null, subcategory_id: `rs-${sub}`, p_gross: p, i_gross: i, open_questions: null, owner_id: null, sort_order: 0, archived: false,
+    // its own loss range: the impact 5 is about care, the money is less
+    ...(n === 5 ? { loss_low: 50_000, loss_high: 400_000 } : {}) }));
   const M: [string, Tables["risk_mitigations"]["status"], boolean, number | null, [number, number, number][]][] = [
     ["Coussin de liquidité de 3 mois", "en_place", true, null, [[1, 0, -1], [3, 0, -1], [5, 0, -1]]], ["Assurance invalidité vérifiée", "en_cours", false, 12, [[6, 0, -1], [9, 0, -1]]],
     ["Testaments et mandats de protection", "a_faire", false, -5, [[8, -2, -1]]], ["Détecteurs de fuite d'eau", "a_faire", false, 20, [[4, -1, 0]]],

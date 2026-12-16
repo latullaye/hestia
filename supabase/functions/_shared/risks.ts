@@ -8,7 +8,8 @@ export type Zone = "faible" | "modere" | "eleve" | "critique";
 export type MitigationStatus = "en_place" | "en_cours" | "a_faire" | "abandonnee";
 export type LinkKind = "contagion" | "aggravation" | "couverture";
 
-export type RiskIn = { id: string; code: number; title?: string; subcategory_id?: string; p_gross: number; i_gross: number; archived?: boolean; deleted_at?: string | null };
+export type RiskIn = { id: string; code: number; title?: string; subcategory_id?: string; p_gross: number; i_gross: number; archived?: boolean; deleted_at?: string | null;
+  loss_low?: number | null; loss_high?: number | null }; // the loss in $ if it happens, at the gross impact (risk-var.ts)
 export type MitigationIn = { id: string; code: number; title: string; status: MitigationStatus; is_reserve?: boolean; deleted_at?: string | null };
 export type EffectIn = { mitigation_id: string; risk_id: string; delta_p: number; delta_i: number; deleted_at?: string | null };
 export type LinkIn = { risk_a_id: string; risk_b_id: string; kind: LinkKind; strength: number; deleted_at?: string | null };
@@ -59,8 +60,11 @@ function components(ids: string[], links: LinkIn[]): string[][] {
   return out;
 }
 
-// Every active risk in a view, adjusted or not. `statusOf` lets the gain of a measure be tried without changing the data.
-export function score(d: RiskData, view: View, adjusted = false, statusOf: (m: MitigationIn) => MitigationStatus = (m) => m.status): Scored[] {
+// The levels a view gives each active risk: the gross rating moved by the measures counted in the view (and, if
+// `dilute`, a shared reserve kept for one risk of a group that comes together). The score below and the dollars
+// (risk-var.ts) both start from here.
+export type Base = { risks: RiskIn[]; byId: Map<string, RiskIn>; links: LinkIn[]; base: Map<string, { p: number; i: number }>; reasons: Map<string, string[]> };
+export function baseLevels(d: RiskData, view: View, dilute = false, statusOf: (m: MitigationIn) => MitigationStatus = (m) => m.status): Base {
   const risks = activeRisks(d), byId = new Map(risks.map((r) => [r.id, r]));
   const mitigations = new Map(live(d.mitigations).map((m) => [m.id, m]));
   const counted = new Set(COUNTED[view]);
@@ -70,7 +74,7 @@ export function score(d: RiskData, view: View, adjusted = false, statusOf: (m: M
 
   // b) A shared reserve (a cushion of cash) is spent once when its risks come together: it stays with the heaviest one
   const dropped = new Set<EffectIn>();
-  if (adjusted) {
+  if (dilute) {
     for (const m of mitigations.values()) {
       if (!m.is_reserve) continue;
       const mine = effects.filter((e) => e.mitigation_id === m.id);
@@ -91,6 +95,12 @@ export function score(d: RiskData, view: View, adjusted = false, statusOf: (m: M
     const p = clamp(r.p_gross + mine.reduce((s, e) => s + e.delta_p, 0)), i = clamp(r.i_gross + mine.reduce((s, e) => s + e.delta_i, 0));
     return [r.id, { p, i }];
   }));
+  return { risks, byId, links, base, reasons };
+}
+
+// Every active risk in a view, adjusted or not. `statusOf` lets the gain of a measure be tried without changing the data.
+export function score(d: RiskData, view: View, adjusted = false, statusOf: (m: MitigationIn) => MitigationStatus = (m) => m.status): Scored[] {
+  const { risks, byId, links, base, reasons } = baseLevels(d, view, adjusted, statusOf);
 
   return risks.map((r) => {
     let { p, i } = base.get(r.id)!;
