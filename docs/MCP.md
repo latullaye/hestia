@@ -60,7 +60,7 @@ L'adresse donne accès aux données de la famille : la traiter comme un mot de p
 | `cadeau_ajouter`, `cadeau_modifier` | Une idée ou un cadeau prévu (anniversaire, Noël : gros cadeau ou bas), acheté ou non, note, lien, retirer. Pour soi : un souhait. Prévoir le souhait de quelqu'un en fait une copie qu'il ne voit pas. |
 | `cadeau_personne_enregistrer` | Ajoute, change ou retire une personne de la liste (occasions, anniversaire relié, membre qui utilise Hestia). |
 | `trajets` | Les trajets « Je rentre » d'une personne : prévenu, parti, annoncé, arrivé, durée et écart ; médianes de la période et par mois. |
-| `risques` | Les risques de la famille et leurs scores (vue brut, actuel ou cible, ajustée ou non, par famille). Adultes seulement ([RISKS.md](RISKS.md)). |
+| `risques` | Les risques de la famille et leurs scores (vue brut, actuel ou cible, ajustée ou non, par famille), avec en tête la même vue en dollars (perte attendue, VaR 95, CVaR 95 ; pour une famille, ses risques seuls). Adultes seulement ([RISKS.md](RISKS.md)). |
 | `risques_dollars` | Les risques en dollars sur 5 ans pour une vue (`vue`, `correlation`) : perte attendue (et par an), VaR 95, CVaR 95, probabilité de perdre plus de 250 k$, les 8 plus fortes parts de la CVaR, Brut → Actuel → Cible. |
 | `risque_detail` | Un risque : description, scores des six vues et raisons, en dollars (probabilité, fourchette, perte attendue, part de la CVaR), mesures, liens. |
 | `risque_ajouter`, `risque_modifier` | Ajoute ou change un risque (titre, sous-catégorie, cotes brutes, à préciser, archiver ; `perte_min`, `perte_max` : sa fourchette de perte propre, null pour revenir à l'échelle d'impact). |

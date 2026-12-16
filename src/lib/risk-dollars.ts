@@ -52,6 +52,32 @@ export function useDollars(data: RiskData, model: RiskModel): { report: DollarRe
   return { report: last?.report ?? null, busy: last?.key !== key };
 }
 
+// The VaR 95 (vue actuelle) at each review. Reviews made before the dollars kept no amount: computed again from their
+// snapshot (the register of that day) with today's assumptions, once per session, and marked as such.
+type Review = { id: string; reviewed_on: string; totals?: Record<string, unknown> | null; snapshot?: Record<string, unknown> | null };
+const redone = new Map<string, number>();
+const live = <T,>(xs: unknown): T[] => (Array.isArray(xs) ? xs : []).filter((x) => x && !(x as { deleted_at?: string | null }).deleted_at) as T[];
+export function useReviewVar(reviews: Review[], model: RiskModel): { day: string; v: number | null; redone: boolean; lost?: boolean }[] {
+  const [, tick] = useState(0), mk = JSON.stringify(model);
+  useEffect(() => {
+    let alive = true;
+    for (const r of reviews) {
+      const k = `${r.id}|${mk}`, s = r.snapshot;
+      if (typeof r.totals?.var_actuel === "number" || redone.has(k) || !s || !Array.isArray(s.risks)) continue;
+      const data = { risks: live<RiskData["risks"][number]>(s.risks).filter((x) => x.code != null), mitigations: live<RiskData["mitigations"][number]>(s.mitigations).filter((x) => x.code != null),
+        effects: live<RiskData["effects"][number]>(s.effects), links: live<RiskData["links"][number]>(s.links) } as RiskData;
+      void ask({ kind: "totals", data, model }).then((a) => { if (a.totals) { redone.set(k, a.totals.var_actuel); if (alive) tick((n) => n + 1); } });
+    }
+    return () => { alive = false; };
+  }, [reviews, mk]); // eslint-disable-line react-hooks/exhaustive-deps
+  return reviews.map((r) => {
+    const kept = r.totals?.var_actuel;
+    if (typeof kept === "number") return { day: r.reviewed_on, v: kept, redone: false };
+    if (!Array.isArray(r.snapshot?.risks)) return { day: r.reviewed_on, v: null, redone: true, lost: true };
+    return { day: r.reviewed_on, v: redone.get(`${r.id}|${mk}`) ?? null, redone: true };
+  });
+}
+
 // The CVaR and the expected loss of a few risks taken alone (the wheel's selection)
 export function useSubsetDollars(data: RiskData, model: RiskModel, view: View, ids: string[]): { el: number; cvar95: number } | null {
   const [out, setOut] = useState<{ key: string; v: { el: number; cvar95: number } } | null>(null);

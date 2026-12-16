@@ -151,7 +151,13 @@ liens). L'écart avec la vue normale est la **prime de corrélation**.
 même pour la perte attendue.
 
 **Hypothèses** : réglables par un adulte (Vue d'ensemble › Hypothèses), dans `settings`, clé `risk_model` ; une valeur
-hors bornes garde sa valeur par défaut. Chaque revue garde les indicateurs en dollars et les hypothèses.
+hors bornes garde sa valeur par défaut. La ligne existe dès l'installation (migration `…_risk_model_defaults`, mêmes valeurs
+que `DEFAULT_MODEL`, comparées par un test). Chaque revue garde les indicateurs en dollars et les hypothèses
+(`snapshot.model`).
+
+**Lignes supprimées** : une mesure, un effet, un lien ou un risque supprimé reste dans sa table (`deleted_at`) ; le
+moteur, les outils, les revues et l'export n'en tiennent aucun compte (test dans `tests/risk-var.test.ts` et
+`tests/tools.test.ts`).
 
 Le moteur est `supabase/functions/_shared/risk-var.ts` : le même pour l'app (dans un Web Worker, `src/lib/risk-worker.ts`)
 et pour Claude (fonction `mcp` et interphone). Testé dans `tests/risk-var.test.ts` ; vérifié sur le registre réel (hors

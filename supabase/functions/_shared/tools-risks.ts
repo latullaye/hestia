@@ -111,7 +111,10 @@ export const riskTools = [
       const byZone = (z: string) => s.filter((x) => x.zone === z).length;
       const head = `## Risques, vue ${VIEW_LABEL[view]}${ajuste ? " ajustée" : ""}${categorie ? ` (${categorie})` : ""} : exposition ${total(s)}`
         + `\n${byZone("critique")} critique(s), ${byZone("eleve")} élevé(s), ${byZone("modere")} modéré(s), ${byZone("faible")} faible(s).`;
-      return `${head}\n${s.map((x) => { const r = reg.risksRows.find((y) => y.id === x.id)!;
+      // The same view in dollars (with the correlations; for one family, its risks taken alone)
+      const model = await modelOf(c), usd = dollars(reg, view, model, makeDraws(reg, model), only ? { only } : {});
+      const money$ = `En dollars sur 5 ans${only ? ", ces risques seuls" : ""} : perte attendue ${money(usd.el)}, VaR 95 ${money(usd.var95)}, CVaR 95 ${money(usd.cvar95)}.`;
+      return `${head}\n${money$}\n${s.map((x) => { const r = reg.risksRows.find((y) => y.id === x.id)!;
         return `- ${riskCode(x.code)} · ${r.title} (${where(reg, r)}) : P${x.p} × I${x.i} = ${x.score}, ${ZONE_LABEL[x.zone]}${x.reasons.length ? ` — ${x.reasons.join(" ; ")}` : ""}`; }).join("\n")}`;
     },
   }),
@@ -157,7 +160,7 @@ export const riskTools = [
         const model = await modelOf(c), dr = makeDraws(reg, model), lv = dollarLevels(reg, "actuel", model).find((x) => x.id === r.id)!;
         const share = contributions(reg, "actuel", model, dr).find((x) => x.id === r.id)?.value ?? 0;
         money$ = `### En dollars, vue actuelle\nProbabilité sur 5 ans : ${pct(lv.prob)}. Si ça arrive : ${money(lv.lo)} à ${money(lv.hi)}`
-          + `${r.loss_low != null ? " (fourchette propre au risque)" : " (échelle d'impact)"}${lv.k > 1 ? `, aggravé ×${lv.k}` : ""}.`
+          + `${r.loss_low != null ? " (fourchette propre au risque)" : " (échelle d'impact)"}${lv.k > 1 ? `, aggravé ×${String(lv.k).replace(".", ",")}` : ""}.`
           + ` Perte attendue : ${money(lv.el)} sur 5 ans. Part de la CVaR 95 : ${money(share)}.${NOTE}`;
       }
       return [

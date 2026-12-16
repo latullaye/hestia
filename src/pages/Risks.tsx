@@ -8,7 +8,8 @@ import { type View, I_LABEL, P_LABEL, STATUS_LABEL, VIEW_LABEL, ZONE_LABEL, risk
 import { fmtDay } from "@shared/time.ts";
 import { RiskSheet, NewRiskSheet } from "../components/RiskSheet";
 import { AssumptionsSheet, DollarBanner, ExceedanceCurve, TailBars, useRiskDollars } from "../components/RiskDollars";
-import { dollarTotals, makeDraws } from "@shared/risk-var.ts";
+import { type RiskModel as Assumptions, dollarTotals, makeDraws, money } from "@shared/risk-var.ts";
+import { useReviewVar } from "../lib/risk-dollars";
 import { Empty, Field, Sheet, SyncPill, toast } from "../components/ui";
 import { useHousehold, useMembers, useToday } from "../lib/hooks";
 import { addDays } from "../lib/domain";
@@ -117,7 +118,7 @@ function Overview({ m, onOpen }: { m: RiskModel; onOpen: (code: number) => void 
             <span className={`tag ${x.due_date! < today ? "warn" : ""}`}>{x.due_date! < today ? "en retard" : fmtDay(x.due_date!)}</span>
           </button>)) : <div className="muted small">Rien d'urgent.</div>}
       </div>
-      <History m={m} now={adj ? all.actuel_adj : all.actuel} />
+      <History m={m} now={report?.views.actuel.var95 ?? null} model={model} />
       </div>
     </>
   );
@@ -125,20 +126,26 @@ function Overview({ m, onOpen }: { m: RiskModel; onOpen: (code: number) => void 
 
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const shortDay = (day: string) => `${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
-// The current exposure at each review, then today
-function History({ m, now }: { m: RiskModel; now: number }) {
-  const pts = [...m.reviews.map((r) => ({ day: r.reviewed_on, v: Number((m.prefs.adjusted ? r.totals?.actuel_adj : r.totals?.actuel) ?? 0) })), { day: "", v: now }];
-  if (pts.length < 2) return <div className="card small muted">La courbe de l'exposition apparaîtra après la première revue (Registre › Faire une revue).</div>;
-  const W = 320, H = 120, P = 22, max = Math.max(...pts.map((p) => p.v)) * 1.1 || 1;
+// The VaR 95 (vue actuelle) at each review, then today. A review made before the dollars is computed again from its
+// snapshot with today's assumptions: a hollow point, said under the curve.
+function History({ m, now, model }: { m: RiskModel; now: number | null; model: Assumptions }) {
+  const past = useReviewVar(m.reviews, model);
+  const pts = [...past.filter((p) => p.v != null), ...(now != null ? [{ day: "", v: now, redone: false }] : [])] as { day: string; v: number; redone: boolean }[];
+  if (pts.length < 2) return <div className="card small muted">{past.some((p) => p.v == null && !p.lost) ? "Calcul de la VaR des revues…" : "La courbe de la VaR apparaîtra après la première revue (Registre › Faire une revue)."}</div>;
+  const W = 320, H = 120, P = 26, max = Math.max(...pts.map((p) => p.v)) * 1.15 || 1;
   const x = (i: number) => P + (i * (W - 2 * P)) / (pts.length - 1), y = (v: number) => H - P - (v / max) * (H - 2 * P);
+  const redone = pts.filter((p) => p.redone);
   return (
     <div className="card">
-      <span className="label">Exposition actuelle au fil des revues</span>
-      <svg viewBox={`0 0 ${W} ${H}`} className="risk-history" role="img" aria-label="Exposition au fil des revues">
+      <span className="label">VaR 95 au fil des revues · vue actuelle</span>
+      <svg viewBox={`0 0 ${W} ${H}`} className="risk-history" role="img" aria-label={`VaR 95 au fil des revues : ${pts.map((p) => `${p.day ? shortDay(p.day) : "aujourd'hui"} ${money(p.v)}`).join(", ")}`}>
         <polyline points={pts.map((p, i) => `${x(i)},${y(p.v)}`).join(" ")} />
-        {pts.map((p, i) => <g key={i}><circle cx={x(i)} cy={y(p.v)} r={4} /><text x={x(i)} y={y(p.v) - 8} textAnchor="middle">{p.v}</text>
+        {pts.map((p, i) => <g key={i}><circle cx={x(i)} cy={y(p.v)} r={4} className={p.redone ? "redone" : ""}><title>{`${p.day ? shortDay(p.day) : "Aujourd'hui"} : VaR 95 ${money(p.v)}`}</title></circle>
+          <text x={x(i)} y={y(p.v) - 9} textAnchor={i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"}>{money(p.v)}</text>
           <text x={x(i)} y={H - 4} textAnchor={i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"} className="axis">{p.day ? shortDay(p.day) : "auj."}</text></g>)}
       </svg>
+      <p className="tiny muted" style={{ margin: "6px 0 0" }}>Dans 95 % des cas, la perte sur 5 ans reste sous ce montant.
+        {redone.length > 0 && ` Point creux : revue faite avant les montants, recalculée sur le registre de ce jour-là avec les hypothèses d'aujourd'hui.`}</p>
     </div>
   );
 }

@@ -26,7 +26,8 @@ const Waiting = () => <div className="card small muted" aria-busy>Calcul des mon
 export function DollarBanner({ m, report, model, busy, onHypotheses }: { m: RiskModel; report: DollarReport | null; model: Assumptions; busy: boolean; onHypotheses: () => void }) {
   if (!report) return <Waiting />;
   const v = m.prefs.view, flat = m.prefs.flat, r = report.views[v], s = flat ? r.flat : r;
-  const path = (k: "el" | "cvar95") => VIEWS.map((x) => money(flat ? report.views[x].flat[k] : report.views[x][k])).join(" → ");
+  // An amount never breaks across two lines (« 177 k$ »); the arrows may
+  const path = (k: "el" | "cvar95") => VIEWS.map((x, n) => <span key={x}>{n > 0 && " → "}<span style={{ whiteSpace: "nowrap" }}>{money(flat ? report.views[x].flat[k] : report.views[x][k])}</span></span>);
   return (
     <div className={`card col dollar-banner ${busy ? "stale" : ""}`} style={{ gap: 12, alignItems: "stretch" }}>
       <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
@@ -203,7 +204,7 @@ export function RiskDollarsCard({ m, risk }: { m: RiskModel; risk: Risk & { code
       {!report ? <span className="small muted">Calcul…</span> : !lv ? <span className="small muted">Archivé : hors du calcul.</span> : (
         <div className="kpis">
           <Kpi label="Probabilité sur 5 ans" value={pct(lv.prob)} />
-          <Kpi label="Si ça arrive" value={`${money(lv.lo)} à ${money(lv.hi)}`} hint={lv.k > 1 ? `aggravé ×${lv.k}` : undefined} />
+          <Kpi label="Si ça arrive" value={`${money(lv.lo)} à ${money(lv.hi)}`} hint={lv.k > 1 ? `aggravé ×${String(lv.k).replace(".", ",")}` : undefined} />
           <Kpi label="Perte attendue" value={money(lv.el)} hint="sur 5 ans" />
           <Kpi label="Part de la CVaR 95" value={money(share)} />
         </div>

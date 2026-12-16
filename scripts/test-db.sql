@@ -558,6 +558,12 @@ do $$ begin
 end $$;
 update public.risks set loss_low = null, loss_high = null where id = '90000000-0000-0000-0000-000000000001';
 
+-- ---------- The assumptions of the dollars (20261216120000): written, the same as DEFAULT_MODEL ----------
+do $$ begin
+  assert (select (value->>'draws')::int from public.settings where id = 'risk_model') = 100000, 'the risk model is stored';
+  assert (select value->'p5'->>4 from public.settings where id = 'risk_model') = '0.9', 'its probabilities are those of the engine';
+end $$;
+
 -- ---------- A member removed for good: nothing blocks, their name leaves the rows ----------
 -- (rolled back: the tool tests that follow use the same family)
 begin;
