@@ -1,7 +1,8 @@
 // The risks in dollars (docs/RISKS.md, « En dollars »), on the anonymous register of tests/fixtures/risks.json.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import fixture from "./fixtures/risks.json";
-import type { RiskData } from "../supabase/functions/_shared/risks.ts";
+import { type RiskData, scoreAll } from "../supabase/functions/_shared/risks.ts";
 import {
   DEFAULT_MODEL, contributions, correlation, dollarGains, dollarLevels, dollars, exceedance, makeDraws, modelFrom, money, probit, simulate,
 } from "../supabase/functions/_shared/risk-var.ts";
@@ -101,6 +102,32 @@ describe("risks in dollars", () => {
     expect(modelFrom(null)).toEqual(DEFAULT_MODEL);
     expect(modelFrom({ p5: [0.9, 0.1, 0.2, 0.3, 0.5], rho: 2, draws: 20_000 })).toMatchObject({ p5: [0.1, 0.2, 0.3, 0.5, 0.9], rho: DEFAULT_MODEL.rho, draws: 20_000 });
     expect(modelFrom({ bands: [[5, 1], [1, 2], [1, 2], [1, 2], [1, 2]] }).bands).toEqual(DEFAULT_MODEL.bands);
+  });
+
+  // Soft-deleted rows stay in the tables (an effect removed then added again, as M15 and M21 were): they count for nothing
+  it("ignores the rows that were deleted", () => {
+    const gone = "2026-12-15T00:00:00Z";
+    const withGhosts: RiskData = {
+      risks: [...d.risks, { id: "rx", code: 99, p_gross: 5, i_gross: 5, deleted_at: gone }],
+      mitigations: [...d.mitigations, { id: "mx", code: 99, title: "X", status: "en_place", deleted_at: gone }],
+      effects: [...d.effects, { mitigation_id: "m1", risk_id: "r1", delta_p: -2, delta_i: -2, deleted_at: gone }, { mitigation_id: "mx", risk_id: "r2", delta_p: -2, delta_i: -2 },
+        { mitigation_id: "m1", risk_id: "rx", delta_p: -1, delta_i: 0 }],
+      links: [...d.links, { risk_a_id: "r3", risk_b_id: "r4", kind: "aggravation", strength: 3, deleted_at: gone }],
+    };
+    const dg = makeDraws(withGhosts, model);
+    expect(dg.ids).toEqual(dr.ids);
+    expect(correlation(dg.ids, withGhosts, model)).toEqual(correlation(dr.ids, d, model));
+    for (const v of ["brut", "actuel", "cible"] as const) {
+      const a = dollars(d, v, model, dr), b = dollars(withGhosts, v, model, dg);
+      expect([b.el, b.var95, b.cvar95, b.pOver]).toEqual([a.el, a.var95, a.cvar95, a.pOver]);
+    }
+    expect(scoreAll(withGhosts)).toEqual(scoreAll(d));
+    expect(dollarGains(withGhosts, model, dg).map((g) => g.id)).toEqual(dollarGains(d, model, dr).map((g) => g.id));
+  });
+
+  it("stores in settings the same assumptions as the engine's defaults", () => {
+    const sql = readFileSync(new URL("../supabase/migrations/20261216120000_risk_model_defaults.sql", import.meta.url), "utf8");
+    expect(JSON.parse(/'(\{[\s\S]*?\})'/.exec(sql)![1])).toEqual(DEFAULT_MODEL);
   });
 
   it("speaks in round amounts", () => {

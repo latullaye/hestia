@@ -288,11 +288,18 @@ describe("the family's risks", () => {
     expect(await ok(sam, "risque_modifier", { risque: "R3", p: 4 })).toContain("Score actuel : 6 → 8");
     const detail = await ok(c, "risque_detail", { risque: "panne" });
     for (const part of ["## R1 · Panne prolongée en hiver", "Société et infrastructures › Énergie", "- Actuel ajusté :", "M1 · Trousse de 10 jours", "↔".length ? "contagion R2" : ""]) expect(detail).toContain(part);
+    expect(await ok(c, "risques")).toMatch(/En dollars sur 5 ans : perte attendue \d[\d,]* k\$, VaR 95 .+, CVaR 95 .+\./);
     expect(await ok(c, "risques", { categorie: "Numérique", vue: "brut" })).toContain("exposition 8");
+    expect(await ok(c, "risques", { categorie: "Numérique" })).toContain("En dollars sur 5 ans, ces risques seuls :");
     expect(detail).toContain("### En dollars, vue actuelle");
   });
   it("read the risks in dollars, and a risk's own loss range", async () => {
     const usd = await ok(c, "risques_dollars");
+    // A deleted effect stays in the table (soft delete) and counts for nothing: same numbers, not in the sheet
+    await db.exec(`insert into public.risk_mitigation_effects (mitigation_id, risk_id, delta_p, delta_i, deleted_at, updated_via)
+      select m.id, r.id, -2, -2, now(), 'system' from public.risk_mitigations m, public.risks r where m.code = 1 and r.code = 3`);
+    expect(await ok(c, "risques_dollars")).toBe(usd);
+    expect(await ok(c, "risque_detail", { risque: "R3" })).not.toContain("Trousse de 10 jours");
     for (const part of ["## Risques en dollars, vue Actuel, sur 5 ans", "- Perte attendue :", "- CVaR 95 :", "Probabilité de perdre plus de 250 k$", "Brut ", "La détresse n'est pas chiffrée"]) expect(usd).toContain(part);
     expect(await ok(c, "risques_dollars", { vue: "brut", correlation: false })).toContain("vue Brut, sans corrélation");
     expect(await ok(c, "risque_modifier", { risque: "R2", perte_min: 20_000, perte_max: 80_000 })).toContain("Perte si ça arrive : 20 k$ à 80 k$.");
