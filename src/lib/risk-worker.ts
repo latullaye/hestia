@@ -1,7 +1,7 @@
 // The risks in dollars, off the main thread: 100 000 draws take a few hundred milliseconds, the screens stay smooth.
 // Same engine as Claude's tools (@shared/risk-var.ts); the draws stay in this worker between two computations.
 import type { RiskData, View } from "@shared/risks.ts";
-import { type RiskModel, dollarGains, exceedance, makeDraws, simulate, tailShares } from "@shared/risk-var.ts";
+import { type RiskModel, dollarGains, dollarTotals, exceedance, makeDraws, simulate, tailShares } from "@shared/risk-var.ts";
 import { type DollarReport, type WorkerAsk, MARKS } from "./risk-report";
 
 const VIEWS: View[] = ["brut", "actuel", "cible"];
@@ -20,6 +20,7 @@ self.onmessage = (e: MessageEvent<WorkerAsk>) => {
   const a = e.data;
   try {
     if (a.kind === "report") self.postMessage({ id: a.id, report: report(a.data, a.model) });
+    else if (a.kind === "totals") self.postMessage({ id: a.id, totals: dollarTotals(a.data, a.model, makeDraws(a.data, a.model)) });
     else {
       const s = simulate(a.data, a.view, a.model, makeDraws(a.data, a.model), { only: new Set(a.ids) }).stats;
       self.postMessage({ id: a.id, subset: { el: s.el, cvar95: s.cvar95 } });

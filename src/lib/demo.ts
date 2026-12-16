@@ -188,8 +188,10 @@ export function demoTables(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   const risk_scenarios: Tables["risk_scenarios"][] = [{ id: "rsc-1", title: "Tempête de verglas", description: "Panne, dégâts et magasins vides en même temps.", sort_order: 1 },
     { id: "rsc-2", title: "Choc économique", description: "Taux, prix et emploi bougent ensemble.", sort_order: 2 }];
   const risk_scenario_members: Tables["risk_scenario_members"][] = [[1, 10], [1, 4], [1, 12], [2, 1], [2, 2], [2, 3]].map(([s, r]) => ({ id: `rsm-${s}-${r}`, scenario_id: `rsc-${s}`, risk_id: `rk-${r}` }));
-  const risk_reviews: Tables["risk_reviews"][] = [{ id: "rv-1", reviewed_on: d(-92), note: null, snapshot: {}, totals: { brut: 135, actuel: 124, cible: 92, brut_adj: 146, actuel_adj: 137, cible_adj: 101 } },
-    { id: "rv-2", reviewed_on: d(-30), note: null, snapshot: {}, totals: { brut: 135, actuel: 116, cible: 90, brut_adj: 146, actuel_adj: 128, cible_adj: 99 } }];
+  // The first review predates the dollars (its VaR is computed again from its snapshot, nothing in place yet); the second kept its own
+  const before = { risks, mitigations: risk_mitigations.map((x) => ({ ...x, status: x.status === "en_place" ? "a_faire" : x.status })), effects: risk_mitigation_effects, links: risk_links };
+  const risk_reviews: Tables["risk_reviews"][] = [{ id: "rv-1", reviewed_on: d(-92), note: null, snapshot: before, totals: { brut: 135, actuel: 124, cible: 92, brut_adj: 146, actuel_adj: 137, cible_adj: 101 } },
+    { id: "rv-2", reviewed_on: d(-30), note: null, snapshot: {}, totals: { brut: 135, actuel: 116, cible: 90, brut_adj: 146, actuel_adj: 128, cible_adj: 99, el_actuel: 190_000, var_actuel: 540_000, cvar_actuel: 700_000 } }];
   const K: [Tables["preparedness_items"]["kind"], string, number | null, number, string | null][] = [["eau", "Eau embouteillée", 120, 48, "L"], ["nourriture", "Repas non périssables", 10, 10, "jours"],
     ["bebe", "Couches", 80, 30, "couches"], ["sante", "Trousse de premiers soins", 1, 1, null], ["energie", "Lampes frontales", 2, 2, null], ["energie", "Radio à manivelle", 1, 0, null],
     ["outils", "Ouvre-boîte manuel", 1, 1, null], ["argent", "Argent comptant en petites coupures", null, 0, "$"]];
