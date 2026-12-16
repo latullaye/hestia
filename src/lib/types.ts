@@ -53,7 +53,7 @@ export type Notification = { id: string; member_id: string; kind: string; title:
 export type RiskFamily = Sync & { key: string; title: string; short_title: string | null; color_light: string | null; color_dark: string | null; sort_order: number; archived: boolean };
 export type RiskSubcategory = Sync & { family_id: string; key: string; title: string; short_title: string | null; sort_order: number; archived: boolean };
 export type Risk = Sync & { code: number | null; title: string; description: string | null; subcategory_id: string; p_gross: number; i_gross: number;
-  loss_low?: number | null; loss_high?: number | null;
+  loss_low?: number | null; loss_high?: number | null; nature?: "evenement" | "condition" | "prevu"; p_override?: number | null;
   open_questions: string | null; owner_id: string | null; sort_order: number; archived: boolean };
 export type RiskMitigation = Sync & { code: number | null; title: string; description: string | null; status: "en_place" | "en_cours" | "a_faire" | "abandonnee";
   owner_ids: string[]; due_date: string | null; done_at?: string | null; is_reserve: boolean; cost_estimate: number | null; note: string | null; chore_occurrence_id: string | null };

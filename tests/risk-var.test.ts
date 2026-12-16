@@ -16,9 +16,9 @@ describe("risks in dollars", () => {
   it("reads each risk's probability and amount from its levels", () => {
     const one: RiskData = { risks: [{ id: "a", code: 1, p_gross: 3, i_gross: 4 }], mitigations: [], effects: [], links: [] };
     const [l] = dollarLevels(one, "brut", model);
-    expect(l.prob).toBe(0.35);
-    expect([l.lo, l.hi]).toEqual([1e5, 3e5]);
-    expect(l.el).toBeCloseTo(0.35 * mean([1e5, 3e5]), 6);
+    expect(l.prob).toBe(0.15);
+    expect([l.lo, l.hi]).toEqual([5e4, 2e5]);
+    expect(l.el).toBeCloseTo(0.15 * mean([5e4, 2e5]), 6);
   });
 
   it("scales a risk's own range when a measure lowers its impact", () => {
@@ -28,10 +28,42 @@ describe("risks in dollars", () => {
       effects: [{ mitigation_id: "m", risk_id: "a", delta_p: 0, delta_i: -1 }], links: [],
     };
     expect(dollarLevels(own, "brut", model)[0].lo).toBe(20_000);
-    const f = Math.sqrt(1e5 * 3e5) / Math.sqrt(3e5 * 1.5e6);
+    const f = Math.sqrt(5e4 * 2e5) / Math.sqrt(2e5 * 1e6);
     const now = dollarLevels(own, "actuel", model)[0];
     expect(now.lo).toBeCloseTo(20_000 * f, 6);
     expect(now.hi).toBeCloseTo(100_000 * f, 6);
+  });
+
+  it("uses the household's scale by default (recalibrated on 16 December 2026)", () => {
+    expect(DEFAULT_MODEL.p5).toEqual([0.02, 0.06, 0.15, 0.35, 0.7]);
+    expect(DEFAULT_MODEL.bands).toEqual([[500, 5_000], [5_000, 15_000], [15_000, 50_000], [50_000, 200_000], [200_000, 1_000_000]]);
+    expect([DEFAULT_MODEL.aggravation, DEFAULT_MODEL.rho, DEFAULT_MODEL.rhoCover, DEFAULT_MODEL.threshold]).toEqual([1.5, 0.2, -0.2, 100_000]);
+    // another model changes the result, with nothing else to do
+    const one: RiskData = { risks: [{ id: "a", code: 1, p_gross: 3, i_gross: 4 }], mitigations: [], effects: [], links: [] };
+    expect(dollarLevels(one, "brut", modelFrom({ p5: [0.01, 0.05, 0.3, 0.5, 0.8] }))[0].prob).toBe(0.3);
+  });
+
+  it("keeps a condition and a planned cost out of the dollars, but a condition still aggravates", () => {
+    const d2: RiskData = {
+      risks: [{ id: "c", code: 1, p_gross: 4, i_gross: 4, nature: "condition" }, { id: "b", code: 2, p_gross: 3, i_gross: 3 }, { id: "p", code: 3, p_gross: 5, i_gross: 2, nature: "prevu" }],
+      mitigations: [], effects: [], links: [{ risk_a_id: "c", risk_b_id: "b", kind: "aggravation", strength: 3 }],
+    };
+    const lv = dollarLevels(d2, "brut", model), by = new Map(lv.map((l) => [l.id, l]));
+    expect([by.get("c")!.el, by.get("p")!.el, by.get("c")!.counted]).toEqual([0, 0, false]);
+    expect(by.get("b")!.k).toBe(1.5);
+    const dr2 = makeDraws(d2, { ...model, draws: 20_000 }), s = dollars(d2, "brut", { ...model, draws: 20_000 }, dr2);
+    expect(s.el).toBeCloseTo(by.get("b")!.el, 6);
+    expect(contributions(d2, "brut", { ...model, draws: 20_000 }, dr2).filter((x) => x.id !== "b").every((x) => x.value === 0)).toBe(true);
+  });
+
+  it("takes a risk's own probability at its gross rating, scaled by a prevention measure", () => {
+    const own: RiskData = {
+      risks: [{ id: "a", code: 1, p_gross: 2, i_gross: 3, p_override: 0.1 }],
+      mitigations: [{ id: "m", code: 1, title: "M", status: "en_place" }],
+      effects: [{ mitigation_id: "m", risk_id: "a", delta_p: -1, delta_i: 0 }], links: [],
+    };
+    expect(dollarLevels(own, "brut", model)[0].prob).toBeCloseTo(0.1, 12);
+    expect(dollarLevels(own, "actuel", model)[0].prob).toBeCloseTo(0.1 * 0.02 / 0.06, 12);
   });
 
   it("multiplies the amount when an aggravating risk scores 10 or more", () => {
@@ -126,8 +158,8 @@ describe("risks in dollars", () => {
   });
 
   it("stores in settings the same assumptions as the engine's defaults", () => {
-    const sql = readFileSync(new URL("../supabase/migrations/20261216120000_risk_model_defaults.sql", import.meta.url), "utf8");
-    expect(JSON.parse(/'(\{[\s\S]*?\})'/.exec(sql)![1])).toEqual(DEFAULT_MODEL);
+    const sql = readFileSync(new URL("../supabase/migrations/20261216130000_risk_recalibration.sql", import.meta.url), "utf8");
+    expect(JSON.parse(/value =\s*'(\{[\s\S]*?\})'/.exec(sql)![1])).toEqual(DEFAULT_MODEL);
   });
 
   it("speaks in round amounts", () => {

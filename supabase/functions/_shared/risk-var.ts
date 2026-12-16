@@ -1,14 +1,17 @@
 // The family's risks in dollars: expected loss, VaR 95 and CVaR 95 over 5 years (docs/RISKS.md, « En dollars »).
 // The points (P × I) stay for the matrix and the wheel; this reads the same register as a loss distribution:
-//   - each risk happens with the probability of its P rating, and then costs a lognormal amount whose P5-P95 is the
-//     band of its I rating (or the risk's own range, loss_low-loss_high, set at its gross impact);
+//   - each risk happens with the probability of its P rating (or its own, p_override, set at its gross rating), and then
+//     costs a lognormal amount whose P5-P95 is the band of its I rating (or its own range, loss_low-loss_high, set at its
+//     gross impact): the net cost to the household; stress stays in the points;
+//   - a condition (an amplifier, a trend) and a planned cost stay in the points, the links and the draws, but cost nothing
+//     here: a condition still aggravates the risks it is linked to;
 //   - the levels come from the same engine as the points (risks.ts, baseLevels: measures counted in the view, a shared
 //     reserve kept for one risk of a group); an aggravation multiplies the amount instead of adding a notch of impact,
 //     and contagion goes into the correlation rather than the probability (it would count twice);
 //   - risks that come together are tied by a gaussian copula built from the links;
 //   - a fixed seed, the same random numbers for every view and every measure tried: differences are stable.
 // Plain TypeScript, no dependency: the web app runs it in a worker, the Edge Functions run it for Claude's tools.
-import { type MitigationIn, type MitigationStatus, type RiskData, type RiskIn, type View, baseLevels } from "./risks.ts";
+import { type MitigationIn, type MitigationStatus, type RiskData, type RiskIn, type View, baseLevels, countsInDollars } from "./risks.ts";
 
 export type RiskModel = {
   p5: number[];                 // probability over 5 years, by P rating 1 to 5
@@ -20,13 +23,14 @@ export type RiskModel = {
   seed: number;
   threshold: number;            // "the probability of losing more than…"
 };
+// At the scale of the household (recalibrated on 16 December 2026): P_HINT and I_HINT in risks.ts say the same in words
 export const DEFAULT_MODEL: RiskModel = {
-  p5: [0.03, 0.12, 0.35, 0.65, 0.9],
-  bands: [[1e3, 5e3], [5e3, 25e3], [25e3, 1e5], [1e5, 3e5], [3e5, 1.5e6]],
-  aggravation: 1.5, rho: 0.2, rhoCover: -0.2, draws: 100_000, seed: 42, threshold: 250_000,
+  p5: [0.02, 0.06, 0.15, 0.35, 0.7],
+  bands: [[500, 5e3], [5e3, 15e3], [15e3, 5e4], [5e4, 2e5], [2e5, 1e6]],
+  aggravation: 1.5, rho: 0.2, rhoCover: -0.2, draws: 100_000, seed: 42, threshold: 100_000,
 };
-export const DOLLARS_NOTE = "Pertes financières et équivalents en dollars (frais, revenus perdus, stress converti selon l'échelle d'impact). "
-  + "La détresse n'est pas chiffrée. Ordres de grandeur, pas des prévisions.";
+export const DOLLARS_NOTE = "Coût net pour le ménage : frais payés, revenus perdus, montants assumés pour un proche. "
+  + "Le stress et la détresse sont suivis dans les points, pas en dollars. Ordres de grandeur, pas des prévisions.";
 
 const num = (x: unknown, lo: number, hi: number) => typeof x === "number" && Number.isFinite(x) && x >= lo && x <= hi;
 // The household's model (settings.risk_model), each value checked; whatever is missing or wrong keeps its default
@@ -47,7 +51,8 @@ const Z95 = 1.645;
 const gm = (b: [number, number]) => Math.sqrt(b[0] * b[1]);
 
 // ---------- One risk in one view: its probability and its loss if it happens ----------
-export type Level = { id: string; code: number; p: number; i: number; k: number; prob: number; zp: number; lo: number; hi: number; mu: number; sigma: number; el: number };
+// counted: false for a condition or a planned cost (no loss, ever: zp = -∞, el = 0)
+export type Level = { id: string; code: number; p: number; i: number; k: number; prob: number; zp: number; lo: number; hi: number; mu: number; sigma: number; el: number; counted: boolean };
 export function dollarLevels(d: RiskData, view: View, model: RiskModel, adjusted = true, statusOf?: (m: MitigationIn) => MitigationStatus): Level[] {
   const { risks, links, base } = baseLevels(d, view, adjusted, statusOf);
   return risks.map((r) => {
@@ -55,8 +60,8 @@ export function dollarLevels(d: RiskData, view: View, model: RiskModel, adjusted
     const hard = adjusted && links.some((l) => l.kind === "aggravation" && l.risk_b_id === r.id && (() => { const a = base.get(l.risk_a_id)!; return a.p * a.i >= 10; })());
     const k = hard ? model.aggravation : 1;
     const [lo, hi] = range(r, i, model).map((x) => x * k);
-    const mu = (Math.log(lo) + Math.log(hi)) / 2, sigma = (Math.log(hi) - Math.log(lo)) / (2 * Z95), prob = model.p5[p - 1];
-    return { id: r.id, code: r.code, p, i, k, prob, zp: probit(prob), lo, hi, mu, sigma, el: prob * Math.exp(mu + (sigma * sigma) / 2) };
+    const mu = (Math.log(lo) + Math.log(hi)) / 2, sigma = (Math.log(hi) - Math.log(lo)) / (2 * Z95), prob = probability(r, p, model), counted = countsInDollars(r);
+    return { id: r.id, code: r.code, p, i, k, prob, zp: counted ? probit(prob) : -Infinity, lo, hi, mu, sigma, el: counted ? prob * Math.exp(mu + (sigma * sigma) / 2) : 0, counted };
   });
 }
 // The risk's own range is set at its gross impact: a measure that lowers the impact scales it like the bands do
@@ -64,6 +69,12 @@ function range(r: RiskIn, i: number, model: RiskModel): [number, number] {
   const lo = Number(r.loss_low), hi = Number(r.loss_high);
   if (lo > 0 && hi > lo) { const f = gm(model.bands[i - 1]) / gm(model.bands[r.i_gross - 1]); return [lo * f, hi * f]; }
   return model.bands[i - 1];
+}
+// The risk's own probability is set at its gross rating: a prevention measure scales it like the scale does
+function probability(r: RiskIn, p: number, model: RiskModel): number {
+  const own = Number(r.p_override);
+  if (r.p_override != null && own > 0 && own < 1) return Math.min(0.999, own * (model.p5[p - 1] / model.p5[r.p_gross - 1]));
+  return model.p5[p - 1];
 }
 // The expected loss, exact (the simulation's mean is only checked against it)
 export const expectedLoss = (levels: Level[]) => levels.reduce((s, l) => s + l.el, 0);

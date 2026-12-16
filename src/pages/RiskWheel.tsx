@@ -145,12 +145,14 @@ export function RiskWheel({ m, onOpen }: { m: RiskModel; onOpen: (code: number) 
               return (
                 <g key={`${g.kind}${g.id}`} className={inSel(g) ? "" : "dim"}>
                   <path d={arc(r0, r1, g.a0, g.a1)} className={cls} style={fill(g) ? { fill: fill(g) } : undefined} tabIndex={0} role="button"
-                    aria-label={g.kind === "risk" ? `${riskCode(g.s!.code)}, ${m.riskById.get(g.id)?.title}, score ${g.s!.score}, ${ZONE_LABEL[g.s!.zone]}` : g.label}
+                    aria-label={g.kind === "risk" ? `${riskCode(g.s!.code)}, ${m.riskById.get(g.id)?.title}, score ${g.s!.score}, ${ZONE_LABEL[g.s!.zone]}${m.riskById.get(g.id)?.nature === "condition" ? ", condition" : ""}` : g.label}
                     onClick={go} onKeyDown={key(go)} />
                   {g.kind === "family" && label(g, r0, r1, size < 420 ? 9 : 12)}
                   {g.kind === "sub" && size >= 360 && label(g, r0, r1, size < 420 ? 8 : 10.5)}
                   {g.kind === "risk" && (() => { const mid = (g.a0 + g.a1) / 2, [x, y] = polar((r0 + r1) / 2, mid), wd = (g.a1 - g.a0) * ((r0 + r1) / 2);
                     return wd >= 13 ? <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={size < 420 ? 9 : 11} className="wheel-code" pointerEvents="none">{g.label}</text> : null; })()}
+                  {g.kind === "risk" && m.riskById.get(g.id)?.nature === "condition" && (() => { const [x, y] = polar(r1 - 6, (g.a0 + g.a1) / 2);
+                    return <rect x={x - 3} y={y - 3} width={6} height={6} transform={`rotate(45 ${x} ${y})`} className="wheel-cond" pointerEvents="none" />; })()}
                 </g>
               );
             })}

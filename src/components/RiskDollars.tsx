@@ -2,7 +2,7 @@
 // curve, who weighs in the hard times, the dollars of one risk, its own loss range, and the model's assumptions.
 // The numbers come from the worker (lib/risk-dollars.ts); points stay for the matrix and the wheel.
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { type View, I_LABEL, VIEW_LABEL, mitigationCode, riskCode } from "@shared/risks.ts";
+import { type View, I_LABEL, P_LABEL, VIEW_LABEL, mitigationCode, riskCode } from "@shared/risks.ts";
 import { type RiskModel as Assumptions, DEFAULT_MODEL, DOLLARS_NOTE, modelFrom, money, pct } from "@shared/risk-var.ts";
 import { Field, Sheet, toast } from "./ui";
 import { CircleHelp } from "lucide-react";
@@ -22,7 +22,7 @@ export function useRiskDollars(m: RiskModel) {
 export const DollarNote = () => <p className="tiny muted dollar-note">{DOLLARS_NOTE}</p>;
 const Waiting = () => <div className="card small muted" aria-busy>Calcul des montants…</div>;
 
-// ---------- The banner: expected loss, VaR, CVaR, P(> 250 k$) for the view, and Brut → Actuel → Cible ----------
+// ---------- The banner: expected loss, VaR, CVaR, P(> threshold) for the view, and Brut → Actuel → Cible ----------
 export function DollarBanner({ m, report, model, busy, onHypotheses }: { m: RiskModel; report: DollarReport | null; model: Assumptions; busy: boolean; onHypotheses: () => void }) {
   if (!report) return <Waiting />;
   const v = m.prefs.view, flat = m.prefs.flat, r = report.views[v], s = flat ? r.flat : r;
@@ -64,7 +64,7 @@ const DASH: Record<View, string | undefined> = { brut: "7 5", actuel: undefined,
 export function ExceedanceCurve({ report, view }: { report: DollarReport | null; view: View }) {
   const svg = useRef<SVGSVGElement>(null), [hover, setHover] = useState<number | null>(null);
   if (!report) return <Waiting />;
-  const W = 360, H = 220, L = 38, R = 12, T = 12, B = 30, x0 = 2e4, x1 = 5e6;
+  const W = 360, H = 220, L = 38, R = 12, T = 12, B = 30, x0 = 1e4, x1 = 2e6;
   const X = (x: number) => L + (Math.log(x / x0) / Math.log(x1 / x0)) * (W - L - R), Y = (p: number) => T + (1 - p) * (H - T - B);
   const fromX = (px: number) => x0 * Math.pow(x1 / x0, Math.min(1, Math.max(0, (px - L) / (W - L - R))));
   const at = (v: View, x: number) => { const c = report.views[v].curve; let k = 0; while (k < c.length - 1 && c[k + 1][0] <= x) k++; return c[k][1]; };
@@ -128,6 +128,8 @@ export function DollarGlossary({ m, onClose }: { m: RiskModel; onClose: () => vo
   const top = r?.shares.length ? [...r.shares].sort((a, b) => b.value - a.value)[0] : null, topRisk = top ? m.riskById.get(top.id) : null;
   const gain = report?.gains.length ? [...report.gains].sort((a, b) => b.cvar - a.cvar)[0] : null, gainX = gain ? m.mitigationRows.find((x) => x.id === gain.id) : null;
   const view = `vue « ${VIEW_LABEL[v]} »`;
+  const named = (n: string) => m.active.filter((x) => (x.nature ?? "evenement") === n).sort((a, b) => a.code - b.code).map((x) => `${riskCode(x.code)} · ${x.title}`);
+  const conds = named("condition"), planned = named("prevu");
   const terms: Term[] = [
     { id: "el", name: "Perte attendue", what: "La moyenne de ce que les risques coûteraient sur 5 ans, chaque perte pesée par sa probabilité. C'est le coût « normal » du risque, celui qu'une assurance juste ferait payer.",
       example: "Un dégât d'eau a 12 % de chances d'arriver d'ici 5 ans et coûterait environ 20 000 $ : sa perte attendue est 12 % × 20 000 $ = 2 400 $.",
@@ -158,6 +160,11 @@ export function DollarGlossary({ m, onClose }: { m: RiskModel; onClose: () => vo
       example: "Une poursuite en responsabilité : probabilité 1, impact 5, donc 5 points seulement, mais une part de la CVaR de 200 k$." },
     { id: "range", name: "Montant si ça arrive", what: "Le bas et le haut encadrent 90 % des cas, au niveau d'impact brut : 1 fois sur 20 ça coûte moins que le bas, 1 fois sur 20 plus que le haut. Vide : l'échelle d'impact donne le montant.",
       example: "Bas 25 000 $, haut 150 000 $ : si ça arrive, la facture est presque toujours entre les deux, le plus souvent autour de 60 000 $." },
+    { id: "own", name: "Probabilité propre", what: "Une probabilité sur 5 ans donnée pour un risque précis, quand la cote P est trop grossière. Elle remplace la cote au niveau brut ; une mesure qui baisse la cote P la réduit dans la même proportion.",
+      example: "Cote P « Possible » (15 %) mais 8 % connus : avec 8 %, une mesure qui fait passer la cote de Possible à Peu probable (15 % → 6 %) donne 8 % × 6/15 = 3,2 %." },
+    { id: "nature", name: "Condition et coût prévu", what: "Seuls les événements, des choses qui peuvent arriver, comptent dans les dollars. Une condition est un état ou une tendance qui rend d'autres risques plus chers : elle reste dans les points et aggrave les risques liés, sans dollars à elle. Un coût prévu est connu et budgété : il reste dans les points, pas dans les dollars.",
+      example: "Pas de testament : en soi, rien ne se paie ; si un décès arrive, la succession coûte plus cher. C'est une condition qui aggrave le risque de décès. Un petit losange la marque sur la matrice et la roue.",
+      here: conds.length ? `Conditions : ${conds.join(", ")}.${planned.length ? ` Coûts prévus : ${planned.join(", ")}.` : ""}` : planned.length ? `Coûts prévus : ${planned.join(", ")}.` : null },
   ];
   return (
     <Sheet title="Comprendre les chiffres" onClose={onClose}>
@@ -186,8 +193,11 @@ export function GlossaryButton({ m, small = true }: { m: RiskModel; small?: bool
 export function RiskDollarsCard({ m, risk }: { m: RiskModel; risk: Risk & { code: number } }) {
   const { report, model } = useRiskDollars(m), view = m.prefs.view;
   const lv = report?.views[view].levels.find((l) => l.id === risk.id), share = report?.views[view].shares.find((x) => x.id === risk.id)?.value ?? 0;
+  const nature = risk.nature ?? "evenement";
   const [lo, setLo] = useState(risk.loss_low != null ? String(risk.loss_low) : ""), [hi, setHi] = useState(risk.loss_high != null ? String(risk.loss_high) : "");
-  const num = (s: string) => (s.trim() ? Number(s.replace(/[\s$]/g, "").replace(",", ".")) : null);
+  const ownText = (v: number | null | undefined) => (v != null ? String(Math.round(Number(v) * 1000) / 10).replace(".", ",") : "");
+  const [own, setOwn] = useState(ownText(risk.p_override));
+  const num = (s: string) => (s.trim() ? Number(s.replace(/[\s$%]/g, "").replace(",", ".")) : null);
   const reset = () => { setLo(risk.loss_low != null ? String(risk.loss_low) : ""); setHi(risk.loss_high != null ? String(risk.loss_high) : ""); };
   // When the focus leaves the two fields (not from one to the other); asked first, put back on a « no »
   const save = async () => {
@@ -197,21 +207,33 @@ export function RiskDollarsCard({ m, risk }: { m: RiskModel; risk: Risk & { code
     if (a === (risk.loss_low ?? null) && b === (risk.loss_high ?? null)) return;
     if (await saveRisk(m, risk, { loss_low: a, loss_high: b })) toast(a == null ? "Montant : échelle d'impact" : "Montant enregistré"); else reset();
   };
+  const saveOwn = async () => {
+    const v = num(own);
+    if (v != null && !(v > 0 && v < 100)) { toast("Entre 0 et 100 %, sans les bornes"); return setOwn(ownText(risk.p_override)); }
+    const next = v == null ? null : Math.round(v * 10) / 1000;
+    if (next === (risk.p_override != null ? Number(risk.p_override) : null)) return;
+    if (await saveRisk(m, risk, { p_override: next })) toast(next == null ? "Probabilité : selon la cote P" : "Probabilité enregistrée"); else setOwn(ownText(risk.p_override));
+  };
   const band = model.bands[risk.i_gross - 1];
+  // What a condition makes worse: the risks on the other end of its aggravation links
+  const worse = m.linkRows.filter((l) => l.kind === "aggravation" && l.risk_a_id === risk.id).map((l) => m.riskById.get(l.risk_b_id))
+    .filter((x): x is Risk & { code: number } => !!x && x.code != null).sort((x, y) => x.code - y.code).map((x) => riskCode(x.code));
   return (
     <div className="card col" style={{ gap: 10, alignItems: "stretch" }}>
-      <span className="label" style={{ margin: 0 }}>En dollars · vue {VIEW_LABEL[view].toLowerCase()}</span>
-      {!report ? <span className="small muted">Calcul…</span> : !lv ? <span className="small muted">Archivé : hors du calcul.</span> : (
+      <span className="label" style={{ margin: 0 }}>En dollars{nature === "evenement" ? ` · vue ${VIEW_LABEL[view].toLowerCase()}` : ""}</span>
+      {nature === "condition" ? <span className="small">Condition : n'entre pas dans les dollars{worse.length ? ` ; aggrave ${worse.join(", ")}` : ""}.</span>
+        : nature === "prevu" ? <span className="small">Coût prévu : budgété, n'entre pas dans les dollars.</span>
+        : !report ? <span className="small muted">Calcul…</span> : !lv ? <span className="small muted">Archivé : hors du calcul.</span> : (
         <div className="kpis">
-          <Kpi label="Probabilité sur 5 ans" value={pct(lv.prob)} />
+          <Kpi label="Probabilité sur 5 ans" value={pct(lv.prob)} hint={risk.p_override != null ? "propre au risque" : undefined} />
           <Kpi label="Si ça arrive" value={`${money(lv.lo)} à ${money(lv.hi)}`} hint={lv.k > 1 ? `aggravé ×${String(lv.k).replace(".", ",")}` : undefined} />
           <Kpi label="Perte attendue" value={money(lv.el)} hint="sur 5 ans" />
           <Kpi label="Part de la CVaR 95" value={money(share)} />
         </div>
       )}
       <div className="row"><GlossaryButton m={m} /></div>
-      <details>
-        <summary className="small" style={{ fontWeight: 700 }}>Montant si ça arrive</summary>
+      {nature === "evenement" && <details>
+        <summary className="small" style={{ fontWeight: 700 }}>Montant et probabilité propres</summary>
         <div className="col" style={{ gap: 8, marginTop: 8, alignItems: "stretch" }}>
           <div className="row" style={{ gap: 8 }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void save(); }}>
             <Field label="Bas ($)"><input className="input" inputMode="numeric" value={lo} onChange={(e) => setLo(e.target.value)} placeholder={String(band[0])} /></Field>
@@ -219,8 +241,12 @@ export function RiskDollarsCard({ m, risk }: { m: RiskModel; risk: Risk & { code
           </div>
           <span className="tiny muted">Laisse vide pour utiliser l'échelle d'impact ({I_LABEL[risk.i_gross].toLowerCase()} : {money(band[0])} à {money(band[1])}).
             Le bas et le haut encadrent 90 % des cas, au niveau d'impact brut ; une mesure qui baisse l'impact les réduit d'autant.</span>
+          <Field label="Probabilité sur 5 ans (%)"><input className="input" inputMode="decimal" value={own} onChange={(e) => setOwn(e.target.value)} onBlur={() => void saveOwn()}
+            placeholder={String(Math.round(model.p5[risk.p_gross - 1] * 1000) / 10).replace(".", ",")} /></Field>
+          <span className="tiny muted">Laisse vide pour la cote P ({P_LABEL[risk.p_gross].toLowerCase()} : {pct(model.p5[risk.p_gross - 1])}).
+            Une probabilité propre remplace la cote au niveau brut ; une mesure qui baisse la cote P la réduit dans la même proportion.</span>
         </div>
-      </details>
+      </details>}
     </div>
   );
 }
