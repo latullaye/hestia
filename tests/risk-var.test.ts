@@ -1,0 +1,115 @@
+// The risks in dollars (docs/RISKS.md, « En dollars »), on the anonymous register of tests/fixtures/risks.json.
+import { describe, expect, it } from "vitest";
+import fixture from "./fixtures/risks.json";
+import type { RiskData } from "../supabase/functions/_shared/risks.ts";
+import {
+  DEFAULT_MODEL, contributions, correlation, dollarGains, dollarLevels, dollars, exceedance, makeDraws, modelFrom, money, probit, simulate,
+} from "../supabase/functions/_shared/risk-var.ts";
+
+const d = fixture as unknown as RiskData;
+const model = DEFAULT_MODEL;
+const dr = makeDraws(d, model);
+const mean = (b: [number, number], k = 1) => { const lo = b[0] * k, hi = b[1] * k, s = Math.log(hi / lo) / 3.29; return Math.sqrt(lo * hi) * Math.exp((s * s) / 2); };
+
+describe("risks in dollars", () => {
+  it("reads each risk's probability and amount from its levels", () => {
+    const one: RiskData = { risks: [{ id: "a", code: 1, p_gross: 3, i_gross: 4 }], mitigations: [], effects: [], links: [] };
+    const [l] = dollarLevels(one, "brut", model);
+    expect(l.prob).toBe(0.35);
+    expect([l.lo, l.hi]).toEqual([1e5, 3e5]);
+    expect(l.el).toBeCloseTo(0.35 * mean([1e5, 3e5]), 6);
+  });
+
+  it("scales a risk's own range when a measure lowers its impact", () => {
+    const own: RiskData = {
+      risks: [{ id: "a", code: 1, p_gross: 2, i_gross: 5, loss_low: 20_000, loss_high: 100_000 }],
+      mitigations: [{ id: "m", code: 1, title: "M", status: "en_place" }],
+      effects: [{ mitigation_id: "m", risk_id: "a", delta_p: 0, delta_i: -1 }], links: [],
+    };
+    expect(dollarLevels(own, "brut", model)[0].lo).toBe(20_000);
+    const f = Math.sqrt(1e5 * 3e5) / Math.sqrt(3e5 * 1.5e6);
+    const now = dollarLevels(own, "actuel", model)[0];
+    expect(now.lo).toBeCloseTo(20_000 * f, 6);
+    expect(now.hi).toBeCloseTo(100_000 * f, 6);
+  });
+
+  it("multiplies the amount when an aggravating risk scores 10 or more", () => {
+    const agg = (p: number): RiskData => ({
+      risks: [{ id: "a", code: 1, p_gross: p, i_gross: 5 }, { id: "b", code: 2, p_gross: 2, i_gross: 3 }],
+      mitigations: [], effects: [], links: [{ risk_a_id: "a", risk_b_id: "b", kind: "aggravation", strength: 1 }],
+    });
+    expect(dollarLevels(agg(2), "brut", model).find((l) => l.id === "b")!.k).toBe(model.aggravation);
+    expect(dollarLevels(agg(1), "brut", model).find((l) => l.id === "b")!.k).toBe(1);
+    expect(dollarLevels(agg(2), "brut", model, false).find((l) => l.id === "b")!.k).toBe(1);
+  });
+
+  it("agrees with the exact expected loss", () => {
+    for (const v of ["brut", "actuel", "cible"] as const) {
+      const s = dollars(d, v, model, dr);
+      expect(Math.abs(s.elSim / s.el - 1)).toBeLessThan(0.02);
+      expect(s.var95).toBeGreaterThan(s.el);
+      expect(s.cvar95).toBeGreaterThanOrEqual(s.var95);
+    }
+    const [b, a, c] = (["brut", "actuel", "cible"] as const).map((v) => dollars(d, v, model, dr));
+    expect(b.cvar95).toBeGreaterThan(a.cvar95);
+    expect(a.cvar95).toBeGreaterThan(c.cvar95);
+  });
+
+  it("splits the CVaR among the risks", () => {
+    const s = dollars(d, "actuel", model, dr), c = contributions(d, "actuel", model, dr);
+    const sum = c.reduce((x, y) => x + y.value, 0);
+    expect(Math.abs(sum / s.cvar95 - 1)).toBeLessThan(0.001);
+    expect(c[0].value).toBeGreaterThanOrEqual(c[1].value);
+  });
+
+  it("without correlation: the same expected loss, lighter tails", () => {
+    const flat = { ...model, rho: 0, rhoCover: 0 }, drFlat = makeDraws(d, flat);
+    const C = correlation(drFlat.ids, d, flat);
+    expect(C.every((row, a) => row.every((x, b) => x === (a === b ? 1 : 0)))).toBe(true);
+    for (const v of ["brut", "actuel", "cible"] as const) {
+      const s = dollars(d, v, model, makeDraws(d, model)), n = dollars(d, v, flat, drFlat);
+      expect(n.el).toBeCloseTo(s.el, 6);
+      expect(n.var95).toBeLessThanOrEqual(s.var95);
+      expect(n.cvar95).toBeLessThanOrEqual(s.cvar95);
+    }
+  });
+
+  it("keeps the same draws for every view and every measure", () => {
+    const again = makeDraws(d, model);
+    expect(again).toBe(makeDraws(d, model));
+    expect(dollars(d, "actuel", model, again).cvar95).toBe(dollars(d, "actuel", model, again).cvar95);
+  });
+
+  it("never makes a measure in place raise the expected loss, and ranks them by CVaR", () => {
+    const g = dollarGains(d, model, makeDraws(d, model));
+    expect(g.length).toBeGreaterThan(5);
+    for (const x of g) expect(x.el).toBeGreaterThanOrEqual(-1e-6);
+    for (let k = 1; k < g.length; k++) expect(g[k - 1].cvar).toBeGreaterThanOrEqual(g[k].cvar);
+    // the shortcut (only the risks a measure moves are drawn again) gives the full computation's answer
+    const top = g[0], full = dollars(d, "actuel", model, dr, { statusOf: (m) => (m.id === top.id ? "en_place" : m.status) });
+    expect(dollars(d, "actuel", model, dr).cvar95 - full.cvar95).toBeCloseTo(top.cvar, 2);
+  });
+
+  it("draws the loss exceedance curve", () => {
+    const { t } = simulate(d, "actuel", model, dr), curve = exceedance(t);
+    expect(curve[0][0]).toBeCloseTo(1e4, 6);
+    expect(curve[0][1]).toBeGreaterThanOrEqual(curve[curve.length - 1][1]);
+    for (let k = 1; k < curve.length; k++) expect(curve[k][1]).toBeLessThanOrEqual(curve[k - 1][1]);
+  });
+
+  it("checks the household's assumptions", () => {
+    expect(modelFrom(null)).toEqual(DEFAULT_MODEL);
+    expect(modelFrom({ p5: [0.9, 0.1, 0.2, 0.3, 0.5], rho: 2, draws: 20_000 })).toMatchObject({ p5: [0.1, 0.2, 0.3, 0.5, 0.9], rho: DEFAULT_MODEL.rho, draws: 20_000 });
+    expect(modelFrom({ bands: [[5, 1], [1, 2], [1, 2], [1, 2], [1, 2]] }).bands).toEqual(DEFAULT_MODEL.bands);
+  });
+
+  it("speaks in round amounts", () => {
+    expect(probit(0.5)).toBeCloseTo(0, 9);
+    expect(probit(0.95)).toBeCloseTo(1.644854, 5);
+    expect(probit(0.03)).toBeCloseTo(-1.880794, 5);
+    expect(money(362_801)).toBe("363 k$");
+    expect(money(1_946_000)).toBe("1,9 M$");
+    expect(money(850)).toBe("850 $");
+    expect(money(1e6)).toBe("1 M$");
+  });
+});

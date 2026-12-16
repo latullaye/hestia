@@ -9,6 +9,8 @@ import { Empty, Field, MemberChips, Segmented, Sheet, toast } from "../component
 import { useHousehold, useMembers, useTable, useToday } from "../lib/hooks";
 import { addDays } from "../lib/domain";
 import { Kpi, type RiskModel } from "../lib/risks";
+import { DollarNote, useRiskDollars } from "../components/RiskDollars";
+import { money } from "@shared/risk-var.ts";
 import { useDesktop } from "../lib/desktop";
 import { store } from "../lib/store";
 import type { RiskMitigation } from "../lib/types";
@@ -22,11 +24,14 @@ export function RiskPlan({ m, onOpen }: { m: RiskModel; onOpen: (code: number) =
   const [status, setStatus] = useState<MitigationStatus | "all">("all"), [who, setWho] = useState<string[]>([]), [due, setDue] = useState<Due>("all");
   const [editing, setEditing] = useState<RiskMitigation | "new" | null>(null);
   const late = (x: RiskMitigation) => !!x.due_date && x.due_date < today && (x.status === "a_faire" || x.status === "en_cours");
+  const { report } = useRiskDollars(m), usd = useMemo(() => new Map((report?.gains ?? []).map((g) => [g.id, g])), [report]);
   const gains = useMemo(() => new Map(m.mitigationRows.filter((x) => x.code != null).map((x) => [x.id, x.status === "en_place" || x.status === "abandonnee" ? 0 : gain(m.data, x.id)])), [m.data, m.mitigationRows]);
   const famOk = (x: RiskMitigation) => !m.prefs.families.length || m.effectRows.some((e) => e.mitigation_id === x.id && m.shown(m.riskById.get(e.risk_id) ?? { subcategory_id: "" }));
   const cards = m.mitigationRows.filter((x) => (status === "all" || x.status === status) && (!who.length || x.owner_ids.some((id) => who.includes(id))) && famOk(x)
     && (due === "all" || (due === "late" ? late(x) : !!x.due_date && x.due_date <= addDays(today, 30) && (x.status === "a_faire" || x.status === "en_cours"))))
-    .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || (gains.get(a.id) ?? 0) - (gains.get(b.id) ?? 0) || (a.code ?? 0) - (b.code ?? 0));
+    // by what the measure would take off the hard times (CVaR 95), then the expected loss, then the points
+    .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || (usd.get(b.id)?.cvar ?? 0) - (usd.get(a.id)?.cvar ?? 0)
+      || (usd.get(b.id)?.el ?? 0) - (usd.get(a.id)?.el ?? 0) || (gains.get(a.id) ?? 0) - (gains.get(b.id) ?? 0) || (a.code ?? 0) - (b.code ?? 0));
   const now = total(score(m.data, "actuel")), target = total(score(m.data, "cible"));
   const inPlace = m.mitigationRows.filter((x) => x.status === "en_place").length;
   // A chore made from a measure, now done: ask before putting the measure in place
@@ -41,15 +46,17 @@ export function RiskPlan({ m, onOpen }: { m: RiskModel; onOpen: (code: number) =
   };
 
   const card = (x: RiskMitigation) => {
-    const g = gains.get(x.id) ?? 0, mine = m.effectRows.filter((e) => e.mitigation_id === x.id);
+    const g = gains.get(x.id) ?? 0, d = usd.get(x.id), mine = m.effectRows.filter((e) => e.mitigation_id === x.id);
           return (
             <div key={x.id} className={`card col risk-plan-card s-${x.status}`} style={{ gap: 8 }}>
               <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
                 <button type="button" className="grow plain-btn" onClick={() => setEditing(x)} style={{ textAlign: "left" }}>
                   <b>{mitigationCode(x.code ?? 0)}</b> · {x.title}{x.is_reserve && <span className="tag" style={{ marginLeft: 6 }}>réserve partagée</span>}
                 </button>
-                {g < 0 && <span className="gain" title="Ce que la mesure retirerait à l'exposition actuelle">{g}</span>}
+                {d && Math.round(d.cvar / 1e3) > 0 ? <span className="gain" title="Ce que la mesure retirerait à la CVaR 95 actuelle (les coups durs), sur 5 ans">−{money(d.cvar)}</span>
+                  : g < 0 && <span className="gain points" title="Ce que la mesure retirerait à l'exposition actuelle">{g} pts</span>}
               </div>
+              {d && Math.round(d.cvar / 1e3) > 0 && <span className="tiny muted">Gain : CVaR 95 −{money(d.cvar)}, perte attendue −{money(d.el)}{g < 0 ? `, ${g} pts` : ""}</span>}
               <div className="chips">{mine.map((e) => { const r = m.riskById.get(e.risk_id); return r ? <button key={e.id} type="button" className="chip small" onClick={() => onOpen(r.code)}>{riskCode(r.code)} · {fx(e.delta_p, e.delta_i)}</button> : null; })}</div>
               <div className="row small" style={{ gap: 8, flexWrap: "wrap" }}>
                 <select className="input compact" value={x.status} onChange={(e) => store.put("risk_mitigations", { ...x, status: e.target.value as MitigationStatus })} aria-label="Statut">
@@ -68,8 +75,10 @@ export function RiskPlan({ m, onOpen }: { m: RiskModel; onOpen: (code: number) =
     <>
       <div className="card kpis">
         <Kpi label="En place" value={inPlace} /><Kpi label="Restantes" value={m.mitigationRows.filter((x) => x.status === "a_faire" || x.status === "en_cours").length} />
-        <Kpi label="Exposition" value={`${now} → ${target}`} hint="actuelle → cible" />
+        {report && <Kpi label="CVaR 95 sur 5 ans" value={`${money(report.views.actuel.cvar95)} → ${money(report.views.cible.cvar95)}`} hint="actuelle → cible" />}
+        <Kpi label="Exposition" value={`${now} → ${target}`} hint="points, actuelle → cible" />
       </div>
+      <p className="tiny muted" style={{ margin: 0 }}>Le gain d'une mesure : ce qu'elle retirerait à la CVaR 95 actuelle (la perte moyenne des 5 % pires cas sur 5 ans) si elle passait en place, puis à la perte attendue. Les points restent en petit.</p>
       {doneChores.map((x) => (
         <div key={x.id} className="card row" style={{ gap: 10 }}>
           <span className="grow small">La tâche de <b>{mitigationCode(x.code ?? 0)} · {x.title}</b> est faite. Passer la mesure en place ?</span>
@@ -97,6 +106,7 @@ export function RiskPlan({ m, onOpen }: { m: RiskModel; onOpen: (code: number) =
         {cards.map(card)}
       </div>
       )}
+      <DollarNote />
       {editing && <MeasureSheet m={m} x={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
     </>
   );

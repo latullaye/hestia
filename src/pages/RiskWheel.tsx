@@ -3,7 +3,11 @@
 // visible. Drawn in SVG at the size of its box, no library.
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Scored, ZONE_LABEL, riskCode } from "@shared/risks.ts";
-import { type RiskModel, ZoneBadge, familyLabel, subLabel } from "../lib/risks";
+import { type RiskModel, ZoneBadge, familyLabel, setRiskPrefs, subLabel } from "../lib/risks";
+import { money } from "@shared/risk-var.ts";
+import { Segmented } from "../components/ui";
+import { useRiskDollars } from "../components/RiskDollars";
+import { useSubsetDollars } from "../lib/risk-dollars";
 import type { RiskFamily, RiskSubcategory } from "../lib/types";
 
 type Seg = { kind: "family" | "sub" | "risk"; id: string; a0: number; a1: number; label: string; s?: Scored; family: RiskFamily; sub?: RiskSubcategory };
@@ -47,6 +51,14 @@ export function RiskWheel({ m, onOpen }: { m: RiskModel; onOpen: (code: number) 
   const inSel = (g: Seg) => !sel || (sel.kind === "family" ? g.family.id === sel.id : g.sub?.id === sel.id || (g.kind === "family" && g.family.id === m.subById.get(sel.id)?.family_id));
   const selRisks = m.scored.filter((s) => { const x = m.riskById.get(s.id)!; if (!sel) return true; return sel.kind === "family" ? m.familyOf(x)?.id === sel.id : x.subcategory_id === sel.id; });
   const exposure = selRisks.reduce((t, s) => t + s.score, 0);
+  // The centre: the points of the selection, or its dollars (CVaR 95 of these risks taken alone, or their expected loss)
+  const center = m.prefs.center, { report, model } = useRiskDollars(m), view = m.prefs.view;
+  const selIds = useMemo(() => (sel && center === "cvar" ? selRisks.map((x) => x.id) : []), [sel, center, selRisks.map((x) => x.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const subset = useSubsetDollars(m.data, model, view, selIds);
+  const centerValue = center === "points" ? String(exposure) : !report ? "…"
+    : center === "el" ? money(report.views[view].levels.filter((l) => !sel || selRisks.some((x) => x.id === l.id)).reduce((t, l) => t + l.el, 0))
+    : !sel ? money(report.views[view].cvar95) : subset ? money(subset.cvar95) : "…";
+  const centerWord = center === "points" ? (sel ? "sélection" : "exposition") : center === "el" ? "perte attendue" : "CVaR 95";
   const famIndex = new Map(m.families.map((f, i) => [f.id, i]));
   const fill = (g: Seg) => {
     if (g.kind === "risk") return undefined; // the zone's class colours it
@@ -123,12 +135,15 @@ export function RiskWheel({ m, onOpen }: { m: RiskModel; onOpen: (code: number) 
             })}
             <g className="wheel-center" role="button" tabIndex={0} aria-label="Toute la roue" onClick={() => setSel(null)} onKeyDown={key(() => setSel(null))}>
               <circle r={r.c - 3} />
-              <text y={-6} textAnchor="middle" className="wheel-total">{exposure}</text>
-              <text y={14} textAnchor="middle" className="wheel-sub">{sel ? "sélection" : "exposition"}</text>
+              <text y={-6} textAnchor="middle" className={`wheel-total ${center !== "points" ? "money" : ""}`}>{centerValue}</text>
+              <text y={14} textAnchor="middle" className="wheel-sub">{centerWord}</text>
             </g>
           </svg>
         )}
-        <button className="btn small wide-only" onClick={exportPng}>Exporter en PNG</button>
+        <div className="row" style={{ gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+          <Segmented value={center} onChange={(v) => setRiskPrefs({ center: v })} options={[{ value: "points", label: "Points" }, { value: "cvar", label: "CVaR 95" }, { value: "el", label: "Perte attendue" }]} />
+          <button className="btn small wide-only" onClick={exportPng}>Exporter en PNG</button>
+        </div>
       </div>
       <div className="wheel-panel">{panel}</div>
     </div>

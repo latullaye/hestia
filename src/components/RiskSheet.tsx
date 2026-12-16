@@ -8,6 +8,7 @@ import { type RiskModel, RiskScores, familyLabel } from "../lib/risks";
 import { useHousehold, useMembers, useToday } from "../lib/hooks";
 import { fmtDay } from "@shared/time.ts";
 import { MeasureSheet } from "../pages/RiskPlan";
+import { RiskDollarsCard } from "./RiskDollars";
 import { store } from "../lib/store";
 import { supabase } from "../lib/supabase";
 import type { Risk, RiskLink, RiskMitigation } from "../lib/types";
@@ -61,6 +62,7 @@ export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; 
       <RiskScores m={m} id={risk.id} />
       {adj && adj.reasons.length > 0 && <ul className="risk-reasons">{adj.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
       {risk.archived && <p className="tag warn" style={{ alignSelf: "flex-start" }}>Archivé</p>}
+      <RiskDollarsCard key={risk.id} m={m} risk={risk} />
       <div className="card flush list">
         <div className="head row" style={{ gap: 8 }}><span className="label grow">Mesures de mitigation ({effects.length})</span>
           <span className="tiny muted">{effects.filter(({ x }) => x.status === "en_place").length} en place</span></div>
@@ -82,7 +84,11 @@ export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; 
                 <span className="tiny muted grow">{x.owner_ids.length ? members.names(x.owner_ids) : "Personne"}{x.due_date ? <> · <span className={late ? "late" : ""}>{late ? "en retard, " : "échéance "}{fmtDay(x.due_date)}</span></> : ""}
                   {alsoFor.length > 0 ? ` · protège aussi ${alsoFor.map((c) => riskCode(c!)).join(", ")}` : ""}</span>
                 <button type="button" className="btn small" onClick={() => setEditing(x)}>Suivi</button>
-                <button type="button" className="btn small" onClick={() => { store.remove("risk_mitigation_effects", e.id); toast(`${mitigationCode(x.code ?? 0)} ne protège plus ce risque`); }}>Retirer</button>
+                {/* asked first: a tap next to « Suivi » once took effects away unnoticed (prerequisites included) */}
+                <button type="button" className="btn small" onClick={() => {
+                  if (!window.confirm(`Retirer ${mitigationCode(x.code ?? 0)} de ce risque ? La mesure reste au plan ; elle ne compte plus pour ce risque.`)) return;
+                  store.remove("risk_mitigation_effects", e.id); toast(`${mitigationCode(x.code ?? 0)} ne protège plus ce risque`);
+                }}>Retirer</button>
               </div>
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                 <span className="tiny muted">Effet sur ce risque · P</span><Segmented value={String(e.delta_p)} onChange={(v) => store.put("risk_mitigation_effects", { ...e, delta_p: Number(v) })} options={DELTAS} />

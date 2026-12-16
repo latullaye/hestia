@@ -7,6 +7,7 @@ import {
   type MitigationStatus, type RiskData, type View, I_LABEL, P_LABEL, STATUS_LABEL, VIEW_LABEL, ZONE_LABEL, byTaxon, gain, mitigationCode, riskCode,
   score, scoreAll, total, totals,
 } from "./risks.ts";
+import { type RiskModel, DOLLARS_NOTE, contributions, dollarGains, dollarLevels, dollarTotals, dollars, makeDraws, modelFrom, money, pct } from "./risk-var.ts";
 
 export const risksAllowed = adultsHere;
 function guard(c: Ctx) {
@@ -30,6 +31,13 @@ async function load(c: Ctx): Promise<Reg> {
   return { families, subs, scenarios, scenarioMembers: members, risks: risks as never, mitigations: mitigations as never, effects: effects as never, links: links as never,
     risksRows: risks, mitigationRows: mitigations, linkRows: links };
 }
+
+// The household's assumptions for the $ indicators (settings.risk_model), the defaults otherwise
+async function modelOf(c: Ctx): Promise<RiskModel> {
+  const row = await c.db.one(`select value::text as v from public.settings where id = 'risk_model' and deleted_at is null`);
+  return modelFrom(row ? JSON.parse(row.v) : null);
+}
+const NOTE = `\n_${DOLLARS_NOTE}_`;
 
 const viewArg = z.enum(["brut", "actuel", "cible"]).optional().describe("brut (sans mesure), actuel (mesures en place, défaut), cible (avec les mesures prévues)");
 const adjArg = z.boolean().optional().describe("ajuster pour les corrélations (risques qui arrivent ensemble)");
@@ -108,6 +116,30 @@ export const riskTools = [
     },
   }),
   tool({
+    name: "risques_dollars",
+    title: "Risques en dollars",
+    description: "Les risques de la famille en dollars, sur 5 ans, pour une vue : perte attendue (et par an), VaR 95 (dans 95 % des cas on perd moins), CVaR 95 (la perte moyenne dans les 5 % pires cas, le chiffre des coups durs), probabilité de perdre plus de 250 k$, les 8 risques qui pèsent le plus dans les coups durs, et la comparaison brut → actuel → cible. « correlation: false » : comme si les risques étaient indépendants (la différence est la prime de corrélation). Ordres de grandeur, pas des prévisions." + FAMILY_TEXT,
+    shape: { vue: viewArg, correlation: z.boolean().optional() },
+    write: false, adults: true,
+    run: async ({ vue, correlation }, c) => {
+      guard(c);
+      const reg = await load(c), view: View = vue ?? "actuel", model = await modelOf(c), dr = makeDraws(reg, model), corr = correlation ?? true;
+      const s = dollars(reg, view, model, dr, { corr }), top = contributions(reg, view, model, dr, { corr }).slice(0, 8).filter((x) => x.value >= 500);
+      const title = (id: string) => { const r = reg.risksRows.find((x) => x.id === id)!; return `${riskCode(r.code)} · ${r.title}`; };
+      const cmp = (["brut", "actuel", "cible"] as View[]).map((v) => { const x = dollars(reg, v, model, dr, { corr }); return `${VIEW_LABEL[v]} ${money(x.el)} / ${money(x.cvar95)}`; }).join(" → ");
+      return [
+        `## Risques en dollars, vue ${VIEW_LABEL[view]}${corr ? "" : ", sans corrélation"}, sur 5 ans`,
+        `- Perte attendue : ${money(s.el)} (${money(s.el / 5)} par an)`,
+        `- VaR 95 : ${money(s.var95)}`,
+        `- CVaR 95 : ${money(s.cvar95)}`,
+        `- Probabilité de perdre plus de ${money(model.threshold)} : ${pct(s.pOver)}`,
+        `Perte attendue / CVaR 95 : ${cmp}.`,
+        `### Qui pèse dans les coups durs (part de la CVaR 95)\n${top.map((x) => `- ${title(x.id)} : ${money(x.value)}`).join("\n") || "Personne."}`,
+        NOTE.trim(),
+      ].join("\n");
+    },
+  }),
+  tool({
     name: "risque_detail",
     title: "Fiche d'un risque",
     description: "Tout sur un risque (« R16 », 16, ou des mots du titre) : description, à préciser, cotes brutes, scores des six vues (brut, actuel, cible, ajustées ou non) avec les raisons d'ajustement, mesures liées et leur effet, liens avec d'autres risques." + FAMILY_TEXT,
@@ -120,12 +152,21 @@ export const riskTools = [
       const mine = reg.effects.filter((e) => e.risk_id === r.id).map((e) => ({ e, m: reg.mitigationRows.find((m) => m.id === e.mitigation_id) })).filter((x) => x.m);
       const links = reg.linkRows.filter((l) => l.risk_a_id === r.id || l.risk_b_id === r.id);
       const other = (l: Row) => reg.risksRows.find((x) => x.id === (l.risk_a_id === r.id ? l.risk_b_id : l.risk_a_id));
+      let money$ = "";
+      if (!r.archived) {
+        const model = await modelOf(c), dr = makeDraws(reg, model), lv = dollarLevels(reg, "actuel", model).find((x) => x.id === r.id)!;
+        const share = contributions(reg, "actuel", model, dr).find((x) => x.id === r.id)?.value ?? 0;
+        money$ = `### En dollars, vue actuelle\nProbabilité sur 5 ans : ${pct(lv.prob)}. Si ça arrive : ${money(lv.lo)} à ${money(lv.hi)}`
+          + `${r.loss_low != null ? " (fourchette propre au risque)" : " (échelle d'impact)"}${lv.k > 1 ? `, aggravé ×${lv.k}` : ""}.`
+          + ` Perte attendue : ${money(lv.el)} sur 5 ans. Part de la CVaR 95 : ${money(share)}.${NOTE}`;
+      }
       return [
         `## ${riskCode(r.code)} · ${r.title}`, `${where(reg, r)}${r.archived ? " · archivé" : ""}`,
         r.description ? r.description : "", r.open_questions ? `À préciser : ${r.open_questions}` : "",
         `Cotes brutes : probabilité ${r.p_gross} (${P_LABEL[r.p_gross]}), impact ${r.i_gross} (${I_LABEL[r.i_gross]}).`,
         `### Scores\n- Brut : ${line("brut")}\n- Actuel : ${line("actuel")}\n- Cible : ${line("cible")}\n- Brut ajusté : ${line("brut_adj")}\n- Actuel ajusté : ${line("actuel_adj")}\n- Cible ajusté : ${line("cible_adj")}`,
         `### Mesures\n${mine.length ? mine.map(({ e, m }) => `- ${mitigationCode(m!.code)} · ${m!.title} (${STATUS_LABEL[m!.status as MitigationStatus]}) : ${fx(e)}${dueLine(c, m!)}`).join("\n") : "Aucune."}`,
+        money$,
         `### Liens\n${links.length ? links.map((l) => `- ${l.kind === "aggravation" ? (l.risk_a_id === r.id ? "aggrave" : "aggravé par") : l.kind} ${riskCode(other(l)?.code)} · ${other(l)?.title} (force ${l.strength})${l.rationale ? ` : ${l.rationale}` : ""}`).join("\n") : "Aucun."}`,
       ].filter(Boolean).join("\n");
     },
@@ -154,40 +195,54 @@ export const riskTools = [
     shape: {
       risque: z.string(), titre: z.string().optional(), sous_categorie: z.string().optional(), p: z.number().int().min(1).max(5).optional(), i: z.number().int().min(1).max(5).optional(),
       description: z.string().optional(), a_preciser: z.string().optional(), responsable: z.string().optional(), archiver: z.boolean().optional(),
+      perte_min: z.number().positive().nullable().optional().describe("perte si ça arrive, bas de la fourchette (P5) en $, au niveau d'impact brut ; null pour revenir à l'échelle d'impact"),
+      perte_max: z.number().positive().nullable().optional().describe("haut de la fourchette (P95) en $"),
     },
     write: true, adults: true,
     run: async (a, c) => {
       guard(c);
       const reg = await load(c), r = findRisk(reg, a.risque), before = score(reg, "actuel").find((x) => x.id === r.id)!;
+      const lo = a.perte_min !== undefined ? a.perte_min : r.loss_low, hi = a.perte_max !== undefined ? a.perte_max : r.loss_high;
+      if ((lo == null) !== (hi == null)) fail("Donne les deux bornes de la perte, ou null aux deux pour revenir à l'échelle d'impact.");
+      if (lo != null && Number(lo) >= Number(hi)) fail("La perte minimale doit être plus petite que la perte maximale.");
       const sub = a.sous_categorie ? findSub(reg, a.sous_categorie).id : r.subcategory_id;
       const owner = a.responsable !== undefined ? (a.responsable ? people(c, [a.responsable])[0] ?? null : null) : r.owner_id;
       await c.db.exec(`update public.risks set title = $2, subcategory_id = $3::uuid, p_gross = $4, i_gross = $5, description = $6, open_questions = $7, owner_id = $8::uuid,
-        archived = $9, updated_by = $10::uuid, updated_via = $11 where id = $1::uuid`,
-        [r.id, a.titre?.trim() || r.title, sub, a.p ?? r.p_gross, a.i ?? r.i_gross, a.description ?? r.description, a.a_preciser ?? r.open_questions, owner, a.archiver ?? r.archived, actorId(c), c.via]);
+        archived = $9, updated_by = $10::uuid, updated_via = $11, loss_low = $12, loss_high = $13 where id = $1::uuid`,
+        [r.id, a.titre?.trim() || r.title, sub, a.p ?? r.p_gross, a.i ?? r.i_gross, a.description ?? r.description, a.a_preciser ?? r.open_questions, owner, a.archiver ?? r.archived, actorId(c), c.via, lo ?? null, hi ?? null]);
       const after = score(await load(c), "actuel").find((x) => x.id === r.id);
-      return `${riskCode(r.code)} modifié${a.archiver ? " (archivé)" : ""}.${after ? ` Score actuel : ${before.score} → ${after.score}.` : ""}`;
+      const range = a.perte_min !== undefined || a.perte_max !== undefined ? (lo != null ? ` Perte si ça arrive : ${money(Number(lo))} à ${money(Number(hi))}.` : " Perte : selon l'échelle d'impact.") : "";
+      return `${riskCode(r.code)} modifié${a.archiver ? " (archivé)" : ""}.${after ? ` Score actuel : ${before.score} → ${after.score}.` : ""}${range}`;
     },
   }),
   tool({
     name: "mesures",
     title: "Plan de mitigation",
-    description: "Les mesures qui réduisent les risques, par statut (en cours, à faire, en place, abandonnée) puis par gain (ce que la mesure retirerait à l'exposition actuelle si elle passait en place). Pour chacune : risques protégés et effet, responsables, échéance, retard. Filtres : « statut », « responsable » (prénom), « en_retard »." + FAMILY_TEXT,
-    shape: { statut: statusArg.optional(), responsable: z.string().optional(), en_retard: z.boolean().optional() },
+    description: "Les mesures qui réduisent les risques, par statut (en cours, à faire, en place, abandonnée) puis par gain : ce que la mesure retirerait si elle passait en place, en dollars (CVaR 95 et perte attendue sur 5 ans, vue actuelle) et en points d'exposition. « tri » : dollars (défaut, par gain en CVaR) ou points. Pour chacune : risques protégés et effet, responsables, échéance, retard. Filtres : « statut », « responsable » (prénom), « en_retard »." + FAMILY_TEXT,
+    shape: { statut: statusArg.optional(), responsable: z.string().optional(), en_retard: z.boolean().optional(), tri: z.enum(["dollars", "points"]).optional() },
     write: false, adults: true,
-    run: async ({ statut, responsable, en_retard }, c) => {
+    run: async ({ statut, responsable, en_retard, tri }, c) => {
       guard(c);
-      const reg = await load(c), who = responsable ? people(c, [responsable])[0] : null;
+      const reg = await load(c), who = responsable ? people(c, [responsable])[0] : null, model = await modelOf(c), dr = makeDraws(reg, model);
+      const usd = new Map(dollarGains(reg, model, dr).map((g) => [g.id, g]));
       const order: MitigationStatus[] = ["en_cours", "a_faire", "en_place", "abandonnee"];
       const rows = reg.mitigationRows.filter((m) => (!statut || m.status === statut) && (!who || (m.owner_ids || []).includes(who)) && (!en_retard || overdue(c, m)))
-        .map((m) => ({ m, g: m.status === "en_place" || m.status === "abandonnee" ? 0 : gain(reg, m.id) }))
-        .sort((a, b) => order.indexOf(a.m.status) - order.indexOf(b.m.status) || a.g - b.g || a.m.code - b.m.code);
+        .map((m) => ({ m, g: m.status === "en_place" || m.status === "abandonnee" ? 0 : gain(reg, m.id), d: usd.get(m.id) }))
+        .sort((a, b) => order.indexOf(a.m.status) - order.indexOf(b.m.status)
+          || (tri === "points" ? a.g - b.g : (b.d?.cvar ?? 0) - (a.d?.cvar ?? 0) || (b.d?.el ?? 0) - (a.d?.el ?? 0) || a.g - b.g) || a.m.code - b.m.code);
       if (!rows.length) return "Aucune mesure pour ces critères.";
       const now = total(score(reg, "actuel")), target = total(score(reg, "cible"));
-      return `## Plan de mitigation : ${reg.mitigationRows.filter((m) => m.status === "en_place").length} en place sur ${reg.mitigationRows.length} · exposition actuelle ${now} → cible ${target}\n`
-        + rows.map(({ m, g }) => {
+      const cvNow = dollars(reg, "actuel", model, dr).cvar95, cvTarget = dollars(reg, "cible", model, dr).cvar95;
+      const gainText = (g: number, d?: { cvar: number; el: number }) => {
+        const parts = [d && Math.round(d.cvar / 1e3) ? `CVaR −${money(d.cvar)}` : "", d && Math.round(d.el / 1e3) ? `perte attendue −${money(d.el)}` : "", g ? `${g} pts` : ""].filter(Boolean);
+        return parts.length ? ` · gain ${parts.join(", ")}` : "";
+      };
+      return `## Plan de mitigation : ${reg.mitigationRows.filter((m) => m.status === "en_place").length} en place sur ${reg.mitigationRows.length}`
+        + ` · CVaR 95 sur 5 ans ${money(cvNow)} → cible ${money(cvTarget)} · exposition ${now} → ${target} pts\n`
+        + rows.map(({ m, g, d }) => {
           const prot = reg.effects.filter((e) => e.mitigation_id === m.id).map((e) => `${riskCode(reg.risksRows.find((r) => r.id === e.risk_id)?.code)} (${fx(e)})`).join(", ");
-          return `- ${mitigationCode(m.code)} · ${m.title} — ${STATUS_LABEL[m.status as MitigationStatus]}${g ? ` · gain ${g}` : ""}${m.is_reserve ? " · réserve partagée" : ""} · ${owners(c, m.owner_ids)}${dueLine(c, m)}${prot ? ` · protège ${prot}` : ""}`;
-        }).join("\n");
+          return `- ${mitigationCode(m.code)} · ${m.title} — ${STATUS_LABEL[m.status as MitigationStatus]}${gainText(g, d)}${m.is_reserve ? " · réserve partagée" : ""} · ${owners(c, m.owner_ids)}${dueLine(c, m)}${prot ? ` · protège ${prot}` : ""}`;
+        }).join("\n") + NOTE;
     },
   }),
   tool({
@@ -285,14 +340,15 @@ export const riskTools = [
     write: true, adults: true,
     run: async ({ note }, c) => {
       guard(c);
-      const reg = await load(c), all = scoreAll(reg), t = totals(all);
+      const reg = await load(c), all = scoreAll(reg), model = await modelOf(c), t: Record<string, number> = { ...totals(all), ...dollarTotals(reg, model, makeDraws(reg, model)) };
       const prev = await c.db.one(`select reviewed_on::text as day, totals::text as totals from public.risk_reviews where deleted_at is null order by reviewed_on desc, created_at desc limit 1`);
       const was = prev ? JSON.parse(prev.totals) : null;
-      const snapshot = { risks: reg.risksRows, mitigations: reg.mitigationRows, effects: reg.effects, links: reg.linkRows, scores: all };
+      const snapshot = { risks: reg.risksRows, mitigations: reg.mitigationRows, effects: reg.effects, links: reg.linkRows, scores: all, model };
       await c.db.exec(`insert into public.risk_reviews (reviewed_on, note, snapshot, totals, updated_by, updated_via) values ($1::date, $2, $3::text::jsonb, $4::text::jsonb, $5::uuid, $6)`,
         [today(c), note ?? null, JSON.stringify(snapshot), JSON.stringify(t), actorId(c), c.via]);
-      const since = was ? ` Depuis la revue du ${fmtDay(prev!.day)} : actuel ${was.actuel} → ${t.actuel}, cible ${was.cible} → ${t.cible}.` : " C'est la première revue.";
-      return `Revue enregistrée : brut ${t.brut}, actuel ${t.actuel}, cible ${t.cible} (ajustés : ${t.brut_adj}, ${t.actuel_adj}, ${t.cible_adj}).${since}`;
+      const since = was ? ` Depuis la revue du ${fmtDay(prev!.day)} : actuel ${was.actuel} → ${t.actuel}, cible ${was.cible} → ${t.cible}${was.cvar_actuel != null ? `, CVaR 95 actuelle ${money(was.cvar_actuel)} → ${money(t.cvar_actuel)}` : ""}.` : " C'est la première revue.";
+      return `Revue enregistrée : brut ${t.brut}, actuel ${t.actuel}, cible ${t.cible} (ajustés : ${t.brut_adj}, ${t.actuel_adj}, ${t.cible_adj}).`
+        + ` En dollars sur 5 ans, vue actuelle : perte attendue ${money(t.el_actuel)}, CVaR 95 ${money(t.cvar_actuel)}.${since}`;
     },
   }),
   tool({

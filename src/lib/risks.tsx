@@ -9,9 +9,10 @@ import { Segmented } from "../components/ui";
 import { useTable } from "./hooks";
 import type { Risk, RiskFamily, RiskSubcategory } from "./types";
 
-export type RiskPrefs = { view: View; adjusted: boolean; families: string[] };
+export type RiskPrefs = { view: View; adjusted: boolean; families: string[]; flat: boolean; center: "points" | "cvar" | "el" };
 const KEY = "hestia:risks:view";
-const read = (): RiskPrefs => { try { return { view: "actuel", adjusted: false, families: [], ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { view: "actuel", adjusted: false, families: [] }; } };
+const DEFAULTS: RiskPrefs = { view: "actuel", adjusted: false, families: [], flat: false, center: "points" };
+const read = (): RiskPrefs => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return DEFAULTS; } };
 const listeners = new Set<() => void>();
 let prefs = read();
 export function setRiskPrefs(p: Partial<RiskPrefs>) {

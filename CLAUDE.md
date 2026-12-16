@@ -57,6 +57,7 @@ supabase/
     tools*.ts, registry.ts  les outils de Claude (MCP + interphone)
     trips.ts              les chiffres des trajets (écran « Mes trajets » et outil trajets)
     risks.ts, tools-risks.ts  le moteur des risques de la famille et ses outils (adultes seulement, docs/RISKS.md)
+    risk-var.ts           les risques en dollars (perte attendue, VaR, CVaR) : app (Web Worker) et outils
     tools-gifts.ts        les cadeaux (adultes seulement ; la surprise gardée comme private.gift_visible)
     gcal*.ts, calendar-codec.ts  le miroir Google Agenda
     schedule.ts           rythmes des tâches (même règle que private.chore_matches en SQL)

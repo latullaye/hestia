@@ -541,6 +541,23 @@ do $$ begin
 end $$;
 reset role;
 
+-- ---------- A risk's own loss range (20261216100000): both or neither, low below high ----------
+update public.risks set loss_low = 25000, loss_high = 150000 where id = '90000000-0000-0000-0000-000000000001';
+do $$ begin
+  assert (select loss_high from public.risks where id = '90000000-0000-0000-0000-000000000001') = 150000, 'a range is kept';
+  begin
+    update public.risks set loss_low = 200000 where id = '90000000-0000-0000-0000-000000000001';
+    assert false, 'the low end stays below the high end';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.risks set loss_high = null where id = '90000000-0000-0000-0000-000000000001';
+    assert false, 'both ends or neither';
+  exception when check_violation then null;
+  end;
+end $$;
+update public.risks set loss_low = null, loss_high = null where id = '90000000-0000-0000-0000-000000000001';
+
 -- ---------- A member removed for good: nothing blocks, their name leaves the rows ----------
 -- (rolled back: the tool tests that follow use the same family)
 begin;

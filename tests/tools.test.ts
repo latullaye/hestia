@@ -289,22 +289,45 @@ describe("the family's risks", () => {
     const detail = await ok(c, "risque_detail", { risque: "panne" });
     for (const part of ["## R1 · Panne prolongée en hiver", "Société et infrastructures › Énergie", "- Actuel ajusté :", "M1 · Trousse de 10 jours", "↔".length ? "contagion R2" : ""]) expect(detail).toContain(part);
     expect(await ok(c, "risques", { categorie: "Numérique", vue: "brut" })).toContain("exposition 8");
+    expect(detail).toContain("### En dollars, vue actuelle");
+  });
+  it("read the risks in dollars, and a risk's own loss range", async () => {
+    const usd = await ok(c, "risques_dollars");
+    for (const part of ["## Risques en dollars, vue Actuel, sur 5 ans", "- Perte attendue :", "- CVaR 95 :", "Probabilité de perdre plus de 250 k$", "Brut ", "La détresse n'est pas chiffrée"]) expect(usd).toContain(part);
+    expect(await ok(c, "risques_dollars", { vue: "brut", correlation: false })).toContain("vue Brut, sans corrélation");
+    expect(await ok(c, "risque_modifier", { risque: "R2", perte_min: 20_000, perte_max: 80_000 })).toContain("Perte si ça arrive : 20 k$ à 80 k$.");
+    expect(await ok(c, "risque_detail", { risque: "R2" })).toContain("(fourchette propre au risque)");
+    const half = await run(c, "risque_modifier", { risque: "R2", perte_max: null });
+    expect([half.error, half.text]).toEqual([true, "Donne les deux bornes de la perte, ou null aux deux pour revenir à l'échelle d'impact."]);
+    expect((await run(c, "risque_modifier", { risque: "R2", perte_min: 90_000 })).error).toBe(true);
+    expect(await ok(c, "risque_modifier", { risque: "R2", perte_min: null, perte_max: null })).toContain("Perte : selon l'échelle d'impact.");
   });
   it("plan measures: gain, status, effects, links", async () => {
     expect(await ok(c, "mesure_ajouter", { titre: "Clé de sécurité", responsables: ["nous deux"], echeance: addDays(today, -3), effets: [{ risque: "R3", p: -2 }] }))
       .toContain("M2 · Clé de sécurité (gain -4");
     const plan = await ok(c, "mesures", { en_retard: true });
-    expect(plan).toContain("M2 · Clé de sécurité — À faire · gain -4");
+    expect(plan).toMatch(/M2 · Clé de sécurité — À faire · gain CVaR −\d+ k\$, perte attendue −\d+ k\$, -4 pts/);
+    expect(plan).toContain("CVaR 95 sur 5 ans");
     expect(plan).toContain("(en retard)");
     expect(await ok(sam, "mesure_statut", { mesure: "M2", statut: "en_place" })).toMatch(/Exposition actuelle (\d+) → (\d+) \(-4\)/);
     expect(await ok(c, "mesure_modifier", { mesure: "clé", retirer_effets: ["R3"] })).toContain("Exposition actuelle");
+    // a prerequisite (P 0, I 0) is an effect like the others: changing the measure keeps it
+    await ok(c, "mesure_ajouter", { titre: "Liste des polices", effets: [{ risque: "R1" }] });
+    await ok(c, "mesure_modifier", { mesure: "polices", titre: "Liste des polices d'assurance", statut: "en_cours", effets: [{ risque: "R2", i: -1 }] });
+    const pre = await db.all(`select r.code, e.delta_p, e.delta_i from public.risk_mitigation_effects e join public.risks r on r.id = e.risk_id
+      join public.risk_mitigations m on m.id = e.mitigation_id where m.title = 'Liste des polices d''assurance' and e.deleted_at is null order by r.code`);
+    expect(pre).toEqual([{ code: 1, delta_p: 0, delta_i: 0 }, { code: 2, delta_p: 0, delta_i: -1 }]);
+    expect(await ok(c, "risque_detail", { risque: "R1" })).toMatch(/Liste des polices d'assurance \(En cours\) : prérequis/);
     expect(await ok(c, "lien_risques_enregistrer", { risque_a: "R3", risque_b: "R1", type: "aggravation", force: 2, raison: "un compte volé retarde tout" })).toContain("R3 aggrave R1");
     expect(await ok(c, "lien_risques_enregistrer", { risque_a: "R3", risque_b: "R1", type: "aggravation", retirer: true })).toContain("Lien retiré");
   });
   it("keep reviews and the taxonomy", async () => {
     expect(await ok(c, "risques_revue", { note: "première" })).toContain("C'est la première revue");
     const second = await ok(c, "risques_revue");
-    expect(second, second).toMatch(/Depuis la revue du .+ : actuel \d+ → \d+/);
+    expect(second, second).toMatch(/Depuis la revue du .+ : actuel \d+ → \d+, cible \d+ → \d+, CVaR 95 actuelle .+ → .+\./);
+    const kept = await db.one(`select totals::text as tot, snapshot -> 'model' ->> 'draws' as draws from public.risk_reviews order by created_at desc limit 1`);
+    expect(Object.keys(JSON.parse(kept!.tot))).toEqual(expect.arrayContaining(["actuel", "el_actuel", "var_actuel", "cvar_actuel", "pover_cible"]));
+    expect(kept!.draws).toBe("100000");
     const wheel = await ok(c, "risques_roue");
     expect(wheel).toContain("**Numérique** [num]");
     expect(wheel).toContain("Fraude et paiements [num.fraude] : 1");
