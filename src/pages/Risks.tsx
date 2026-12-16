@@ -7,6 +7,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { type View, I_LABEL, P_LABEL, STATUS_LABEL, VIEW_LABEL, ZONE_LABEL, riskCode, mitigationCode, score, scoreAll, totals, zoneOf } from "@shared/risks.ts";
 import { fmtDay } from "@shared/time.ts";
 import { RiskSheet, NewRiskSheet } from "../components/RiskSheet";
+import { AssumptionsSheet, DollarBanner, ExceedanceCurve, TailBars, useRiskDollars } from "../components/RiskDollars";
+import { dollarTotals, makeDraws } from "@shared/risk-var.ts";
 import { Empty, Field, Sheet, SyncPill, toast } from "../components/ui";
 import { useHousehold, useMembers, useToday } from "../lib/hooks";
 import { addDays } from "../lib/domain";
@@ -68,6 +70,7 @@ export function Risks() {
 function Overview({ m, onOpen }: { m: RiskModel; onOpen: (code: number) => void }) {
   const { tz } = useHousehold(), today = useToday(tz), members = useMembers(), navigate = useNavigate();
   const all = useMemo(() => totals(scoreAll(m.data)), [m.data]);
+  const { report, model, busy } = useRiskDollars(m), [hyp, setHyp] = useState(false);
   const shown = m.scored.filter((s) => m.shown(m.riskById.get(s.id)!));
   const zones = (["critique", "eleve", "modere", "faible"] as const).map((z) => ({ z, n: shown.filter((s) => s.zone === z).length }));
   const inPlace = m.mitigationRows.filter((x) => x.status === "en_place").length;
@@ -78,6 +81,12 @@ function Overview({ m, onOpen }: { m: RiskModel; onOpen: (code: number) => void 
   const adj = m.prefs.adjusted;
   return (
     <>
+      <div className="dollar-top">
+        <DollarBanner m={m} report={report} model={model} busy={busy} onHypotheses={() => setHyp(true)} />
+        <ExceedanceCurve report={report} view={m.prefs.view} />
+      </div>
+      {hyp && <AssumptionsSheet onClose={() => setHyp(false)} />}
+      <span className="label" style={{ marginTop: 4 }}>En points (probabilité × impact)</span>
       <div className="card kpis">
         <Kpi label="Brut" value={adj ? all.brut_adj : all.brut} hint={adj ? `sans ajustement ${all.brut}` : undefined} />
         <Kpi label="Actuel" value={adj ? all.actuel_adj : all.actuel} hint={adj ? `sans ajustement ${all.actuel}` : undefined} />
@@ -89,6 +98,7 @@ function Overview({ m, onOpen }: { m: RiskModel; onOpen: (code: number) => void 
         <div className="zone-row">{zones.map(({ z, n }) => <span key={z} className={`zone-badge z-${z}`}>{n} {ZONE_LABEL[z].toLowerCase()}{n > 1 && z !== "critique" ? "s" : ""}</span>)}</div>
       </div>
       <div className="risk-overview">
+      <TailBars m={m} report={report} view={m.prefs.view} onOpen={onOpen} />
       <div className="card flush list">
         <div className="head"><span className="label">Les plus lourds</span></div>
         {top.map((s) => { const r = m.riskById.get(s.id)!; return (
@@ -234,10 +244,14 @@ function Register({ m, onOpen }: { m: RiskModel; onOpen: (code: number) => void 
 
 function ReviewSheet({ m, onClose }: { m: RiskModel; onClose: () => void }) {
   const { tz } = useHousehold(), today = useToday(tz), [note, setNote] = useState("");
-  const all = scoreAll(m.data), t = totals(all), prev = m.reviews[m.reviews.length - 1];
+  const all = scoreAll(m.data), t = totals(all), prev = m.reviews[m.reviews.length - 1], { model, report, busy } = useRiskDollars(m);
   const save = () => {
-    store.put("risk_reviews", { reviewed_on: today, note: note.trim() || null, totals: t,
-      snapshot: { risks: m.data.risks, mitigations: m.mitigationRows, effects: m.effectRows, links: m.linkRows, scores: all } });
+    // the $ indicators are kept with the points, and the assumptions that made them (the worker's, or computed here)
+    const usd = report && !busy ? Object.fromEntries((["brut", "actuel", "cible"] as const).flatMap((v) => { const x = report.views[v];
+      return [[`el_${v}`, Math.round(x.el)], [`var_${v}`, Math.round(x.var95)], [`cvar_${v}`, Math.round(x.cvar95)], [`pover_${v}`, Math.round(x.pOver * 1000) / 1000]]; }))
+      : dollarTotals(m.data, model, makeDraws(m.data, model));
+    store.put("risk_reviews", { reviewed_on: today, note: note.trim() || null, totals: { ...t, ...usd },
+      snapshot: { risks: m.data.risks, mitigations: m.mitigationRows, effects: m.effectRows, links: m.linkRows, scores: all, model } });
     toast("Revue enregistrée"); onClose();
   };
   return (

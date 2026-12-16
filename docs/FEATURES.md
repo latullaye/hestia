@@ -195,7 +195,7 @@ Plus › **Cadeaux** (adultes seulement ; le kiosque ne les voit pas). Écran : 
 
 Le suivi des risques qui pèsent sur la famille sur 5 ans, avec la méthode, les données et la confidentialité décrites
 dans [RISKS.md](RISKS.md). Rien n'en paraît au kiosque ni dans les notifications.
-- **Claude et l'interphone** (outils `risques`, `risque_detail`, `risque_ajouter`, `risque_modifier`, `mesures`,
+- **Claude et l'interphone** (outils `risques`, `risques_dollars`, `risque_detail`, `risque_ajouter`, `risque_modifier`, `mesures`,
   `mesure_ajouter`, `mesure_modifier`, `mesure_statut`, `lien_risques_enregistrer`, `risques_revue`, `risques_roue`,
   `taxonomie_modifier`, `trousse`, `trousse_modifier`, `trousse_vers_courses`).
   - On demande par exemple : « quels sont nos risques les plus lourds ? », « passe les testaments en cours », « qu'est-ce
@@ -207,24 +207,46 @@ dans [RISKS.md](RISKS.md). Rien n'en paraît au kiosque ni dans les notification
 - **Les écrans**, dans Plus › **Risques** (adultes seulement ; une adresse par écran, `#/risques/…`).
   - **En haut de chaque écran** : la vue (Brut, Actuel, Cible), l'interrupteur « Ajuster pour les corrélations » et les
     familles. Gardés sur le téléphone. Au clavier : 1, 2, 3, A, et les flèches d'une fiche à l'autre.
-  - **Vue d'ensemble** : les expositions, le nombre de risques par zone, les mesures en place, les 5 risques les plus
-    lourds, les mesures en retard ou à échéance dans 30 jours, et l'exposition au fil des revues.
+  - **Vue d'ensemble** : d'abord **en dollars** sur 5 ans, pour la vue choisie : perte attendue (et par an), VaR 95,
+    CVaR 95, probabilité de perdre plus de 250 k$, et le chemin Brut → Actuel → Cible. L'interrupteur « Sans corrélation »
+    montre la prime de corrélation. « Hypothèses » ouvre le modèle (probabilités, fourchettes, liens, tirages).
+    « Comprendre les chiffres » (aussi sur la roue, le plan et chaque fiche) explique chaque mot (perte attendue, VaR 95,
+    CVaR 95, part de la CVaR, gain d'une mesure, seuil, courbe, corrélation, Brut/Actuel/Cible, points ou dollars,
+    montant si ça arrive) avec un exemple aux montants ronds et une phrase « Chez vous » tirée des chiffres du moment. La
+    **courbe de dépassement** (une courbe par vue, échelle logarithmique, repères à 100 k$, 250 k$, 500 k$, 1 M$ ; au
+    survol, les trois probabilités) et son tableau. **Qui pèse dans les coups durs** : les 8 plus fortes parts de la
+    CVaR 95. Puis les expositions en points, le nombre de risques par zone, les mesures en place, les 5 risques les plus
+    lourds, les mesures en retard ou à échéance dans 30 jours, et l'exposition au fil des revues. Les montants se
+    calculent dans un Web Worker (100 000 tirages) ; méthode dans [RISKS.md](RISKS.md), « En dollars ».
   - **Matrice** 5 × 5 : un jeton numéroté par risque, le score toujours écrit. Un anneau marque un risque déplacé par
     rapport au brut, ou par l'ajustement. Sur ordinateur, la fiche s'ouvre à côté, avec la trajectoire Brut → Actuel →
     Cible.
-  - **Roue** : les familles, leurs sous-catégories, puis un secteur par risque, coloré selon sa zone, et l'exposition au
-    centre. Toucher une famille ou une sous-catégorie la sélectionne, toucher un risque ouvre sa fiche. Sur ordinateur, on
+  - **Roue** : les familles, leurs sous-catégories, puis un secteur par risque, coloré selon sa zone, et au centre, au
+    choix, l'exposition en points, la CVaR 95 ou la perte attendue de la sélection. **Taille** : chaque risque la même
+    largeur, ou une largeur selon ses points, sa part de la CVaR 95 ou sa perte attendue ; sous-catégories et familles
+    prennent la somme de leurs risques, ce qui montre d'un coup d'œil ce qui pèse le plus (un risque presque nul garde
+    un mince secteur pour rester cliquable). La liste des familles, triée par ce poids, en donne le montant et la part.
+    Toucher une famille ou une sous-catégorie la sélectionne, toucher un risque ouvre sa fiche. Sur ordinateur, on
     peut l'exporter en PNG.
   - **Fiche** (`?r=16`) : les scores de Brut à Cible, avec les raisons de l'ajustement.
+    - **En dollars**, pour la vue choisie : probabilité sur 5 ans, fourchette de perte, perte attendue du risque, sa part
+      de la CVaR 95. « Montant si ça arrive » : une fourchette propre au risque (bas et haut), « laisse vide pour utiliser
+      l'échelle d'impact ».
     - Juste dessous, les **mesures** : pour chacune, son statut, ses responsables, son échéance (en retard en ambre),
       les autres risques qu'elle protège et son effet sur ce risque (P et I à 0, −1 ou −2), tout modifiable sur place.
       « Suivi » ouvre la mesure entière (responsables, échéance, réserve, coût, note). « Retirer » l'enlève de ce risque
-      sans l'effacer du plan. « Ajouter une mesure » prend une mesure du plan ou en crée une, avec son effet.
+      sans l'effacer du plan, après confirmation (un toucher à côté de « Suivi » en avait retiré sans qu'on le voie). « Ajouter une mesure » prend une mesure du plan ou en crée une, avec son effet.
     - Puis la **cotation brute** : deux curseurs de 1 à 5. En glissant, la valeur s'écrit avec son nom et son repère
       (« 4 · Majeur · 100 à 300 k$, change le plan de vie »), et le score brut suit.
     - Puis les détails (titre, sous-catégorie, description, à préciser), les corrélations et l'historique. On archive
       en deux temps.
-  - **Plan** : les mesures, par statut puis par gain, filtrées par statut, responsable ou échéance. « Créer une tâche
+    - **Rien ne s'enregistre sans confirmation** : chaque modification de la fiche (titre, sous-catégorie, curseurs,
+      description, à préciser, montant si ça arrive, effet ou statut d'une mesure, retrait d'une mesure, force, raison ou
+      retrait d'un lien) ouvre une petite fenêtre qui dit ce qui change, « avant → après » (le score brut et sa zone
+      quand un curseur bouge). « Annuler » ou Échap remet le champ comme avant. La création (risque, mesure, lien) ne
+      demande rien.
+  - **Plan** : les mesures, par statut puis par gain en dollars (ce qu'elles retireraient à la CVaR 95 actuelle, puis à
+    la perte attendue ; les points en petit), filtrées par statut, responsable ou échéance. « Créer une tâche
     Hestia » en fait une tâche au titre discret (« Plan des risques : M11 ») ; une fois la tâche faite, l'app propose de
     passer la mesure en place.
   - **Corrélations** : la règle (contagion ou aggravation), les scénarios et leur score combiné sans puis avec
@@ -408,7 +430,7 @@ montrent plus de choses.
   - la fiche s'ouvre à côté de l'écran (matrice, registre, plan, corrélations, vue d'ensemble), au lieu de le couvrir ;
     Échap la ferme ;
   - le plan se lit en colonnes, une par statut ;
-  - la vue d'ensemble est en grille ;
+  - la vue d'ensemble est en grille, la courbe de dépassement à côté des montants ;
   - le registre a une recherche, et se resserre quand la fiche est ouverte ;
   - les raccourcis clavier restent : 1, 2, 3 pour les vues, A pour l'ajustement, les flèches d'un risque à l'autre.
 - **À la souris**, les lignes et les boutons réagissent au survol. Les feuilles d'édition s'ouvrent en fenêtre au centre.

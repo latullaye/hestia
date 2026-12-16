@@ -1,13 +1,14 @@
 // The sheet of one risk: its scores from Brut to Cible (and adjusted, with the reasons), what can be changed, its
 // measures and their effect, its links, its history. A side panel on a computer, a full sheet on a phone.
 import { Plus, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { type MitigationStatus, I_HINT, I_LABEL, P_HINT, P_LABEL, STATUS_LABEL, ZONE_LABEL, mitigationCode, riskCode, score, zoneOf } from "@shared/risks.ts";
-import { Field, Segmented, Sheet, toast } from "./ui";
-import { type RiskModel, RiskScores, familyLabel } from "../lib/risks";
+import { Field, Segmented, Sheet, confirmDialog, toast } from "./ui";
+import { type RiskModel, RiskScores, familyLabel, saveRisk } from "../lib/risks";
 import { useHousehold, useMembers, useToday } from "../lib/hooks";
 import { fmtDay } from "@shared/time.ts";
 import { MeasureSheet } from "../pages/RiskPlan";
+import { RiskDollarsCard } from "./RiskDollars";
 import { store } from "../lib/store";
 import { supabase } from "../lib/supabase";
 import type { Risk, RiskLink, RiskMitigation } from "../lib/types";
@@ -15,10 +16,18 @@ import type { Risk, RiskLink, RiskMitigation } from "../lib/types";
 type R = Risk & { code: number };
 
 // A rating as a slider (1 to 5): while it moves, the name and the mark of the value under the finger
-function Slider({ label, value, onChange, names, hints }: { label: string; value: number; onChange: (n: number) => void; names: string[]; hints: string[] }) {
-  const [v, setV] = useState(value);
+// onChange may ask first (a promise): a « no » puts the slider back; nothing is asked twice while it waits
+type OnRate = (n: number) => void | Promise<boolean>;
+function Slider({ label, value, onChange, names, hints }: { label: string; value: number; onChange: OnRate; names: string[]; hints: string[] }) {
+  const [v, setV] = useState(value), waiting = useRef(false);
   useEffect(() => setV(value), [value]);
-  const commit = (n: number) => { if (n !== value) onChange(n); };
+  const commit = async (n: number) => {
+    if (n === value || waiting.current) return;
+    waiting.current = true;
+    const ok = await onChange(n);
+    waiting.current = false;
+    if (ok === false) setV(value);
+  };
   return (
     <label className="risk-slider">
       <span className="row" style={{ gap: 6, alignItems: "baseline" }}><span className="small muted">{label}</span><b>{v} · {names[v]}</b></span>
@@ -30,7 +39,7 @@ function Slider({ label, value, onChange, names, hints }: { label: string; value
     </label>
   );
 }
-export function Rating({ p, i, onP, onI }: { p: number; i: number; onP: (n: number) => void; onI: (n: number) => void }) {
+export function Rating({ p, i, onP, onI }: { p: number; i: number; onP: OnRate; onI: OnRate }) {
   return (
     <div className="col" style={{ gap: 10, alignItems: "stretch" }}>
       <Slider label="Probabilité (5 ans)" value={p} onChange={onP} names={P_LABEL} hints={P_HINT} />
@@ -44,11 +53,28 @@ const DELTAS = [{ value: "0", label: "0" }, { value: "-1", label: "−1" }, { va
 export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; onClose: () => void; aside: boolean }) {
   const [confirm, setConfirm] = useState(false), [editing, setEditing] = useState<RiskMitigation | null>(null);
   const { tz } = useHousehold(), today = useToday(tz), members = useMembers();
-  const save = (patch: Partial<Risk>) => store.put("risks", { ...risk, ...patch });
+  // Every change here is asked first, with what it was and what it becomes
+  const save = (patch: Partial<Risk>) => saveRisk(m, risk, patch);
+  const saveText = async (el: HTMLInputElement | HTMLTextAreaElement, was: string, patch: Partial<Risk>) => { if (!(await save(patch))) el.value = was; };
+  const mc = (x: RiskMitigation) => mitigationCode(x.code ?? 0), rc = riskCode(risk.code);
+  const delta = (n: number) => (n ? `−${Math.abs(n)}` : "0");
+  const setEffect = async (e: (typeof effects)[number]["e"], x: RiskMitigation, key: "delta_p" | "delta_i", n: number) => {
+    const next = { ...e, [key]: n };
+    const ok = await confirmDialog({ title: `Modifier l'effet de ${mc(x)} sur ${rc} ?`,
+      changes: [{ label: key === "delta_p" ? "Sur la probabilité (P)" : "Sur l'impact (I)", from: delta(e[key]), to: delta(n) }],
+      note: !next.delta_p && !next.delta_i ? "P et I à 0 : la mesure devient un prérequis de ce risque." : undefined });
+    if (ok) store.put("risk_mitigation_effects", next);
+  };
+  const setStatus = async (x: RiskMitigation, status: MitigationStatus) => {
+    const n = m.effectRows.filter((y) => y.mitigation_id === x.id).length;
+    const ok = await confirmDialog({ title: `Changer le statut de ${mc(x)} ?`, changes: [{ label: x.title, from: STATUS_LABEL[x.status], to: STATUS_LABEL[status] }],
+      note: n > 1 ? `Cette mesure compte pour ${n} risques : le changement vaut pour tous.` : undefined });
+    if (ok) store.put("risk_mitigations", { ...x, status });
+  };
   // Beside the screen on a computer: Escape closes it, as the sheet does on a phone
   useEffect(() => {
     if (!aside) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".backdrop") && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) onClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [aside, onClose]);
@@ -61,6 +87,7 @@ export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; 
       <RiskScores m={m} id={risk.id} />
       {adj && adj.reasons.length > 0 && <ul className="risk-reasons">{adj.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
       {risk.archived && <p className="tag warn" style={{ alignSelf: "flex-start" }}>Archivé</p>}
+      <RiskDollarsCard key={risk.id} m={m} risk={risk} />
       <div className="card flush list">
         <div className="head row" style={{ gap: 8 }}><span className="label grow">Mesures de mitigation ({effects.length})</span>
           <span className="tiny muted">{effects.filter(({ x }) => x.status === "en_place").length} en place</span></div>
@@ -74,7 +101,7 @@ export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; 
                 <button type="button" className="plain-btn grow" style={{ textAlign: "left" }} onClick={() => setEditing(x)}>
                   <b>{mitigationCode(x.code ?? 0)}</b> · {x.title}{x.is_reserve ? <span className="tag" style={{ marginLeft: 6 }}>réserve</span> : null}
                 </button>
-                <select className="input compact" value={x.status} onChange={(ev) => store.put("risk_mitigations", { ...x, status: ev.target.value as MitigationStatus })} aria-label="Statut">
+                <select className="input compact" value={x.status} onChange={(ev) => void setStatus(x, ev.target.value as MitigationStatus)} aria-label="Statut">
                   {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
               </div>
@@ -82,11 +109,18 @@ export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; 
                 <span className="tiny muted grow">{x.owner_ids.length ? members.names(x.owner_ids) : "Personne"}{x.due_date ? <> · <span className={late ? "late" : ""}>{late ? "en retard, " : "échéance "}{fmtDay(x.due_date)}</span></> : ""}
                   {alsoFor.length > 0 ? ` · protège aussi ${alsoFor.map((c) => riskCode(c!)).join(", ")}` : ""}</span>
                 <button type="button" className="btn small" onClick={() => setEditing(x)}>Suivi</button>
-                <button type="button" className="btn small" onClick={() => { store.remove("risk_mitigation_effects", e.id); toast(`${mitigationCode(x.code ?? 0)} ne protège plus ce risque`); }}>Retirer</button>
+                {/* asked first: a tap next to « Suivi » once took effects away unnoticed (prerequisites included) */}
+                <button type="button" className="btn small" onClick={async () => {
+                  const ok = await confirmDialog({ title: `Retirer ${mc(x)} de ${rc} ?`, ok: "Retirer", danger: true,
+                    changes: [{ label: `${mc(x)} · ${x.title}`, from: `P ${delta(e.delta_p)}, I ${delta(e.delta_i)}${!e.delta_p && !e.delta_i ? " (prérequis)" : ""}`, to: "ne compte plus pour ce risque" }],
+                    note: "La mesure reste au plan, avec ses effets sur les autres risques." });
+                  if (!ok) return;
+                  store.remove("risk_mitigation_effects", e.id); toast(`${mc(x)} ne protège plus ce risque`);
+                }}>Retirer</button>
               </div>
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                <span className="tiny muted">Effet sur ce risque · P</span><Segmented value={String(e.delta_p)} onChange={(v) => store.put("risk_mitigation_effects", { ...e, delta_p: Number(v) })} options={DELTAS} />
-                <span className="tiny muted">I</span><Segmented value={String(e.delta_i)} onChange={(v) => store.put("risk_mitigation_effects", { ...e, delta_i: Number(v) })} options={DELTAS} />
+                <span className="tiny muted">Effet sur ce risque · P</span><Segmented value={String(e.delta_p)} onChange={(v) => void setEffect(e, x, "delta_p", Number(v))} options={DELTAS} />
+                <span className="tiny muted">I</span><Segmented value={String(e.delta_i)} onChange={(v) => void setEffect(e, x, "delta_i", Number(v))} options={DELTAS} />
               </div>
             </div>
           );
@@ -101,14 +135,14 @@ export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; 
       <details className="card" open={!risk.description}>
         <summary className="label">Détails</summary>
         <div className="col" style={{ gap: 12, marginTop: 10, alignItems: "stretch" }}>
-      <Field label="Titre"><input className="input" defaultValue={risk.title} key={`t${risk.id}`} onBlur={(e) => e.target.value.trim() && e.target.value !== risk.title && save({ title: e.target.value.trim() })} /></Field>
+      <Field label="Titre"><input className="input" defaultValue={risk.title} key={`t${risk.id}`} onBlur={(e) => { const v = e.target.value.trim(); if (!v) e.target.value = risk.title; else if (v !== risk.title) void saveText(e.target, risk.title, { title: v }); }} /></Field>
       <Field label="Sous-catégorie">
-        <select className="input" value={risk.subcategory_id} onChange={(e) => save({ subcategory_id: e.target.value })}>
+        <select className="input" value={risk.subcategory_id} onChange={(e) => void save({ subcategory_id: e.target.value })}>
           {m.families.map((f) => <optgroup key={f.id} label={f.title}>{m.subcategories.filter((s) => s.family_id === f.id).map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}</optgroup>)}
         </select>
       </Field>
-      <Field label="Description"><textarea className="input" rows={4} defaultValue={risk.description ?? ""} key={`d${risk.id}`} onBlur={(e) => e.target.value !== (risk.description ?? "") && save({ description: e.target.value.trim() || null })} /></Field>
-      <Field label="À préciser"><textarea className="input" rows={2} defaultValue={risk.open_questions ?? ""} key={`q${risk.id}`} onBlur={(e) => e.target.value !== (risk.open_questions ?? "") && save({ open_questions: e.target.value.trim() || null })} /></Field>
+      <Field label="Description"><textarea className="input" rows={4} defaultValue={risk.description ?? ""} key={`d${risk.id}`} onBlur={(e) => e.target.value !== (risk.description ?? "") && void saveText(e.target, risk.description ?? "", { description: e.target.value.trim() || null })} /></Field>
+      <Field label="À préciser"><textarea className="input" rows={2} defaultValue={risk.open_questions ?? ""} key={`q${risk.id}`} onBlur={(e) => e.target.value !== (risk.open_questions ?? "") && void saveText(e.target, risk.open_questions ?? "", { open_questions: e.target.value.trim() || null })} /></Field>
 
         </div>
       </details>
@@ -123,7 +157,7 @@ export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; 
       {confirm ? (
         <div className="row" style={{ gap: 8 }}>
           <button className="btn grow" onClick={() => setConfirm(false)}>Garder</button>
-          <button className="btn danger grow" onClick={() => { save({ archived: !risk.archived }); setConfirm(false); toast(risk.archived ? "Risque rétabli" : "Risque archivé"); if (!risk.archived) onClose(); }}>{risk.archived ? "Confirmer : rétablir" : "Confirmer l'archivage"}</button>
+          <button className="btn danger grow" onClick={() => { store.put("risks", { ...risk, archived: !risk.archived }); setConfirm(false); toast(risk.archived ? "Risque rétabli" : "Risque archivé"); if (!risk.archived) onClose(); }}>{risk.archived ? "Confirmer : rétablir" : "Confirmer l'archivage"}</button>
         </div>
       ) : <button className="btn danger" onClick={() => setConfirm(true)}>{risk.archived ? "Rétablir" : "Archiver"}</button>}
       {editing && <MeasureSheet m={m} x={editing} onClose={() => setEditing(null)} />}
@@ -178,16 +212,23 @@ function AddMeasure({ m, riskId }: { m: RiskModel; riskId: string }) {
 const KIND: Record<string, string> = { contagion: "Contagion", aggravation: "Aggravation", couverture: "Couverture" };
 export function LinkRow({ m, l, self }: { m: RiskModel; l: RiskLink; self?: string }) {
   const a = m.riskById.get(l.risk_a_id), b = m.riskById.get(l.risk_b_id);
+  const named = `${riskCode(a?.code ?? 0)} ${l.kind === "aggravation" ? "aggrave" : l.kind === "contagion" ? "et" : "compense"} ${riskCode(b?.code ?? 0)}`;
+  const ask = (title: string, label: string, from: string, to: string, danger?: boolean) =>
+    confirmDialog({ title, changes: [{ label, from, to }], ok: danger ? "Retirer" : "Enregistrer", danger });
   const label = self ? (l.kind === "aggravation" ? (l.risk_a_id === self ? `aggrave ${riskCode(b?.code ?? 0)}` : `aggravé par ${riskCode(a?.code ?? 0)}`) : `${KIND[l.kind].toLowerCase()} avec ${riskCode((l.risk_a_id === self ? b : a)?.code ?? 0)}`)
     : `${riskCode(a?.code ?? 0)} ${l.kind === "aggravation" ? "aggrave" : l.kind === "contagion" ? "↔" : "compense"} ${riskCode(b?.code ?? 0)}`;
   return (
     <div className="col" style={{ alignItems: "stretch", gap: 6 }}>
       <div className="row" style={{ gap: 8 }}>
         <span className="grow"><b>{label}</b>{self && <span className="tiny muted"> · {(l.risk_a_id === self ? b : a)?.title}</span>}</span>
-        {l.kind !== "couverture" && <Segmented value={String(l.strength)} onChange={(v) => store.put("risk_links", { ...l, strength: Number(v) })} options={[{ value: "1", label: "1" }, { value: "2", label: "2" }, { value: "3", label: "3" }]} />}
-        <button type="button" className="icon-btn plain" aria-label="Retirer le lien" onClick={() => store.remove("risk_links", l.id)}><X /></button>
+        {l.kind !== "couverture" && <Segmented value={String(l.strength)} onChange={async (v) => { if (await ask(`Modifier le lien ${named} ?`, `${KIND[l.kind]} · force`, String(l.strength), v)) store.put("risk_links", { ...l, strength: Number(v) }); }} options={[{ value: "1", label: "1" }, { value: "2", label: "2" }, { value: "3", label: "3" }]} />}
+        <button type="button" className="icon-btn plain" aria-label="Retirer le lien" onClick={async () => { if (await ask(`Retirer le lien ${named} ?`, KIND[l.kind], `force ${Math.abs(l.strength)}${l.rationale ? ` · ${l.rationale}` : ""}`, "retiré", true)) store.remove("risk_links", l.id); }}><X /></button>
       </div>
-      <input className="input compact" defaultValue={l.rationale ?? ""} key={l.id} placeholder="Raison" onBlur={(e) => e.target.value !== (l.rationale ?? "") && store.put("risk_links", { ...l, rationale: e.target.value.trim() || null })} />
+      <input className="input compact" defaultValue={l.rationale ?? ""} key={l.id} placeholder="Raison" onBlur={async (e) => {
+        const el = e.target, v = el.value.trim() || null;
+        if (v === (l.rationale ?? null)) return;
+        if (await ask(`Modifier le lien ${named} ?`, "Raison", l.rationale ?? "(vide)", v ?? "(vide)")) store.put("risk_links", { ...l, rationale: v }); else el.value = l.rationale ?? "";
+      }} />
     </div>
   );
 }
