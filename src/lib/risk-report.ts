@@ -9,7 +9,7 @@ export type ViewDollars = { el: number; elSim: number; var95: number; cvar95: nu
   marks: number[]; // P(loss > x) at MARKS
   flat: { el: number; var95: number; cvar95: number; pOver: number } };
 export type DollarReport = { views: Record<View, ViewDollars>; gains: DollarGain[]; ms: number };
-export type Ask = { data: RiskData; model: RiskModel } & ({ kind: "report" } | { kind: "subset"; view: View; ids: string[] });
+export type Ask = { data: RiskData; model: RiskModel } & ({ kind: "report" } | { kind: "subset"; view: View; ids: string[] } | { kind: "totals" });
 export type WorkerAsk = Ask & { id: number };
-export type WorkerAnswer = { id: number; report?: DollarReport; subset?: { el: number; cvar95: number }; error?: string };
+export type WorkerAnswer = { id: number; report?: DollarReport; subset?: { el: number; cvar95: number }; totals?: Record<string, number>; error?: string };
 

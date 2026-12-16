@@ -216,7 +216,8 @@ dans [RISKS.md](RISKS.md). Rien n'en paraît au kiosque ni dans les notification
     **courbe de dépassement** (une courbe par vue, échelle logarithmique, repères à 100 k$, 250 k$, 500 k$, 1 M$ ; au
     survol, les trois probabilités) et son tableau. **Qui pèse dans les coups durs** : les 8 plus fortes parts de la
     CVaR 95. Puis les expositions en points, le nombre de risques par zone, les mesures en place, les 5 risques les plus
-    lourds, les mesures en retard ou à échéance dans 30 jours, et l'exposition au fil des revues. Les montants se
+    lourds, les mesures en retard ou à échéance dans 30 jours, et la **VaR 95 au fil des revues** (vue actuelle, jusqu'à
+    aujourd'hui ; une revue faite avant les montants est recalculée sur son instantané avec les hypothèses du jour, point creux). Les montants se
     calculent dans un Web Worker (100 000 tirages) ; méthode dans [RISKS.md](RISKS.md), « En dollars ».
   - **Matrice** 5 × 5 : un jeton numéroté par risque, le score toujours écrit. Un anneau marque un risque déplacé par
     rapport au brut, ou par l'ajustement. Sur ordinateur, la fiche s'ouvre à côté, avec la trajectoire Brut → Actuel →

@@ -631,7 +631,7 @@ button.link { background: none; border: 0; padding: 4px 8px; margin: -4px 0; min
 .risk-reasons { margin: 0; padding-left: 18px; font-size: 0.85rem; color: var(--muted); }
 .risk-history { width: 100%; height: auto; }
 .risk-history polyline { fill: none; stroke: var(--accent); stroke-width: 2; }
-.risk-history circle { fill: var(--accent); }
+.risk-history circle { fill: var(--accent); } .risk-history circle.redone { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
 .risk-history text { font-size: 10px; fill: var(--ink); font-weight: 700; } .risk-history text.axis { fill: var(--muted); font-weight: 400; }
 .risk-history-list { margin: 8px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
 .btn.step { width: 44px; min-width: 44px; padding: 0; }
