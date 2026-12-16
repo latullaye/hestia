@@ -4,7 +4,7 @@
 import { homeTools } from "./tools-home.ts";
 import { type Ctx, type Row, actorId, addDays, adultsHere, fail, fmtDay, isDay, nameOf, norm, people, pick, today, tool, z } from "./tools.ts";
 import {
-  type MitigationStatus, type RiskData, type View, I_LABEL, P_LABEL, STATUS_LABEL, VIEW_LABEL, ZONE_LABEL, byTaxon, gain, mitigationCode, riskCode,
+  type MitigationStatus, type RiskData, type RiskNature, type View, I_HINT, I_LABEL, NATURE_HINT, NATURE_LABEL, P_HINT, P_LABEL, STATUS_LABEL, VIEW_LABEL, ZONE_LABEL, byTaxon, gain, mitigationCode, riskCode,
   score, scoreAll, total, totals,
 } from "./risks.ts";
 import { type RiskModel, DOLLARS_NOTE, contributions, dollarGains, dollarLevels, dollarTotals, dollars, makeDraws, modelFrom, money, pct } from "./risk-var.ts";
@@ -42,6 +42,7 @@ const NOTE = `\n_${DOLLARS_NOTE}_`;
 const viewArg = z.enum(["brut", "actuel", "cible"]).optional().describe("brut (sans mesure), actuel (mesures en place, défaut), cible (avec les mesures prévues)");
 const adjArg = z.boolean().optional().describe("ajuster pour les corrélations (risques qui arrivent ensemble)");
 const statusArg = z.enum(["en_place", "en_cours", "a_faire", "abandonnee"]);
+const natureArg = z.enum(["evenement", "condition", "prevu"]).describe("evenement (compte dans les dollars), condition (amplificateur ou tendance : points et liens seulement), prevu (coût budgété : points seulement)");
 const delta = z.union([z.literal(0), z.literal(-1), z.literal(-2)]);
 
 function findRisk(reg: Reg, q: string | number): Row {
@@ -115,13 +116,14 @@ export const riskTools = [
       const model = await modelOf(c), usd = dollars(reg, view, model, makeDraws(reg, model), only ? { only } : {});
       const money$ = `En dollars sur 5 ans${only ? ", ces risques seuls" : ""} : perte attendue ${money(usd.el)}, VaR 95 ${money(usd.var95)}, CVaR 95 ${money(usd.cvar95)}.`;
       return `${head}\n${money$}\n${s.map((x) => { const r = reg.risksRows.find((y) => y.id === x.id)!;
-        return `- ${riskCode(x.code)} · ${r.title} (${where(reg, r)}) : P${x.p} × I${x.i} = ${x.score}, ${ZONE_LABEL[x.zone]}${x.reasons.length ? ` — ${x.reasons.join(" ; ")}` : ""}`; }).join("\n")}`;
+        const nat = r.nature && r.nature !== "evenement" ? ` [${NATURE_LABEL[r.nature as RiskNature].toLowerCase()}]` : "";
+        return `- ${riskCode(x.code)} · ${r.title}${nat} (${where(reg, r)}) : P${x.p} × I${x.i} = ${x.score}, ${ZONE_LABEL[x.zone]}${x.reasons.length ? ` — ${x.reasons.join(" ; ")}` : ""}`; }).join("\n")}`;
     },
   }),
   tool({
     name: "risques_dollars",
     title: "Risques en dollars",
-    description: "Les risques de la famille en dollars, sur 5 ans, pour une vue : perte attendue (et par an), VaR 95 (dans 95 % des cas on perd moins), CVaR 95 (la perte moyenne dans les 5 % pires cas, le chiffre des coups durs), probabilité de perdre plus de 250 k$, les 8 risques qui pèsent le plus dans les coups durs, et la comparaison brut → actuel → cible. « correlation: false » : comme si les risques étaient indépendants (la différence est la prime de corrélation). Ordres de grandeur, pas des prévisions." + FAMILY_TEXT,
+    description: "Les risques de la famille en dollars, sur 5 ans, pour une vue : perte attendue (et par an), VaR 95 (dans 95 % des cas on perd moins), CVaR 95 (la perte moyenne dans les 5 % pires cas, le chiffre des coups durs), probabilité de perdre plus que le seuil (100 k$ par défaut), les 8 risques qui pèsent le plus dans les coups durs, et la comparaison brut → actuel → cible. « correlation: false » : comme si les risques étaient indépendants (la différence est la prime de corrélation). Ordres de grandeur, pas des prévisions." + FAMILY_TEXT,
     shape: { vue: viewArg, correlation: z.boolean().optional() },
     write: false, adults: true,
     run: async ({ vue, correlation }, c) => {
@@ -155,18 +157,23 @@ export const riskTools = [
       const mine = reg.effects.filter((e) => e.risk_id === r.id).map((e) => ({ e, m: reg.mitigationRows.find((m) => m.id === e.mitigation_id) })).filter((x) => x.m);
       const links = reg.linkRows.filter((l) => l.risk_a_id === r.id || l.risk_b_id === r.id);
       const other = (l: Row) => reg.risksRows.find((x) => x.id === (l.risk_a_id === r.id ? l.risk_b_id : l.risk_a_id));
-      let money$ = "";
-      if (!r.archived) {
+      // A condition or a planned cost: in the points, not in the dollars; a condition says what it aggravates
+      const nature = (r.nature ?? "evenement") as RiskNature, worse = reg.linkRows.filter((l) => l.kind === "aggravation" && l.risk_a_id === r.id)
+        .map((l) => reg.risksRows.find((x) => x.id === l.risk_b_id)).filter(Boolean).sort((x, y) => x!.code - y!.code).map((x) => riskCode(x!.code));
+      let money$ = nature === "condition" ? `### En dollars\nCondition : n'entre pas dans les dollars${worse.length ? ` ; aggrave ${worse.join(", ")}` : ""}.`
+        : nature === "prevu" ? "### En dollars\nCoût prévu : budgété, n'entre pas dans les dollars." : "";
+      if (!r.archived && nature === "evenement") {
         const model = await modelOf(c), dr = makeDraws(reg, model), lv = dollarLevels(reg, "actuel", model).find((x) => x.id === r.id)!;
         const share = contributions(reg, "actuel", model, dr).find((x) => x.id === r.id)?.value ?? 0;
-        money$ = `### En dollars, vue actuelle\nProbabilité sur 5 ans : ${pct(lv.prob)}. Si ça arrive : ${money(lv.lo)} à ${money(lv.hi)}`
+        money$ = `### En dollars, vue actuelle\nProbabilité sur 5 ans : ${pct(lv.prob)}${r.p_override != null ? ` (propre au risque : ${pct(Number(r.p_override))} au niveau brut)` : ""}. Si ça arrive : ${money(lv.lo)} à ${money(lv.hi)}`
           + `${r.loss_low != null ? " (fourchette propre au risque)" : " (échelle d'impact)"}${lv.k > 1 ? `, aggravé ×${String(lv.k).replace(".", ",")}` : ""}.`
           + ` Perte attendue : ${money(lv.el)} sur 5 ans. Part de la CVaR 95 : ${money(share)}.${NOTE}`;
       }
       return [
         `## ${riskCode(r.code)} · ${r.title}`, `${where(reg, r)}${r.archived ? " · archivé" : ""}`,
         r.description ? r.description : "", r.open_questions ? `À préciser : ${r.open_questions}` : "",
-        `Cotes brutes : probabilité ${r.p_gross} (${P_LABEL[r.p_gross]}), impact ${r.i_gross} (${I_LABEL[r.i_gross]}).`,
+        `Nature : ${NATURE_LABEL[nature].toLowerCase()} (${NATURE_HINT[nature]}).`,
+        `Cotes brutes : probabilité ${r.p_gross} (${P_LABEL[r.p_gross]}, ${P_HINT[r.p_gross]}), impact ${r.i_gross} (${I_LABEL[r.i_gross]}, ${I_HINT[r.i_gross]}).`,
         `### Scores\n- Brut : ${line("brut")}\n- Actuel : ${line("actuel")}\n- Cible : ${line("cible")}\n- Brut ajusté : ${line("brut_adj")}\n- Actuel ajusté : ${line("actuel_adj")}\n- Cible ajusté : ${line("cible_adj")}`,
         `### Mesures\n${mine.length ? mine.map(({ e, m }) => `- ${mitigationCode(m!.code)} · ${m!.title} (${STATUS_LABEL[m!.status as MitigationStatus]}) : ${fx(e)}${dueLine(c, m!)}`).join("\n") : "Aucune."}`,
         money$,
@@ -177,29 +184,31 @@ export const riskTools = [
   tool({
     name: "risque_ajouter",
     title: "Ajouter un risque",
-    description: "Ajoute un risque : titre, sous-catégorie (clé comme fin.marches, ou son nom), probabilité et impact bruts (1 à 5, sans aucune mesure, sur 5 ans), description, « à préciser », responsable (prénom).",
+    description: "Ajoute un risque : titre, sous-catégorie (clé comme fin.marches, ou son nom), probabilité et impact bruts (1 à 5, sans aucune mesure, sur 5 ans), description, « à préciser », responsable (prénom), nature (evenement par défaut ; condition : un amplificateur ou une tendance ; prevu : un coût budgété ; les deux derniers restent dans les points mais pas dans les dollars).",
     shape: {
       titre: z.string().min(1), sous_categorie: z.string(), p: z.number().int().min(1).max(5), i: z.number().int().min(1).max(5),
-      description: z.string().optional(), a_preciser: z.string().optional(), responsable: z.string().optional(),
+      description: z.string().optional(), a_preciser: z.string().optional(), responsable: z.string().optional(), nature: natureArg.optional(),
     },
     write: true, adults: true,
     run: async (a, c) => {
       guard(c);
       const reg = await load(c), sub = findSub(reg, a.sous_categorie), owner = a.responsable ? people(c, [a.responsable])[0] ?? null : null;
-      const [row] = await c.db.exec(`insert into public.risks (title, subcategory_id, p_gross, i_gross, description, open_questions, owner_id, updated_by, updated_via)
-        values ($1, $2::uuid, $3, $4, $5, $6, $7::uuid, $8::uuid, $9) returning code`, [a.titre.trim(), sub.id, a.p, a.i, a.description ?? null, a.a_preciser ?? null, owner, actorId(c), c.via]);
-      return `Ajouté : ${riskCode(row.code)} · ${a.titre.trim()}, brut P${a.p} × I${a.i} = ${a.p * a.i}.`;
+      const [row] = await c.db.exec(`insert into public.risks (title, subcategory_id, p_gross, i_gross, description, open_questions, owner_id, updated_by, updated_via, nature)
+        values ($1, $2::uuid, $3, $4, $5, $6, $7::uuid, $8::uuid, $9, $10) returning code`, [a.titre.trim(), sub.id, a.p, a.i, a.description ?? null, a.a_preciser ?? null, owner, actorId(c), c.via, a.nature ?? "evenement"]);
+      return `Ajouté : ${riskCode(row.code)} · ${a.titre.trim()}, brut P${a.p} × I${a.i} = ${a.p * a.i}${a.nature && a.nature !== "evenement" ? ` (${NATURE_LABEL[a.nature].toLowerCase()} : pas dans les dollars)` : ""}.`;
     },
   }),
   tool({
     name: "risque_modifier",
     title: "Modifier un risque",
-    description: "Change un risque : titre, sous-catégorie, probabilité ou impact bruts, description, « à préciser », responsable ; « archiver: true » le retire de la matrice (rien n'est effacé), « archiver: false » le rétablit.",
+    description: "Change un risque : titre, sous-catégorie, probabilité ou impact bruts, description, « à préciser », responsable, nature (evenement, condition, prevu), probabilité propre sur 5 ans en % (au niveau brut ; null pour revenir à la cote), fourchette de perte ; « archiver: true » le retire de la matrice (rien n'est effacé), « archiver: false » le rétablit.",
     shape: {
       risque: z.string(), titre: z.string().optional(), sous_categorie: z.string().optional(), p: z.number().int().min(1).max(5).optional(), i: z.number().int().min(1).max(5).optional(),
       description: z.string().optional(), a_preciser: z.string().optional(), responsable: z.string().optional(), archiver: z.boolean().optional(),
       perte_min: z.number().positive().nullable().optional().describe("perte si ça arrive, bas de la fourchette (P5) en $, au niveau d'impact brut ; null pour revenir à l'échelle d'impact"),
       perte_max: z.number().positive().nullable().optional().describe("haut de la fourchette (P95) en $"),
+      nature: natureArg.optional(),
+      probabilite: z.number().gt(0).lt(100).nullable().optional().describe("probabilité propre sur 5 ans, en %, au niveau brut (une mesure de prévention la réduit) ; null pour revenir à la cote P"),
     },
     write: true, adults: true,
     run: async (a, c) => {
@@ -211,11 +220,14 @@ export const riskTools = [
       const sub = a.sous_categorie ? findSub(reg, a.sous_categorie).id : r.subcategory_id;
       const owner = a.responsable !== undefined ? (a.responsable ? people(c, [a.responsable])[0] ?? null : null) : r.owner_id;
       await c.db.exec(`update public.risks set title = $2, subcategory_id = $3::uuid, p_gross = $4, i_gross = $5, description = $6, open_questions = $7, owner_id = $8::uuid,
-        archived = $9, updated_by = $10::uuid, updated_via = $11, loss_low = $12, loss_high = $13 where id = $1::uuid`,
-        [r.id, a.titre?.trim() || r.title, sub, a.p ?? r.p_gross, a.i ?? r.i_gross, a.description ?? r.description, a.a_preciser ?? r.open_questions, owner, a.archiver ?? r.archived, actorId(c), c.via, lo ?? null, hi ?? null]);
+        archived = $9, updated_by = $10::uuid, updated_via = $11, loss_low = $12, loss_high = $13, nature = $14, p_override = $15 where id = $1::uuid`,
+        [r.id, a.titre?.trim() || r.title, sub, a.p ?? r.p_gross, a.i ?? r.i_gross, a.description ?? r.description, a.a_preciser ?? r.open_questions, owner, a.archiver ?? r.archived, actorId(c), c.via, lo ?? null, hi ?? null,
+          a.nature ?? r.nature ?? "evenement", a.probabilite !== undefined ? (a.probabilite === null ? null : a.probabilite / 100) : r.p_override ?? null]);
       const after = score(await load(c), "actuel").find((x) => x.id === r.id);
       const range = a.perte_min !== undefined || a.perte_max !== undefined ? (lo != null ? ` Perte si ça arrive : ${money(Number(lo))} à ${money(Number(hi))}.` : " Perte : selon l'échelle d'impact.") : "";
-      return `${riskCode(r.code)} modifié${a.archiver ? " (archivé)" : ""}.${after ? ` Score actuel : ${before.score} → ${after.score}.` : ""}${range}`;
+      const nat = a.nature ? ` Nature : ${NATURE_LABEL[a.nature].toLowerCase()}${a.nature === "evenement" ? " (compte dans les dollars)" : " (pas dans les dollars)"}.` : "";
+      const prob = a.probabilite !== undefined ? (a.probabilite === null ? " Probabilité : selon la cote P." : ` Probabilité propre : ${String(a.probabilite).replace(".", ",")} % sur 5 ans.`) : "";
+      return `${riskCode(r.code)} modifié${a.archiver ? " (archivé)" : ""}.${after ? ` Score actuel : ${before.score} → ${after.score}.` : ""}${range}${nat}${prob}`;
     },
   }),
   tool({

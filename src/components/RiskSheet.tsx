@@ -2,7 +2,7 @@
 // measures and their effect, its links, its history. A side panel on a computer, a full sheet on a phone.
 import { Plus, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { type MitigationStatus, I_HINT, I_LABEL, P_HINT, P_LABEL, STATUS_LABEL, ZONE_LABEL, mitigationCode, riskCode, score, zoneOf } from "@shared/risks.ts";
+import { type MitigationStatus, type RiskNature, I_HINT, I_LABEL, NATURE_HINT, NATURE_LABEL, P_HINT, P_LABEL, STATUS_LABEL, ZONE_LABEL, mitigationCode, riskCode, score, zoneOf } from "@shared/risks.ts";
 import { Field, Segmented, Sheet, confirmDialog, toast } from "./ui";
 import { type RiskModel, RiskScores, familyLabel, saveRisk } from "../lib/risks";
 import { useHousehold, useMembers, useToday } from "../lib/hooks";
@@ -139,6 +139,11 @@ export function RiskSheet({ m, risk, onClose, aside }: { m: RiskModel; risk: R; 
       <Field label="Sous-catégorie">
         <select className="input" value={risk.subcategory_id} onChange={(e) => void save({ subcategory_id: e.target.value })}>
           {m.families.map((f) => <optgroup key={f.id} label={f.title}>{m.subcategories.filter((s) => s.family_id === f.id).map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}</optgroup>)}
+        </select>
+      </Field>
+      <Field label="Nature" hint={`${NATURE_LABEL[risk.nature ?? "evenement"]} : ${NATURE_HINT[risk.nature ?? "evenement"]}.`}>
+        <select className="input" value={risk.nature ?? "evenement"} onChange={(e) => void save({ nature: e.target.value as RiskNature })}>
+          {(Object.keys(NATURE_LABEL) as RiskNature[]).map((k) => <option key={k} value={k}>{NATURE_LABEL[k]}</option>)}
         </select>
       </Field>
       <Field label="Description"><textarea className="input" rows={4} defaultValue={risk.description ?? ""} key={`d${risk.id}`} onBlur={(e) => e.target.value !== (risk.description ?? "") && void saveText(e.target, risk.description ?? "", { description: e.target.value.trim() || null })} /></Field>
@@ -282,7 +287,7 @@ export function NewRiskSheet({ m, onClose, onCreated }: { m: RiskModel; onClose:
   const [title, setTitle] = useState(""), [sub, setSub] = useState(m.subcategories[0]?.id ?? ""), [p, setP] = useState(3), [i, setI] = useState(3);
   const create = () => {
     const code = Math.max(0, ...m.data.risks.map((r) => r.code)) + 1; // the server keeps it if still free, or gives the next
-    store.put("risks", { code, title: title.trim(), subcategory_id: sub, p_gross: p, i_gross: i, description: null, open_questions: null, owner_id: null, sort_order: 0, archived: false });
+    store.put("risks", { code, title: title.trim(), subcategory_id: sub, p_gross: p, i_gross: i, nature: "evenement", description: null, open_questions: null, owner_id: null, sort_order: 0, archived: false });
     onCreated(code);
   };
   return (

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
-  type RiskData, type Scored, type View, I_LABEL, P_LABEL, VIEW_LABEL, ZONE_LABEL, activeRisks, riskCode, score, total, zoneOf,
+  type RiskData, type Scored, type View, I_LABEL, NATURE_LABEL, P_LABEL, VIEW_LABEL, ZONE_LABEL, activeRisks, riskCode, score, total, zoneOf,
 } from "@shared/risks.ts";
 import { money } from "@shared/risk-var.ts";
 import { type Change, Segmented, confirmDialog } from "../components/ui";
@@ -110,8 +110,9 @@ export function ZoneBadge({ s }: { s: Pick<Scored, "score" | "zone"> }) {
   return <span className={`zone-badge z-${s.zone}`}>{s.score} · {ZONE_LABEL[s.zone]}</span>;
 }
 // A numbered token (matrix, wheel, lists): the score is always written, the colour only repeats it
-export function RiskToken({ s, title, moved, onClick, small }: { s: Scored; title: string; moved?: boolean; onClick?: () => void; small?: boolean }) {
-  const props = { className: `risk-token z-${s.zone} ${moved ? "moved" : ""} ${small ? "sm" : ""}`, title: `${riskCode(s.code)} · ${title} · ${s.score}` };
+// A condition (it aggravates others, no dollars of its own) wears a small diamond
+export function RiskToken({ s, title, moved, onClick, small, condition }: { s: Scored; title: string; moved?: boolean; onClick?: () => void; small?: boolean; condition?: boolean }) {
+  const props = { className: `risk-token z-${s.zone} ${moved ? "moved" : ""} ${small ? "sm" : ""} ${condition ? "cond" : ""}`, title: `${riskCode(s.code)} · ${title} · ${s.score}${condition ? " · condition" : ""}` };
   // Inside a row that is itself a button, the token is only a picture of the risk
   if (!onClick) return <span {...props} aria-hidden>{s.code}</span>;
   return <button type="button" {...props} onClick={onClick} aria-label={`${riskCode(s.code)}, ${title}, score ${s.score}`}>{s.code}</button>;
@@ -156,6 +157,10 @@ export function riskChanges(m: RiskModel, risk: Risk, patch: Partial<Risk>): Cha
   if ((next.description ?? "") !== (risk.description ?? "")) out.push({ label: "Description", from: text(risk.description), to: text(next.description) });
   if ((next.open_questions ?? "") !== (risk.open_questions ?? "")) out.push({ label: "À préciser", from: text(risk.open_questions), to: text(next.open_questions) });
   if (range(next) !== range(risk)) out.push({ label: "Montant si ça arrive", from: range(risk), to: range(next) });
+  const nat = (r: Risk) => NATURE_LABEL[r.nature ?? "evenement"];
+  if (nat(next) !== nat(risk)) out.push({ label: "Nature", from: nat(risk), to: nat(next) });
+  const own = (r: Risk) => (r.p_override != null ? `${String(Math.round(Number(r.p_override) * 1000) / 10).replace(".", ",")} % sur 5 ans` : "selon la cote P");
+  if (own(next) !== own(risk)) out.push({ label: "Probabilité propre", from: own(risk), to: own(next) });
   return out;
 }
 // Asks, then saves; false when the person said no (the screen puts its field back)

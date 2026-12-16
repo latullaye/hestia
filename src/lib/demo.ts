@@ -171,7 +171,9 @@ export function demoTables(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     ["soc.appro", "Rupture d'approvisionnement", 2, 2], ["num.fraude", "Fraude par hameçonnage", 3, 2], ["num.donnees", "Perte d'accès aux comptes", 2, 3]];
   const risks: Tables["risks"][] = R.map(([sub, title, p, i], n) => ({ id: `rk-${n + 1}`, code: n + 1, title, description: null, subcategory_id: `rs-${sub}`, p_gross: p, i_gross: i, open_questions: null, owner_id: null, sort_order: 0, archived: false,
     // its own loss range: the impact 5 is about care, the money is less
-    ...(n === 5 ? { loss_low: 50_000, loss_high: 400_000 } : {}) }));
+    ...(n === 5 ? { loss_low: 50_000, loss_high: 400_000 } : {}),
+    // no will: it costs nothing by itself, it makes an illness or a death cost more (a condition)
+    ...(n === 7 ? { nature: "condition" as const } : {}) }));
   const M: [string, Tables["risk_mitigations"]["status"], boolean, number | null, [number, number, number][]][] = [
     ["Coussin de liquidité de 3 mois", "en_place", true, null, [[1, 0, -1], [3, 0, -1], [5, 0, -1]]], ["Assurance invalidité vérifiée", "en_cours", false, 12, [[6, 0, -1], [9, 0, -1]]],
     ["Testaments et mandats de protection", "a_faire", false, -5, [[8, -2, -1]]], ["Détecteurs de fuite d'eau", "a_faire", false, 20, [[4, -1, 0]]],
@@ -190,8 +192,11 @@ export function demoTables(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   const risk_scenario_members: Tables["risk_scenario_members"][] = [[1, 10], [1, 4], [1, 12], [2, 1], [2, 2], [2, 3]].map(([s, r]) => ({ id: `rsm-${s}-${r}`, scenario_id: `rsc-${s}`, risk_id: `rk-${r}` }));
   // The first review predates the dollars (its VaR is computed again from its snapshot, nothing in place yet); the second kept its own
   const before = { risks, mitigations: risk_mitigations.map((x) => ({ ...x, status: x.status === "en_place" ? "a_faire" : x.status })), effects: risk_mitigation_effects, links: risk_links };
-  const risk_reviews: Tables["risk_reviews"][] = [{ id: "rv-1", reviewed_on: d(-92), note: null, snapshot: before, totals: { brut: 135, actuel: 124, cible: 92, brut_adj: 146, actuel_adj: 137, cible_adj: 101 } },
-    { id: "rv-2", reviewed_on: d(-30), note: null, snapshot: {}, totals: { brut: 135, actuel: 116, cible: 90, brut_adj: 146, actuel_adj: 128, cible_adj: 99, el_actuel: 190_000, var_actuel: 540_000, cvar_actuel: 700_000 } }];
+  // Both reviews were made with the assumptions before the recalibration: the curve breaks before today
+  const older = { p5: [0.03, 0.12, 0.35, 0.65, 0.9], bands: [[1e3, 5e3], [5e3, 25e3], [25e3, 1e5], [1e5, 3e5], [3e5, 1.5e6]], aggravation: 1.5, rho: 0.2, rhoCover: -0.2, draws: 100_000, seed: 42, threshold: 250_000 };
+  const risk_reviews: Tables["risk_reviews"][] = [{ id: "rv-1", reviewed_on: d(-92), note: null, snapshot: { ...before, model: older },
+    totals: { brut: 135, actuel: 124, cible: 92, brut_adj: 146, actuel_adj: 137, cible_adj: 101, el_actuel: 210_000, var_actuel: 610_000, cvar_actuel: 790_000 } },
+    { id: "rv-2", reviewed_on: d(-30), note: null, snapshot: { model: older }, totals: { brut: 135, actuel: 116, cible: 90, brut_adj: 146, actuel_adj: 128, cible_adj: 99, el_actuel: 190_000, var_actuel: 540_000, cvar_actuel: 700_000 } }];
   const K: [Tables["preparedness_items"]["kind"], string, number | null, number, string | null][] = [["eau", "Eau embouteillée", 120, 48, "L"], ["nourriture", "Repas non périssables", 10, 10, "jours"],
     ["bebe", "Couches", 80, 30, "couches"], ["sante", "Trousse de premiers soins", 1, 1, null], ["energie", "Lampes frontales", 2, 2, null], ["energie", "Radio à manivelle", 1, 0, null],
     ["outils", "Ouvre-boîte manuel", 1, 1, null], ["argent", "Argent comptant en petites coupures", null, 0, "$"]];

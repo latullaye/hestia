@@ -4,7 +4,7 @@ import type { RiskData, View } from "@shared/risks.ts";
 import type { Contribution, DollarGain, Level, RiskModel } from "@shared/risk-var.ts";
 
 // The amounts marked on the loss exceedance curve
-export const MARKS = [1e5, 2.5e5, 5e5, 1e6];
+export const MARKS = [5e4, 1e5, 2.5e5, 5e5];
 export type ViewDollars = { el: number; elSim: number; var95: number; cvar95: number; pOver: number; levels: Level[]; curve: [number, number][]; shares: Contribution[];
   marks: number[]; // P(loss > x) at MARKS
   flat: { el: number; var95: number; cvar95: number; pOver: number } };

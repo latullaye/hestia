@@ -25,7 +25,7 @@ export function RiskLinks({ m, onOpen, wide }: { m: RiskModel; onOpen: (code: nu
             <div key={sc.id} className="card col" style={{ gap: 8 }}>
               <div className="row" style={{ gap: 8 }}><b className="grow">{sc.title}</b><span className="small muted">{scenarioScore(raw, ids)} → <b>{scenarioScore(adj, ids)}</b> ajusté</span></div>
               {sc.description && <span className="small muted">{sc.description}</span>}
-              <div className="chips">{ids.map((id) => { const s = m.byId.get(id); const r = m.riskById.get(id)!; return s ? <RiskToken key={id} s={s} title={r.title} small onClick={() => onOpen(s.code)} /> : null; })}</div>
+              <div className="chips">{ids.map((id) => { const s = m.byId.get(id); const r = m.riskById.get(id)!; return s ? <RiskToken key={id} s={s} title={r.title} small condition={r.nature === "condition"} onClick={() => onOpen(s.code)} /> : null; })}</div>
             </div>
           );
         })}

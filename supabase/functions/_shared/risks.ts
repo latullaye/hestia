@@ -8,8 +8,11 @@ export type Zone = "faible" | "modere" | "eleve" | "critique";
 export type MitigationStatus = "en_place" | "en_cours" | "a_faire" | "abandonnee";
 export type LinkKind = "contagion" | "aggravation" | "couverture";
 
+export type RiskNature = "evenement" | "condition" | "prevu";
 export type RiskIn = { id: string; code: number; title?: string; subcategory_id?: string; p_gross: number; i_gross: number; archived?: boolean; deleted_at?: string | null;
-  loss_low?: number | null; loss_high?: number | null }; // the loss in $ if it happens, at the gross impact (risk-var.ts)
+  loss_low?: number | null; loss_high?: number | null; // the loss in $ if it happens, at the gross impact (risk-var.ts)
+  nature?: RiskNature | null;                          // a condition or a planned cost stays in the points, not in the dollars
+  p_override?: number | null };                        // its own probability over 5 years, at the gross rating (risk-var.ts)
 export type MitigationIn = { id: string; code: number; title: string; status: MitigationStatus; is_reserve?: boolean; deleted_at?: string | null };
 export type EffectIn = { mitigation_id: string; risk_id: string; delta_p: number; delta_i: number; deleted_at?: string | null };
 export type LinkIn = { risk_a_id: string; risk_b_id: string; kind: LinkKind; strength: number; deleted_at?: string | null };
@@ -21,11 +24,19 @@ export const VIEWS: View[] = ["brut", "actuel", "cible"];
 export const VIEW_LABEL: Record<View, string> = { brut: "Brut", actuel: "Actuel", cible: "Cible" };
 export const ZONE_LABEL: Record<Zone, string> = { faible: "Faible", modere: "Modéré", eleve: "Élevé", critique: "Critique" };
 export const STATUS_LABEL: Record<MitigationStatus, string> = { en_place: "En place", en_cours: "En cours", a_faire: "À faire", abandonnee: "Abandonnée" };
-export const P_LABEL = ["", "Rare", "Peu probable", "Possible", "Probable", "Quasi certain"];
+export const P_LABEL = ["", "Rare", "Peu probable", "Possible", "Probable", "Très probable"];
 export const I_LABEL = ["", "Négligeable", "Mineur", "Modéré", "Majeur", "Critique"];
-// The marks of the scales (5 years), shown beside the rating
-export const P_HINT = ["", "moins de 5 %", "5 à 20 %", "20 à 50 %", "50 à 80 %", "plus de 80 %"];
-export const I_HINT = ["", "moins de 5 k$, simple désagrément", "5 à 25 k$, absorbable", "25 à 100 k$ ou plusieurs mois de stress", "100 à 300 k$, change le plan de vie", "plus de 300 k$ ou irréversible"];
+// The marks of the scales (5 years), shown beside the rating. Fixed words: they follow the default model of risk-var.ts
+// (DEFAULT_MODEL), not the assumptions an adult may change (a range of % cannot be read from one probability).
+export const P_HINT = ["", "moins de 3 %", "3 à 10 %", "10 à 25 %", "25 à 50 %", "plus de 50 %"];
+export const I_HINT = ["", "500 $ à 5 k$, simple désagrément", "5 à 15 k$, absorbable", "15 à 50 k$, plusieurs mois de stress", "50 à 200 k$, change le plan de vie", "200 k$ à 1 M$, ou irréversible"];
+export const NATURE_LABEL: Record<RiskNature, string> = { evenement: "Événement", condition: "Condition", prevu: "Coût prévu" };
+export const NATURE_HINT: Record<RiskNature, string> = {
+  evenement: "peut arriver ; compte dans les dollars",
+  condition: "un amplificateur ou une tendance ; reste dans les points et aggrave les risques liés, mais pas dans les dollars",
+  prevu: "un coût connu et budgété ; reste dans les points, pas dans les dollars",
+};
+export const countsInDollars = (r: { nature?: RiskNature | null }) => (r.nature ?? "evenement") === "evenement";
 
 const COUNTED: Record<View, MitigationStatus[]> = { brut: [], actuel: ["en_place"], cible: ["en_place", "en_cours", "a_faire"] };
 const CONTAGION_WEIGHT: Record<number, number> = { 1: 0.25, 2: 0.5, 3: 0.75 };
