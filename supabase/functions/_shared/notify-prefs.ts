@@ -3,8 +3,9 @@
 // phone is skipped or held.
 //
 //   off           topics the person does not want pushed
-//   quiet         "do not disturb" hours, local time; may run past midnight (22:00 → 07:00). A push due then is held,
-//                 and sent when the quiet hours end (the notify function retries held pushes every 15 minutes)
+//   quiet         "do not disturb" hours, local time; may run past midnight (21:00 → 07:00). A push due then is held,
+//                 and sent when the quiet hours end (the notify function retries held pushes every 15 minutes).
+//                 Not set: the default hours (DEFAULT_QUIET); null: none, the person turned them off
 //   event_before  how long before an event the reminder comes, in minutes (null: the household's setting)
 
 export type NotifyPrefs = { off?: string[]; quiet?: { from: string; to: string } | null; event_before?: number | null };
@@ -29,12 +30,18 @@ export function topicOf(kind: string, url: string | null | undefined): string {
   return kind;
 }
 
+// Quiet hours for everyone who has not chosen: from 21 h to 7 h
+export const DEFAULT_QUIET = { from: "21:00", to: "07:00" } as const;
+// The quiet hours that apply: one's own, none if turned off, else the default
+export const quietOf = (prefs: NotifyPrefs | null | undefined): { from: string; to: string } | null =>
+  prefs?.quiet === undefined ? { ...DEFAULT_QUIET } : prefs.quiet;
+
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const mins = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
 
 // True if this local time (HH:MM) falls in the quiet hours; the end is excluded, so the held pushes go out at that time
 export function inQuiet(prefs: NotifyPrefs | null | undefined, hm: string): boolean {
-  const q = prefs?.quiet;
+  const q = quietOf(prefs);
   if (!q || !HM.test(q.from) || !HM.test(q.to) || q.from === q.to) return false;
   const t = mins(hm), a = mins(q.from), b = mins(q.to);
   return a < b ? t >= a && t < b : t >= a || t < b;
