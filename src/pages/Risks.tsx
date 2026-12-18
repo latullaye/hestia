@@ -6,8 +6,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { type View, I_LABEL, P_LABEL, STATUS_LABEL, VIEW_LABEL, ZONE_LABEL, riskCode, mitigationCode, score, scoreAll, totals, zoneOf } from "@shared/risks.ts";
 import { fmtDay } from "@shared/time.ts";
+import { type Register, type ReviewChange, REVIEW_GROUPS, reviewChanges } from "@shared/risk-review.ts";
 import { RiskSheet, NewRiskSheet } from "../components/RiskSheet";
-import { AssumptionsSheet, DollarBanner, ExceedanceCurve, TailBars, useRiskDollars } from "../components/RiskDollars";
+import { AssumptionsSheet, DollarBanner, ExceedanceCurve, TailBars, nb, useRiskDollars } from "../components/RiskDollars";
 import { type RiskModel as Assumptions, dollarTotals, makeDraws, money } from "@shared/risk-var.ts";
 import { modelKey, useReviewVar } from "../lib/risk-dollars";
 import { Empty, Field, Sheet, SyncPill, toast } from "../components/ui";
@@ -257,23 +258,69 @@ function Register({ m, onOpen }: { m: RiskModel; onOpen: (code: number) => void 
 }
 
 function ReviewSheet({ m, onClose }: { m: RiskModel; onClose: () => void }) {
-  const { tz } = useHousehold(), today = useToday(tz), [note, setNote] = useState("");
+  const { tz } = useHousehold(), today = useToday(tz), members = useMembers(), [note, setNote] = useState("");
   const all = scoreAll(m.data), t = totals(all), prev = m.reviews[m.reviews.length - 1], { model, report, busy } = useRiskDollars(m);
+  const snapshot = { risks: m.data.risks, mitigations: m.mitigationRows, effects: m.effectRows, links: m.linkRows, scores: all, model };
+  // What changed since the last review, so the note can say why
+  const changes = useMemo(() => prev ? reviewChanges(prev.snapshot as Register, snapshot as unknown as Register, {
+    member: (id) => members.byId.get(id)?.name, sub: (id) => { const x = m.subById.get(id); return x ? `${familyLabel(m.famById.get(x.family_id))} › ${x.title}` : undefined; },
+  }) : [], [prev, m, model, members]); // eslint-disable-line react-hooks/exhaustive-deps
+  const usdNow = report && !busy ? report.views.actuel : null;
   const save = () => {
     // the $ indicators are kept with the points, and the assumptions that made them (the worker's, or computed here)
     const usd = report && !busy ? Object.fromEntries((["brut", "actuel", "cible"] as const).flatMap((v) => { const x = report.views[v];
       return [[`el_${v}`, Math.round(x.el)], [`var_${v}`, Math.round(x.var95)], [`cvar_${v}`, Math.round(x.cvar95)], [`pover_${v}`, Math.round(x.pOver * 1000) / 1000]]; }))
       : dollarTotals(m.data, model, makeDraws(m.data, model));
-    store.put("risk_reviews", { reviewed_on: today, note: note.trim() || null, totals: { ...t, ...usd },
-      snapshot: { risks: m.data.risks, mitigations: m.mitigationRows, effects: m.effectRows, links: m.linkRows, scores: all, model } });
+    store.put("risk_reviews", { reviewed_on: today, note: note.trim() || null, totals: { ...t, ...usd }, snapshot });
     toast("Revue enregistrée"); onClose();
+  };
+  const was = (k: string) => (prev && prev.totals[k] != null && prev.totals[k] !== (t as Record<string, number>)[k] ? `revue précédente ${prev.totals[k]}` : undefined);
+  const wasUsd = (k: "el" | "var95" | "cvar95", key: string) => {
+    const v = prev?.totals[key]; if (v == null || !usdNow) return undefined;
+    return money(v) !== money(usdNow[k]) ? `revue précédente ${nb(money(v))}` : undefined;
   };
   return (
     <Sheet title="Faire une revue" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Annuler</button><button className="btn primary" onClick={save}>Enregistrer</button></>}>
-      <div className="card kpis"><Kpi label="Brut" value={t.brut} /><Kpi label="Actuel" value={t.actuel} hint={prev ? `revue précédente ${prev.totals.actuel}` : undefined} /><Kpi label="Cible" value={t.cible} /></div>
-      <p className="small muted" style={{ margin: 0 }}>Ajustés : brut {t.brut_adj}, actuel {t.actuel_adj}, cible {t.cible_adj}. L'instantané garde tout le registre et les scores des six vues.</p>
-      <Field label="Note"><textarea className="input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ce qui a changé depuis la dernière revue" /></Field>
+      <div className="card kpis"><Kpi label="Brut" value={t.brut} hint={was("brut")} /><Kpi label="Actuel" value={t.actuel} hint={was("actuel")} /><Kpi label="Cible" value={t.cible} hint={was("cible")} /></div>
+      {usdNow && <div className="card kpis">
+        <Kpi label="Perte attendue" value={nb(money(usdNow.el))} hint={wasUsd("el", "el_actuel")} />
+        <Kpi label="VaR 95" value={nb(money(usdNow.var95))} hint={wasUsd("var95", "var_actuel")} />
+        <Kpi label="CVaR 95" value={nb(money(usdNow.cvar95))} hint={wasUsd("cvar95", "cvar_actuel")} />
+      </div>}
+      <ReviewChanges prev={prev?.reviewed_on} changes={changes} />
+      <Field label="Note"><textarea className="input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ce qui a changé depuis la dernière revue, et pourquoi" /></Field>
+      <p className="small muted" style={{ margin: 0 }}>Ajustés : brut {t.brut_adj}, actuel {t.actuel_adj}, cible {t.cible_adj}. En dollars : vue actuelle, sur 5 ans. L'instantané garde tout le registre et les scores des six vues.</p>
     </Sheet>
+  );
+}
+
+// The changes since the last review, by kind (risks, measures, effects, links, scores, assumptions)
+function ReviewChanges({ prev, changes }: { prev: string | undefined; changes: ReviewChange[] }) {
+  if (!prev) return <p className="small muted" style={{ margin: 0 }}>C'est la première revue : rien à comparer.</p>;
+  if (!changes.length) return <p className="small muted" style={{ margin: 0 }}>Rien n'a changé depuis la revue du {fmtDay(prev, { year: "numeric" })}.</p>;
+  return (
+    <section className="review-changes" aria-label="Changements depuis la dernière revue">
+      <h3>Depuis la revue du {fmtDay(prev, { year: "numeric" })} · {changes.length} changement{changes.length > 1 ? "s" : ""}</h3>
+      {REVIEW_GROUPS.map((g) => {
+        const xs = changes.filter((c) => c.group === g.id);
+        return xs.length > 0 && (
+          <div key={g.id} className="review-group">
+            <span className="label">{g.label}</span>
+            <ul className="card flush review-list">
+              {xs.map((c, k) => (
+                <li key={k}>
+                  <b>{c.subject}</b>
+                  {c.parts.map((p, j) => (
+                    <span key={j} className="small"><span className="muted">{p.label} : </span>
+                      {p.from != null && <><span className="muted">{p.from}</span><span className="confirm-arrow" aria-label="devient"> → </span></>}{p.to}</span>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </section>
   );
 }
 

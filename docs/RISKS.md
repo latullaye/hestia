@@ -171,6 +171,11 @@ relie pas deux points calculés avec des hypothèses différentes (probabilités
 trait pointillé marque « recalibré » entre eux. Une revue dont la VaR a été gardée sans ses hypothèses compte comme un
 autre modèle.
 
+**Changements depuis la dernière revue** (`_shared/risk-review.ts`) : l'instantané de la revue précédente face au registre
+du moment. Changements nets (une cote montée puis redescendue ne compte pas) ; un effet se reconnaît par sa mesure et son
+risque, même réécrit. Une colonne absente d'un ancien instantané vaut sa valeur par défaut ; une rubrique absente
+(registre ou hypothèses) n'est pas comparée. Tests : `tests/risk-review.test.ts`, et `risques_revue` dans `tests/tools.test.ts`.
+
 **Lignes supprimées** : une mesure, un effet, un lien ou un risque supprimé reste dans sa table (`deleted_at`) ; le
 moteur, les outils, les revues et l'export n'en tiennent aucun compte (test dans `tests/risk-var.test.ts` et
 `tests/tools.test.ts`).

@@ -259,7 +259,10 @@ dans [RISKS.md](RISKS.md). Rien n'en paraît au kiosque ni dans les notification
   - **Corrélations** : la règle (contagion ou aggravation), les scénarios et leur score combiné sans puis avec
     ajustement, l'effet de l'ajustement risque par risque, les liens (modifiables) et, sur ordinateur, une carte des
     corrélations.
-  - **Registre** : le tableau complet, trié au choix, en cartes sur téléphone. On y fait une revue (un instantané), on
+  - **Registre** : le tableau complet, trié au choix, en cartes sur téléphone. On y fait une revue (un instantané) : avant
+    d'écrire la note, la feuille montre les totaux et les dollars face à la revue précédente, puis **tout ce qui a changé
+    depuis**, par rubrique (risques, mesures, effets, liens, scores de la vue actuelle, hypothèses en dollars), chaque
+    fois « avant → après » (`_shared/risk-review.ts`, le même calcul pour `risques_revue`, qui a un mode aperçu). On
     copie les données en JSON (avec la nature, la probabilité et la fourchette propres), on les importe (fusion par code,
     avec un aperçu ; un ancien export garde ce que le risque avait).
   - **Trousse** : la trousse d'autonomie de 10 jours, par type. Une liste de départ se calcule selon le foyer (âge de
