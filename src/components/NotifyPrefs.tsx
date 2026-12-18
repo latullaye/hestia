@@ -1,7 +1,7 @@
 // "Mes notifications": what reaches this person's phones (all their devices), topic by topic, with quiet hours and their
 // own reminder lead. Saved on the member (members.notify_prefs) and applied by the notify function before each push.
 // The inbox keeps everything: a muted topic still shows there.
-import { NOTIFY_TOPICS, type NotifyPrefs, wantsTopic } from "@shared/notify-prefs.ts";
+import { DEFAULT_QUIET, NOTIFY_TOPICS, type NotifyPrefs, quietOf, wantsTopic } from "@shared/notify-prefs.ts";
 import { useHousehold, useTable } from "../lib/hooks";
 import { store } from "../lib/store";
 import { Field, Segmented } from "./ui";
@@ -24,7 +24,7 @@ export function NotifyPrefsCard({ memberId }: { memberId: string }) {
   const houseLead = Number(household.reminders.event_minutes_before ?? 60) || 60;
   const lead = prefs.event_before || houseLead;
   const leads = LEADS.includes(lead) ? LEADS : [...LEADS, lead].sort((a, b) => a - b);
-  const quiet = prefs.quiet;
+  const quiet = quietOf(prefs);
 
   return (
     <div className="card col prefs">
@@ -54,7 +54,7 @@ export function NotifyPrefsCard({ memberId }: { memberId: string }) {
         <div className="pref">
           <label className="pref-row">
             <span className="grow col" style={{ gap: 1 }}><span>Heures calmes</span><span className="small muted">Ce qui arrive pendant ces heures t'est envoyé à la fin.</span></span>
-            <Toggle on={!!quiet} label="Heures calmes" onChange={(v) => save({ quiet: v ? { from: "22:00", to: "07:00" } : null })} />
+            <Toggle on={!!quiet} label="Heures calmes" onChange={(v) => save({ quiet: v ? { ...DEFAULT_QUIET } : null })} />
           </label>
           {quiet && (
             <div className="fields">

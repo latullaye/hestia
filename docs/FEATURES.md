@@ -333,7 +333,7 @@ courte confirme (« Fait : Vaisselle, Litière »). Code : `supabase/functions/_
 - un interrupteur par sujet : demandes d'approbation, réponses à mes demandes, rappel avant un événement, commentaires,
   résumé du matin, nouvelle tâche pour moi, tâches du soir, quelqu'un rentre, séjours et vacances ;
 - le délai du rappel avant un événement (15 min, 30 min, 1 h, 2 h ; par défaut celui de la maison, *La maison*) ;
-- des **heures calmes** (ex. 22 h à 7 h, même à cheval sur minuit) : ce qui arrive pendant ces heures est envoyé à la
+- des **heures calmes**, par défaut de 21 h à 7 h (on peut les changer, même à cheval sur minuit, ou les couper) : ce qui arrive pendant ces heures est envoyé à la
   fin (au plus 15 minutes après), sauf si on l'a déjà lu dans l'app entre-temps.
 
 Un sujet coupé n'empêche que l'envoi au téléphone : tout reste dans la boîte de réception. La notification de test

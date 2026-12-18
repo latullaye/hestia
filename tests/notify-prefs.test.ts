@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NOTIFY_TOPICS, decide, eventLead, inQuiet, topicOf } from "../supabase/functions/_shared/notify-prefs.ts";
+import { DEFAULT_QUIET, NOTIFY_TOPICS, decide, eventLead, inQuiet, quietOf, topicOf } from "../supabase/functions/_shared/notify-prefs.ts";
 
 describe("notification preferences", () => {
   it("tells the two reminders apart by where they lead", () => {
@@ -25,7 +25,18 @@ describe("notification preferences", () => {
     expect(inQuiet(nap, "15:00")).toBe(false);
     expect(inQuiet({ quiet: { from: "10:00", to: "10:00" } }, "10:00")).toBe(false);
     expect(inQuiet({ quiet: { from: "25:00", to: "07:00" } }, "03:00")).toBe(false);
-    expect(inQuiet({}, "03:00")).toBe(false);
+  });
+
+  it("quiet hours default to 21:00 to 07:00 until the person chooses, none once turned off", () => {
+    expect(DEFAULT_QUIET).toEqual({ from: "21:00", to: "07:00" });
+    expect(quietOf(null)).toEqual(DEFAULT_QUIET);
+    expect(quietOf({ quiet: null })).toBeNull();
+    expect(quietOf({ quiet: { from: "21:00", to: "06:00" } })).toEqual({ from: "21:00", to: "06:00" });
+    expect(inQuiet({}, "20:59")).toBe(false);
+    expect(inQuiet({}, "21:00")).toBe(true);
+    expect(inQuiet(undefined, "03:00")).toBe(true);
+    expect(inQuiet({}, "07:00")).toBe(false);
+    expect(inQuiet({ quiet: null }, "03:00")).toBe(false);
   });
 
   it("muted topics are skipped, quiet hours hold, the rest is sent", () => {
@@ -34,7 +45,9 @@ describe("notification preferences", () => {
     expect(decide(p, "reminder", "#/chores", "20:00")).toBe("skip");
     expect(decide(p, "reminder", "#/event/x", "20:00")).toBe("send");
     expect(decide(p, "approval_request", "#/event/x", "23:00")).toBe("hold");
-    expect(decide(null, "stay", "#/", "23:00")).toBe("send");
+    expect(decide(null, "stay", "#/", "23:00")).toBe("hold");
+    expect(decide(null, "stay", "#/", "18:00")).toBe("send");
+    expect(decide({ quiet: null }, "stay", "#/", "23:00")).toBe("send");
   });
 
   it("the reminder lead: one's own, else the household's, none when muted", () => {
