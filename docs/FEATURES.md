@@ -359,7 +359,17 @@ décider et les notifications non lues.
 
 ## Journal
 
-Plus › Journal : qui a fait quoi, quand, et d'où (app, kiosque, interphone, Claude, Google Agenda), filtrable par domaine.
+Plus › Journal : qui a fait quoi, quand, et d'où, en phrases (`src/lib/journal.ts`, testé dans `tests/journal.test.ts`).
+- **Par jour** (Aujourd'hui, Hier, puis la date), la plus récente en haut.
+- **Chaque ligne** : l'icône de la partie de l'app (Courses, Tâches, Repas, Agenda, Je rentre, Absences, Anniversaires
+  et décomptes, Risques, Famille et réglages), « **Qui** + ce qui s'est passé » tiré des champs changés (« Sam prévoit
+  d'arriver à 17 h 45 », détail « au lieu de 17 h 30 · « Je pars du bureau » » ; « Alex a modifié le risque R6 »,
+  détail « impact brut 5 → 4 »), puis la partie, l'heure et la provenance : dans l'app, au kiosque de la cuisine, par
+  l'interphone, avec Claude (hors de l'app, par le connecteur), depuis Google Agenda, par Hestia.
+- Ce qui n'est que de la mécanique (l'identifiant Google écrit par la synchro, l'ordre d'une liste) n'apparaît pas.
+- **Filtres** sur une ligne qui défile (Tout, Courses, Tâches, Repas, Agenda, Je rentre, Absences, Dates, Risques,
+  Famille) ; Je rentre et Risques pour les adultes. Courses montre aussi les articles les plus achetés sur 90 jours.
+- En démonstration (`?demo`), quelques lignes fictives.
 
 ## Affiche pour la télé (écran de veille de la Chromecast)
 

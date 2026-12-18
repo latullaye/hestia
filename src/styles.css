@@ -835,3 +835,13 @@ details.card > summary { cursor: pointer; list-style: revert; }
 .glossary-term p { margin: 0; }
 .glossary-term .label { margin: 0 6px 0 0; }
 .glossary-here { padding: 8px 10px; border-radius: 10px; background: var(--accent-soft, var(--group)); }
+
+/* Journal: one line per act, its part of the app as a small line icon, grouped by day */
+.journal-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 2px 14px; }
+.journal-filters::-webkit-scrollbar { display: none; }
+.journal-filters .chip { flex: none; }
+@media (min-width: 1024px) { .journal-filters { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; } }
+.journal-day { margin: 6px 2px 0; }
+.journal .journal-line { align-items: flex-start; gap: 12px; }
+.journal-icon { color: var(--muted); display: inline-flex; padding-top: 2px; flex: none; }
+.journal-icon svg { width: 18px; height: 18px; }
