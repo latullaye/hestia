@@ -40,8 +40,17 @@ jobs:
           cache: npm
       - if: steps.ready.outputs.ok == 'true'
         run: npm ci
+      # --with-deps runs apt-get update, which fails when any extra repository of the runner does (a 403 from
+      # packages.microsoft.com, 18 Dec. 2026). Chromium's libraries come from Ubuntu: on a failure, drop the runner's
+      # extra repositories and try once more.
       - if: steps.ready.outputs.ok == 'true'
-        run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+        run: |
+          npm install --no-save playwright@1
+          if ! npx playwright install --with-deps chromium; then
+            echo "::warning::Browser install failed; retrying without the runner's extra apt repositories."
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* /etc/apt/sources.list.d/*azure-cli*
+            npx playwright install --with-deps chromium
+          fi
       - if: steps.ready.outputs.ok == 'true'
         run: npm run build
       - if: steps.ready.outputs.ok == 'true'
