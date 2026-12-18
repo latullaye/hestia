@@ -190,6 +190,7 @@ export function GlossaryButton({ m, small = true }: { m: RiskModel; small?: bool
 }
 
 // ---------- One risk in dollars (its sheet) ----------
+const nb = (s: string) => s.replace(/ /g, "\u00a0");
 export function RiskDollarsCard({ m, risk }: { m: RiskModel; risk: Risk & { code: number } }) {
   const { report, model } = useRiskDollars(m), view = m.prefs.view;
   const lv = report?.views[view].levels.find((l) => l.id === risk.id), share = report?.views[view].shares.find((x) => x.id === risk.id)?.value ?? 0;
@@ -215,6 +216,8 @@ export function RiskDollarsCard({ m, risk }: { m: RiskModel; risk: Risk & { code
     if (await saveRisk(m, risk, { p_override: next })) toast(next == null ? "Probabilité : selon la cote P" : "Probabilité enregistrée"); else setOwn(ownText(risk.p_override));
   };
   const band = model.bands[risk.i_gross - 1];
+  const ownRange = risk.loss_low != null && risk.loss_high != null ? `${nb(money(Number(risk.loss_low)))} à ${nb(money(Number(risk.loss_high)))}` : null;
+  const ownProb = risk.p_override != null ? `${ownText(risk.p_override)} % sur 5 ans` : null;
   // What a condition makes worse: the risks on the other end of its aggravation links
   const worse = m.linkRows.filter((l) => l.kind === "aggravation" && l.risk_a_id === risk.id).map((l) => m.riskById.get(l.risk_b_id))
     .filter((x): x is Risk & { code: number } => !!x && x.code != null).sort((x, y) => x.code - y.code).map((x) => riskCode(x.code));
@@ -226,14 +229,19 @@ export function RiskDollarsCard({ m, risk }: { m: RiskModel; risk: Risk & { code
         : !report ? <span className="small muted">Calcul…</span> : !lv ? <span className="small muted">Archivé : hors du calcul.</span> : (
         <div className="kpis">
           <Kpi label="Probabilité sur 5 ans" value={pct(lv.prob)} hint={risk.p_override != null ? "propre au risque" : undefined} />
-          <Kpi label="Si ça arrive" value={`${money(lv.lo)} à ${money(lv.hi)}`} hint={lv.k > 1 ? `aggravé ×${String(lv.k).replace(".", ",")}` : undefined} />
+          <Kpi label="Si ça arrive" value={`${nb(money(lv.lo))} à ${nb(money(lv.hi))}`}
+            hint={[ownRange ? "propre au risque" : "", lv.k > 1 ? `aggravé ×${String(lv.k).replace(".", ",")}` : ""].filter(Boolean).join(", ") || undefined} />
           <Kpi label="Perte attendue" value={money(lv.el)} hint="sur 5 ans" />
           <Kpi label="Part de la CVaR 95" value={money(share)} />
         </div>
       )}
       <div className="row"><GlossaryButton m={m} /></div>
       {nature === "evenement" && <details>
-        <summary className="small" style={{ fontWeight: 700 }}>Montant et probabilité propres</summary>
+        <summary className="small own-summary"><b>Montant et probabilité propres</b>
+          {/* What this risk has of its own, readable without opening the panel */}
+          {ownRange || ownProb ? <span className="own-set"><span className="own-dot" aria-hidden />{[ownRange, ownProb].filter(Boolean).join(" · ")}</span>
+            : <span className="muted"> · selon les cotes</span>}
+        </summary>
         <div className="col" style={{ gap: 8, marginTop: 8, alignItems: "stretch" }}>
           <div className="row" style={{ gap: 8 }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void save(); }}>
             <Field label="Bas ($)"><input className="input" inputMode="numeric" value={lo} onChange={(e) => setLo(e.target.value)} placeholder={String(band[0])} /></Field>

@@ -234,7 +234,9 @@ dans [RISKS.md](RISKS.md). Rien n'en paraît au kiosque ni dans les notification
   - **Fiche** (`?r=16`) : les scores de Brut à Cible, avec les raisons de l'ajustement.
     - **En dollars**, pour la vue choisie : probabilité sur 5 ans, fourchette de perte, perte attendue du risque, sa part
       de la CVaR 95. « Montant et probabilité propres » : une fourchette propre au risque (bas et haut), « laisse vide
-      pour utiliser l'échelle d'impact », et une probabilité sur 5 ans en %, « laisse vide pour la cote P ». Pour une
+      pour utiliser l'échelle d'impact », et une probabilité sur 5 ans en %, « laisse vide pour la cote P ». Ce qui est
+      donné se lit sans déplier, à côté du titre, après un point bleu-vert (« 50 k$ à 400 k$ · 8 % sur 5 ans » ; sinon
+      « selon les cotes »), et « propre au risque » s'écrit sous le chiffre concerné. Pour une
       condition : « Condition : n'entre pas dans les dollars ; aggrave R… » ; pour un coût prévu : « Coût prévu :
       budgété, n'entre pas dans les dollars ».
     - Juste dessous, les **mesures** : pour chacune, son statut, ses responsables, son échéance (en retard en ambre),
