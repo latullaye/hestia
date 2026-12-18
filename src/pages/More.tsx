@@ -1,8 +1,11 @@
 // Everything that is not a daily screen: birthdays, the activity log, settings, the kiosk view.
-import { Bike, Cake, ChevronRight, Gift, History, House, Inbox as InboxIcon, MonitorSmartphone, Settings, ShieldCheck } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Bike, Cake, CalendarDays, ChevronRight, Gift, History, House, Inbox as InboxIcon, ListChecks, MonitorSmartphone, Plane, Settings, ShieldCheck, ShoppingCart, Users, Utensils } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Empty, Segmented, SyncPill } from "../components/ui";
+import { Empty, SyncPill } from "../components/ui";
+import { fmtTime, relDay } from "@shared/time.ts";
+import { type Line, type LogRow, type Lookup, type ModuleKey, MODULES, dayOf, describe } from "../lib/journal";
+import { demoJournal } from "../lib/demo";
 import { useHousehold, useMembers, useSyncStatus, useTable } from "../lib/hooks";
 import { useSession } from "../lib/session";
 import { supabase } from "../lib/supabase";
@@ -25,31 +28,31 @@ export function More() {
   );
 }
 
-const ACTIONS: Record<string, string> = {
-  create: "a ajouté", update: "a modifié", delete: "a supprimé", restore: "a rétabli", purchased: "a acheté", needed: "a mis à acheter", unneeded: "a retiré de la liste",
-  done: "a fait", reopened: "a remis à faire", skipped: "a passé", approval_requested: "a demandé l'accord pour", approved: "a approuvé", declined: "a refusé", cancelled: "a annulé",
+// One icon per part of the app, drawn before each line of the journal
+const MODULE_ICON: Record<ModuleKey, JSX.Element> = {
+  courses: <ShoppingCart />, taches: <ListChecks />, repas: <Utensils />, agenda: <CalendarDays />, rentre: <House />, absences: <Plane />,
+  dates: <Cake />, risques: <ShieldCheck />, famille: <Users />,
 };
-const VIA: Record<string, string> = { app: "app", kiosk: "kiosque", intercom: "interphone", mcp: "Claude", gcal: "Google Agenda", system: "Hestia" };
-const DOMAINS: Record<string, string[] | null> = { all: null, shopping: ["shopping_items"], chores: ["chore_occurrences", "chores"], meals: ["meal_plan", "dishes"], events: ["events", "event_comments"] };
-type Log = { id: number; at: string; actor_id: string | null; via: string; action: string; entity_type: string; label: string | null };
 type Top = { item: string; list: string; n: number; last: string };
 
-// Who did what. Read from the server (it is not kept on the device): needs network.
+// Who did what, in words, by day, each line saying which part of the app it belongs to and where it was done from.
+// Read from the server (it is not kept on the device): needs network. The demo shows a few made-up lines.
 export function Journal() {
-  const { tz } = useHousehold(), members = useMembers(), status = useSyncStatus();
-  const [domain, setDomain] = useState("all");
-  const [rows, setRows] = useState<Log[] | null>(null);
+  const { tz } = useHousehold(), members = useMembers(), status = useSyncStatus(), { isAdult } = useSession();
+  const risks = useTable("risks"), mitigations = useTable("risk_mitigations"), lists = useTable("shopping_lists"), dishes = useTable("dishes"), events = useTable("events"), effects = useTable("risk_mitigation_effects"), links = useTable("risk_links");
+  const [domain, setDomain] = useState<"all" | ModuleKey>("all");
+  const [rows, setRows] = useState<LogRow[] | null>(null);
   const [top, setTop] = useState<Top[]>([]);
   useEffect(() => {
-    if (status.demo) { setRows([]); return; }
+    if (status.demo) { setRows(demoJournal().filter((r) => domain === "all" || MODULES[domain].tables.includes(r.entity_type))); return; }
     let stop = false;
     setRows(null);
     (async () => {
-      let q = supabase.from("activity_log").select("id, at, actor_id, via, action, entity_type, label").order("at", { ascending: false }).limit(150);
-      if (DOMAINS[domain]) q = q.in("entity_type", DOMAINS[domain]!);
+      let q = supabase.from("activity_log").select("id, at, actor_id, via, action, entity_type, entity_id, label, data").order("at", { ascending: false }).limit(200);
+      if (domain !== "all") q = q.in("entity_type", MODULES[domain].tables);
       const { data } = await q;
-      if (!stop) setRows((data as Log[]) || []);
-      if (domain === "shopping") {
+      if (!stop) setRows((data as LogRow[]) || []);
+      if (domain === "courses") {
         const since = new Date(Date.now() - 90 * 864e5).toISOString();
         const { data: p } = await supabase.from("purchases").select("item, list, at").gte("at", since).order("at", { ascending: false }).limit(2000);
         const by = new Map<string, Top>();
@@ -59,23 +62,56 @@ export function Journal() {
     })();
     return () => { stop = true; };
   }, [domain, status.demo, status.lastSync]);
-  const stamp = (iso: string) => new Date(iso).toLocaleString("fr-CA", { timeZone: tz, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const lk = useMemo<Lookup>(() => {
+    const byId = <T extends { id: string }>(xs: T[]) => new Map<string, T>(xs.map((x) => [x.id, x]));
+    const r = byId(risks), m = byId(mitigations), l = byId(lists), dsh = byId(dishes), ev = byId(events), fx = byId(effects), ln = byId(links);
+    return { tz, member: (id) => members.byId.get(id)?.name, risk: (id) => r.get(id), mitigation: (id) => m.get(id),
+      list: (id) => l.get(id)?.name, dish: (id) => dsh.get(id)?.name, event: (id) => ev.get(id)?.title, effect: (id) => fx.get(id), link: (id) => ln.get(id) };
+  }, [tz, members, risks, mitigations, lists, dishes, events, effects, links]);
+  const days = useMemo(() => {
+    const out: { day: string; lines: (Line & { id: number; at: string })[] }[] = [];
+    for (const r of rows ?? []) {
+      const l = describe(r, lk); if (!l) continue;
+      const day = dayOf(r.at, tz);
+      if (out.at(-1)?.day !== day) out.push({ day, lines: [] });
+      out.at(-1)!.lines.push({ ...l, id: r.id, at: r.at });
+    }
+    return out;
+  }, [rows, lk, tz]);
+  const today = dayOf(new Date().toISOString(), tz);
+  const filters = (Object.keys(MODULES) as ModuleKey[]).filter((k) => isAdult || (k !== "risques" && k !== "rentre"));
   return (
     <div className="page">
       <div className="top"><h1>Journal</h1><SyncPill /></div>
-      <Segmented value={domain} onChange={setDomain} options={[{ value: "all", label: "Tout" }, { value: "shopping", label: "Courses" }, { value: "chores", label: "Tâches" }, { value: "meals", label: "Repas" }, { value: "events", label: "Agenda" }]} />
-      {domain === "shopping" && top.length > 0 && (
+      <div className="chips journal-filters" role="group" aria-label="Partie de l'app">
+        {(["all", ...filters] as const).map((k) => (
+          <button key={k} type="button" className={`chip small ${domain === k ? "on" : ""}`} aria-pressed={domain === k} onClick={() => setDomain(k)}>
+            {k === "all" ? "Tout" : MODULES[k].short ?? MODULES[k].label}</button>))}
+      </div>
+      {domain === "courses" && top.length > 0 && (
         <div className="card"><span className="label">Les plus achetés (90 jours)</span>
           <div className="chips">{top.map((t) => <span key={t.list + t.item} className="chip small">{t.item} · {t.n}×</span>)}</div></div>
       )}
-      <div className="card flush list">
-        {rows === null && <div className="muted">Chargement…</div>}
-        {rows?.map((r) => (
-          <div key={r.id}><span className="grow"><b>{r.actor_id ? members.name(r.actor_id) : VIA[r.via] || "Hestia"}</b> {ACTIONS[r.action] || r.action} {r.label ? <>« {r.label} »</> : null}
-            <div className="tiny muted">{stamp(r.at)} · via {VIA[r.via] || r.via}</div></span></div>
-        ))}
-        {rows?.length === 0 && <Empty>{status.demo ? "Le journal n'existe pas en démonstration." : status.online ? "Rien pour le moment." : "Le journal a besoin du réseau."}</Empty>}
-      </div>
+      {rows === null && <div className="card muted">Chargement…</div>}
+      {days.map((g) => (
+        <section key={g.day} className="col" style={{ gap: 6, alignItems: "stretch" }}>
+          <span className="label journal-day">{cap(relDay(today, g.day))}</span>
+          <div className="card flush list journal">
+            {g.lines.map((l) => (
+              <div key={l.id} className="journal-line">
+                <span className="journal-icon" title={MODULES[l.module].label}>{MODULE_ICON[l.module]}</span>
+                <span className="grow col" style={{ gap: 2, alignItems: "stretch" }}>
+                  <span><b>{l.who}</b> {l.text}</span>
+                  {l.detail && <span className="small muted">{l.detail}</span>}
+                  <span className="tiny muted">{MODULES[l.module].label} · {fmtTime(l.at, tz)} · {l.via}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+      {rows?.length === 0 && <div className="card"><Empty>{status.online || status.demo ? "Rien pour le moment." : "Le journal a besoin du réseau."}</Empty></div>}
     </div>
   );
 }
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

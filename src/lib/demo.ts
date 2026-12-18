@@ -3,6 +3,7 @@
 import { addDays, instant, partsIn } from "@shared/time.ts";
 import type { Tables } from "./types";
 import type { Weather } from "./weather";
+import type { LogRow } from "./journal";
 
 const TZ = "America/Toronto";
 let n = 0;
@@ -204,6 +205,28 @@ export function demoTables(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     expires_on: kind === "eau" ? d(45) : null, note: null, sort_order: n, mitigation_id: "rm-5", shopping_list_id: "l-2", shopping_item_id: null }));
   return { arrivals, arrival_locations, stays, members, settings, events, event_comments, birthdays, countdowns, dishes, meal_plan, shopping_lists: lists, shopping_sections: sections, shopping_items, chores, chore_occurrences, notifications, gift_people, gifts,
     risk_families, risk_subcategories, risks, risk_mitigations, risk_mitigation_effects, risk_links, risk_scenarios, risk_scenario_members, risk_reviews, preparedness_items };
+}
+
+// A few lines of the journal (in the app, read from the server), as the audit trigger writes them
+export function demoJournal(): LogRow[] {
+  const today = partsIn(Date.now(), TZ).day, at = (k: number, time: string) => instant(addDays(today, k), time, TZ).toISOString();
+  const [alex, sam] = ["m-alex", "m-sam"];
+  let k = 0;
+  const row = (when: string, actor: string | null, via: string, action: string, entity_type: string, label: string | null, data: Record<string, unknown>, entity_id: string | null = null): LogRow =>
+    ({ id: ++k, at: when, actor_id: actor, via, action, entity_type, entity_id, label, data });
+  return [
+    row(at(0, "17:42"), sam, "app", "update", "arrivals", "du bureau", { arrived_at: [null, at(0, "17:42")], departed_at: [null, at(0, "17:05")] }),
+    row(at(0, "17:21"), sam, "app", "update", "arrivals", "du bureau", { eta: [at(0, "17:30"), at(0, "17:45")] }),
+    row(at(0, "16:58"), sam, "app", "create", "arrivals", "du bureau", { eta: at(0, "17:30"), from_label: "du bureau", note: "Je passe prendre du pain" }),
+    row(at(0, "15:10"), alex, "intercom", "needed", "shopping_items", "Lait", { needed: [false, true] }),
+    row(at(0, "12:31"), alex, "app", "update", "risks", "Maladie grave d'un parent", { p_override: [null, 0.08] }, "rk-6"),
+    row(at(0, "12:30"), alex, "app", "update", "risk_mitigations", "Testaments et mandats de protection", { status: ["a_faire", "en_cours"] }, "rm-3"),
+    row(at(0, "08:05"), sam, "kiosk", "done", "chore_occurrences", "Vider le lave-vaisselle", { status: ["pending", "done"] }),
+    row(at(-1, "21:14"), alex, "mcp", "create", "meal_plan", "Pâtes au pesto", { date: addDays(today, 1), slot: "dinner", label: "Pâtes au pesto" }),
+    row(at(-1, "19:02"), null, "gcal", "create", "events", "Souper chez les voisins", { starts_at: at(3, "18:00"), title: "Souper chez les voisins" }),
+    row(at(-1, "18:40"), sam, "app", "approved", "events", "5 à 7 avec les collègues", { status: ["pending", "confirmed"] }),
+    row(at(-1, "10:15"), alex, "app", "update", "risk_mitigation_effects", "re-3-8", { delta_i: [0, -1] }, "re-3-8"),
+  ];
 }
 
 export function demoWeather(): Weather {
