@@ -22,7 +22,7 @@ débuts ; les quelques emoji encore présents dans les données sont traduits à
 
 | Table | Contenu | À savoir |
 |---|---|---|
-| `members` | Adultes, enfants, appareils (`role` : `adult`, `child`, `device`). | `auth_user_id` relie un compte. `needs_caregiver` : ne va nulle part seul. `aliases` : surnoms reconnus dans les titres Google et à l'interphone. `notify_prefs` : ce que la personne veut recevoir sur son téléphone (`off`, `quiet`, `event_before`), hors du journal. Écriture : adultes seulement. |
+| `members` | Adultes, enfants, appareils (`role` : `adult`, `child`, `device`). | `auth_user_id` relie un compte. `needs_caregiver` : ne va nulle part seul. `aliases` : surnoms reconnus dans les titres Google et à l'interphone. `notify_prefs` : ce que la personne veut recevoir sur son téléphone (`off`, `quiet`, `event_before`), hors du journal ; `quiet` absent : heures calmes par défaut, 21 h à 7 h ; `null` : aucune. Écriture : adultes seulement. |
 | `settings` | Réglages de la maison (clé / JSON). | `household` : `{name, timezone, locale, weather: {label, latitude, longitude}, home: {lat, lng}, poster_look: 'default' | 'noel'}` ; `reminders` : `{morning, evening, event_minutes_before}` ; `risk_model` : les hypothèses des risques en dollars `{p5, bands, aggravation, rho, rhoCover, draws, seed, threshold}` (écrites par la migration `…_risk_model_defaults`, les mêmes que `DEFAULT_MODEL` dans `_shared/risk-var.ts` ; vérifiées par `modelFrom`). |
 | `events` | Événements. | Voir ci-dessous. |
 | `event_comments` | Commentaires d'un événement. | Notifie les adultes concernés. |
