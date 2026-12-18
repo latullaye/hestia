@@ -190,7 +190,7 @@ export function GlossaryButton({ m, small = true }: { m: RiskModel; small?: bool
 }
 
 // ---------- One risk in dollars (its sheet) ----------
-const nb = (s: string) => s.replace(/ /g, "\u00a0");
+export const nb = (s: string) => s.replace(/ /g, "\u00a0");
 export function RiskDollarsCard({ m, risk }: { m: RiskModel; risk: Risk & { code: number } }) {
   const { report, model } = useRiskDollars(m), view = m.prefs.view;
   const lv = report?.views[view].levels.find((l) => l.id === risk.id), share = report?.views[view].shares.find((x) => x.id === risk.id)?.value ?? 0;

@@ -834,6 +834,13 @@ details.card > summary { cursor: pointer; list-style: revert; }
 .confirm-changes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .confirm-changes li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; }
 .confirm-arrow { color: var(--accent); font-weight: 700; }
+/* Review: what changed since the last one, by kind, one line per change */
+.review-changes { display: flex; flex-direction: column; gap: 12px; }
+.review-changes h3 { margin: 0; font-size: 1rem; }
+.review-group { display: flex; flex-direction: column; gap: 6px; }
+.review-list { list-style: none; margin: 0; padding: 0; }
+.review-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.review-list li:first-child { border-top: 0; }
 .glossary-term h3 { margin: 0; font-size: 1rem; }
 .glossary-term p { margin: 0; }
 .glossary-term .label { margin: 0 6px 0 0; }

@@ -345,7 +345,19 @@ describe("the family's risks", () => {
   });
   it("keep reviews and the taxonomy", async () => {
     expect(await ok(c, "risques_revue", { note: "première" })).toContain("C'est la première revue");
+    // What changed since: listed without recording (apercu), then put back, and the review says nothing changed
+    const p = Number((await db.one(`select p_gross from public.risks where code = 3`))!.p_gross), q = p === 5 ? 4 : p + 1;
+    await ok(c, "risque_modifier", { risque: "R3", p: q });
+    const count = async () => Number((await db.one(`select count(*)::int as n from public.risk_reviews`))!.n);
+    const before = await count(), preview = await ok(c, "risques_revue", { apercu: true });
+    expect(preview).toContain("Aperçu, rien n'est enregistré.");
+    expect(preview).toContain("**Risques**");
+    expect(preview).toMatch(new RegExp(`- R3 · .+ : Probabilité brute \\(5 ans\\) ${p} · .+ → ${q} · `));
+    expect(preview).toContain("**Scores, vue actuelle**");
+    expect(await count()).toBe(before);
+    await ok(c, "risque_modifier", { risque: "R3", p });
     const second = await ok(c, "risques_revue");
+    expect(second).toContain("Rien n'a changé depuis la revue du");
     expect(second, second).toMatch(/Depuis la revue du .+ : actuel \d+ → \d+, cible \d+ → \d+, CVaR 95 actuelle .+ → .+\./);
     const kept = await db.one(`select totals::text as tot, snapshot -> 'model' ->> 'draws' as draws from public.risk_reviews order by created_at desc limit 1`);
     expect(Object.keys(JSON.parse(kept!.tot))).toEqual(expect.arrayContaining(["actuel", "el_actuel", "var_actuel", "cvar_actuel", "pover_cible"]));

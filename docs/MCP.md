@@ -67,7 +67,7 @@ L'adresse donne accès aux données de la famille : la traiter comme un mot de p
 | `mesures` | Le plan de mitigation, par statut puis par gain en dollars (CVaR 95 et perte attendue ; `tri: "points"` pour l'ancien ordre) ; filtres statut, responsable, en retard. |
 | `mesure_ajouter`, `mesure_modifier`, `mesure_statut` | Ajoute ou change une mesure et ses effets ; un statut, avec l'effet sur l'exposition. |
 | `lien_risques_enregistrer` | Contagion, aggravation ou couverture entre deux risques. |
-| `risques_revue` | Enregistre une revue (instantané, avec les indicateurs en dollars et les hypothèses) et dit l'évolution. |
+| `risques_revue` | Enregistre une revue (instantané, avec les indicateurs en dollars et les hypothèses), dit l'évolution et liste chaque changement depuis la revue précédente. `apercu` : liste les changements sans rien enregistrer, pour écrire la note. |
 | `risques_roue`, `taxonomie_modifier` | La taxonomie avec ses expositions ; ajouter, renommer, réordonner, archiver. |
 | `trousse`, `trousse_modifier`, `trousse_vers_courses` | La trousse d'autonomie : ce qui manque, la mettre à jour, l'envoyer aux courses. |
 

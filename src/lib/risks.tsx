@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
-  type RiskData, type Scored, type View, I_LABEL, NATURE_LABEL, P_LABEL, VIEW_LABEL, ZONE_LABEL, activeRisks, riskCode, score, total, zoneOf,
+  type RiskData, type Scored, type View, VIEW_LABEL, ZONE_LABEL, activeRisks, riskCode, score, total,
 } from "@shared/risks.ts";
-import { money } from "@shared/risk-var.ts";
+import { riskParts } from "@shared/risk-review.ts";
 import { type Change, Segmented, confirmDialog } from "../components/ui";
 import { store } from "./store";
 import { useTable } from "./hooks";
@@ -144,24 +144,8 @@ export const subLabel = (s: RiskSubcategory | undefined) => s?.short_title || s?
 // ---------- A change to a risk, asked before it is saved ----------
 // What the patch changes, as « was → becomes », in the words of the screen
 export function riskChanges(m: RiskModel, risk: Risk, patch: Partial<Risk>): Change[] {
-  const next = { ...risk, ...patch }, out: Change[] = [];
-  const text = (v: string | null | undefined) => (!v?.trim() ? "(vide)" : v.length > 90 ? `${v.slice(0, 88).trim()}…` : v.trim());
   const sub = (id: string) => { const x = m.subById.get(id); return `${familyLabel(m.famById.get(x?.family_id ?? ""))} › ${x?.title ?? "?"}`; };
-  const rated = (n: number) => `${n} · ${ZONE_LABEL[zoneOf(n)]}`;
-  const range = (r: Risk) => (r.loss_low != null && r.loss_high != null ? `${money(r.loss_low)} à ${money(r.loss_high)}` : "échelle d'impact");
-  if (next.title !== risk.title) out.push({ label: "Titre", from: risk.title, to: next.title });
-  if (next.subcategory_id !== risk.subcategory_id) out.push({ label: "Sous-catégorie", from: sub(risk.subcategory_id), to: sub(next.subcategory_id) });
-  if (next.p_gross !== risk.p_gross) out.push({ label: "Probabilité brute (5 ans)", from: `${risk.p_gross} · ${P_LABEL[risk.p_gross]}`, to: `${next.p_gross} · ${P_LABEL[next.p_gross]}` });
-  if (next.i_gross !== risk.i_gross) out.push({ label: "Impact brut", from: `${risk.i_gross} · ${I_LABEL[risk.i_gross]}`, to: `${next.i_gross} · ${I_LABEL[next.i_gross]}` });
-  if (next.p_gross * next.i_gross !== risk.p_gross * risk.i_gross) out.push({ label: "Score brut", from: rated(risk.p_gross * risk.i_gross), to: rated(next.p_gross * next.i_gross) });
-  if ((next.description ?? "") !== (risk.description ?? "")) out.push({ label: "Description", from: text(risk.description), to: text(next.description) });
-  if ((next.open_questions ?? "") !== (risk.open_questions ?? "")) out.push({ label: "À préciser", from: text(risk.open_questions), to: text(next.open_questions) });
-  if (range(next) !== range(risk)) out.push({ label: "Montant si ça arrive", from: range(risk), to: range(next) });
-  const nat = (r: Risk) => NATURE_LABEL[r.nature ?? "evenement"];
-  if (nat(next) !== nat(risk)) out.push({ label: "Nature", from: nat(risk), to: nat(next) });
-  const own = (r: Risk) => (r.p_override != null ? `${String(Math.round(Number(r.p_override) * 1000) / 10).replace(".", ",")} % sur 5 ans` : "selon la cote P");
-  if (own(next) !== own(risk)) out.push({ label: "Probabilité propre", from: own(risk), to: own(next) });
-  return out;
+  return riskParts(risk, { ...risk, ...patch }, { sub });
 }
 // Asks, then saves; false when the person said no (the screen puts its field back)
 export async function saveRisk(m: RiskModel, risk: Risk & { code: number }, patch: Partial<Risk>): Promise<boolean> {

@@ -8,6 +8,7 @@ import {
   score, scoreAll, total, totals,
 } from "./risks.ts";
 import { type RiskModel, DOLLARS_NOTE, contributions, dollarGains, dollarLevels, dollarTotals, dollars, makeDraws, modelFrom, money, pct } from "./risk-var.ts";
+import { changesText, reviewChanges } from "./risk-review.ts";
 
 export const risksAllowed = adultsHere;
 function guard(c: Ctx) {
@@ -350,20 +351,25 @@ export const riskTools = [
   tool({
     name: "risques_revue",
     title: "Faire une revue des risques",
-    description: "Enregistre une revue : un instantané des risques, mesures et liens, avec les totaux des six vues, et une note. Dit l'évolution depuis la revue précédente.",
-    shape: { note: z.string().optional() },
+    description: "Enregistre une revue : un instantané des risques, mesures et liens, avec les totaux des six vues, et une note. Dit l'évolution depuis la revue précédente et liste chaque changement. Avec apercu = true, n'enregistre rien : liste les changements depuis la dernière revue, pour écrire la note avant d'enregistrer.",
+    shape: { note: z.string().optional(), apercu: z.boolean().optional().describe("true : ne rien enregistrer, seulement lister les changements depuis la dernière revue") },
     write: true, adults: true,
-    run: async ({ note }, c) => {
+    run: async ({ note, apercu }, c) => {
       guard(c);
       const reg = await load(c), all = scoreAll(reg), model = await modelOf(c), t: Record<string, number> = { ...totals(all), ...dollarTotals(reg, model, makeDraws(reg, model)) };
-      const prev = await c.db.one(`select reviewed_on::text as day, totals::text as totals from public.risk_reviews where deleted_at is null order by reviewed_on desc, created_at desc limit 1`);
+      const prev = await c.db.one(`select reviewed_on::text as day, totals::text as totals, snapshot::text as snapshot from public.risk_reviews where deleted_at is null order by reviewed_on desc, created_at desc limit 1`);
       const was = prev ? JSON.parse(prev.totals) : null;
       const snapshot = { risks: reg.risksRows, mitigations: reg.mitigationRows, effects: reg.effects, links: reg.linkRows, scores: all, model };
+      const members = new Map((await c.db.all(`select id, name from public.members`)).map((x) => [x.id, x.name as string]));
+      const subs = new Map(reg.subs.map((x) => [x.id, x.title as string]));
+      const changes = prev ? reviewChanges(JSON.parse(prev.snapshot), snapshot as never, { member: (id) => members.get(id), sub: (id) => subs.get(id) }) : [];
+      const list = !prev ? "" : changes.length ? `\n\n## Changements depuis la revue du ${fmtDay(prev.day)}\n${changesText(changes)}` : `\n\nRien n'a changé depuis la revue du ${fmtDay(prev.day)}.`;
+      if (apercu) return (prev ? `Aperçu, rien n'est enregistré. Actuel ${was.actuel} → ${t.actuel}, cible ${was.cible} → ${t.cible}.` : "Aperçu : ce serait la première revue.") + list;
       await c.db.exec(`insert into public.risk_reviews (reviewed_on, note, snapshot, totals, updated_by, updated_via) values ($1::date, $2, $3::text::jsonb, $4::text::jsonb, $5::uuid, $6)`,
         [today(c), note ?? null, JSON.stringify(snapshot), JSON.stringify(t), actorId(c), c.via]);
       const since = was ? ` Depuis la revue du ${fmtDay(prev!.day)} : actuel ${was.actuel} → ${t.actuel}, cible ${was.cible} → ${t.cible}${was.cvar_actuel != null ? `, CVaR 95 actuelle ${money(was.cvar_actuel)} → ${money(t.cvar_actuel)}` : ""}.` : " C'est la première revue.";
       return `Revue enregistrée : brut ${t.brut}, actuel ${t.actuel}, cible ${t.cible} (ajustés : ${t.brut_adj}, ${t.actuel_adj}, ${t.cible_adj}).`
-        + ` En dollars sur 5 ans, vue actuelle : perte attendue ${money(t.el_actuel)}, CVaR 95 ${money(t.cvar_actuel)}.${since}`;
+        + ` En dollars sur 5 ans, vue actuelle : perte attendue ${money(t.el_actuel)}, CVaR 95 ${money(t.cvar_actuel)}.${since}${list}`;
     },
   }),
   tool({
