@@ -2,7 +2,7 @@
 // worker (risk-worker.ts) and kept until the register or the assumptions change. docs/RISKS.md, « En dollars ».
 import { useEffect, useMemo, useState } from "react";
 import type { RiskData, View } from "@shared/risks.ts";
-import { type RiskModel, DEFAULT_MODEL, modelFrom } from "@shared/risk-var.ts";
+import { type RiskModel, DEFAULT_MODEL, dollarsKey, modelFrom } from "@shared/risk-var.ts";
 import { useTable } from "./hooks";
 import type { Ask, DollarReport, WorkerAnswer } from "./risk-report";
 export { MARKS, type DollarReport, type ViewDollars } from "./risk-report";
@@ -23,11 +23,8 @@ function ask(q: Ask): Promise<WorkerAnswer> {
   const id = ++seq;
   return new Promise((resolve) => { waiting.set(id, resolve); worker!.postMessage({ ...q, id }); });
 }
-// What the numbers depend on, and nothing else (titles and notes change nothing)
-function keyOf(d: RiskData, model: RiskModel): string {
-  return JSON.stringify([model, d.risks.map((r) => [r.id, r.p_gross, r.i_gross, r.archived, r.loss_low, r.loss_high]), d.mitigations.map((m) => [m.id, m.status, m.is_reserve]),
-    d.effects.map((e) => [e.mitigation_id, e.risk_id, e.delta_p, e.delta_i]), d.links.map((l) => [l.risk_a_id, l.risk_b_id, l.kind, l.strength])]);
-}
+// What the numbers depend on, and nothing else (titles and notes change nothing): _shared/risk-var.ts
+const keyOf = dollarsKey;
 let last: { key: string; report: DollarReport } | null = null, wanted: string | null = null, timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 // One computation at a time for the whole app, after a short pause: several changes in a row (an import) make one

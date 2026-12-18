@@ -77,6 +77,14 @@ function probability(r: RiskIn, p: number, model: RiskModel): number {
   return model.p5[p - 1];
 }
 // The expected loss, exact (the simulation's mean is only checked against it)
+// Everything the dollars read from a register and its assumptions, in one string: the app recomputes only when it
+// changes. A new field read by this engine goes here too (a test changes each one and expects a new key).
+export function dollarsKey(d: RiskData, model: RiskModel): string {
+  return JSON.stringify([model, d.risks.map((r) => [r.id, r.p_gross, r.i_gross, r.archived, r.deleted_at, r.loss_low, r.loss_high, r.nature, r.p_override]),
+    d.mitigations.map((m) => [m.id, m.status, m.is_reserve, m.deleted_at]), d.effects.map((e) => [e.mitigation_id, e.risk_id, e.delta_p, e.delta_i, e.deleted_at]),
+    d.links.map((l) => [l.risk_a_id, l.risk_b_id, l.kind, l.strength, l.deleted_at])]);
+}
+
 export const expectedLoss = (levels: Level[]) => levels.reduce((s, l) => s + l.el, 0);
 
 // ---------- Random numbers: seeded, shared ----------
