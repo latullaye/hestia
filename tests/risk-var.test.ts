@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import fixture from "./fixtures/risks.json";
 import { type RiskData, scoreAll } from "../supabase/functions/_shared/risks.ts";
 import {
-  DEFAULT_MODEL, contributions, correlation, dollarGains, dollarLevels, dollars, exceedance, makeDraws, modelFrom, money, probit, simulate,
+  DEFAULT_MODEL, contributions, correlation, dollarGains, dollarLevels, dollars, dollarsKey, exceedance, makeDraws, modelFrom, money, probit, simulate,
 } from "../supabase/functions/_shared/risk-var.ts";
 
 const d = fixture as unknown as RiskData;
@@ -64,6 +64,25 @@ describe("risks in dollars", () => {
     };
     expect(dollarLevels(own, "brut", model)[0].prob).toBeCloseTo(0.1, 12);
     expect(dollarLevels(own, "actuel", model)[0].prob).toBeCloseTo(0.1 * 0.02 / 0.06, 12);
+  });
+
+  // The app recomputes only when this key changes: a nature or an own probability set in a sheet once changed nothing
+  it("changes its key with every field the dollars read, and not with a title", () => {
+    const base: RiskData = {
+      risks: [{ id: "a", code: 1, title: "A", p_gross: 2, i_gross: 3, archived: false, loss_low: null, loss_high: null, nature: "evenement", p_override: null }],
+      mitigations: [{ id: "m", code: 1, title: "M", status: "a_faire", is_reserve: false }],
+      effects: [{ mitigation_id: "m", risk_id: "a", delta_p: -1, delta_i: 0 }], links: [{ risk_a_id: "a", risk_b_id: "a", kind: "contagion", strength: 1 }],
+    };
+    const k = dollarsKey(base, model), r = base.risks[0];
+    const variants: RiskData[] = [
+      ...([["p_gross", 3], ["i_gross", 4], ["archived", true], ["loss_low", 1e4], ["loss_high", 5e4], ["nature", "condition"], ["p_override", 0.1], ["deleted_at", "2026-12-18"]] as const)
+        .map(([f, v]) => ({ ...base, risks: [{ ...r, [f]: v }] })),
+      { ...base, mitigations: [{ ...base.mitigations[0], status: "en_place" }] }, { ...base, mitigations: [{ ...base.mitigations[0], is_reserve: true }] },
+      { ...base, effects: [{ ...base.effects[0], delta_i: -1 }] }, { ...base, links: [{ ...base.links[0], strength: 2 }] },
+    ];
+    for (const v of variants) expect(dollarsKey(v, model)).not.toBe(k);
+    expect(dollarsKey(base, { ...model, p5: [0.01, 0.06, 0.15, 0.35, 0.7] })).not.toBe(k);
+    expect(dollarsKey({ ...base, risks: [{ ...r, title: "Autre" }] }, model)).toBe(k);
   });
 
   it("multiplies the amount when an aggravating risk scores 10 or more", () => {
