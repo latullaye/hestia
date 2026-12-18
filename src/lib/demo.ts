@@ -1,6 +1,7 @@
 // A fictional family for "?demo" (and "?demo=kiosk"): try the app or take screenshots without an account.
 // Nothing here is real, and nothing is sent anywhere.
 import { addDays, instant, partsIn } from "@shared/time.ts";
+import { scoreAll, totals } from "@shared/risks.ts";
 import type { Tables } from "./types";
 import type { Weather } from "./weather";
 import type { LogRow } from "./journal";
@@ -193,11 +194,16 @@ export function demoTables(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   const risk_scenario_members: Tables["risk_scenario_members"][] = [[1, 10], [1, 4], [1, 12], [2, 1], [2, 2], [2, 3]].map(([s, r]) => ({ id: `rsm-${s}-${r}`, scenario_id: `rsc-${s}`, risk_id: `rk-${r}` }));
   // The first review predates the dollars (its VaR is computed again from its snapshot, nothing in place yet); the second kept its own
   const before = { risks, mitigations: risk_mitigations.map((x) => ({ ...x, status: x.status === "en_place" ? "a_faire" : x.status })), effects: risk_mitigation_effects, links: risk_links };
+  // A month ago: R3 rated higher, a measure not started yet, the last one not there, a link weaker (the review sheet's changes)
+  const last = `rm-${M.length}`;
+  const lately = { risks: risks.map((r) => (r.code === 3 ? { ...r, p_gross: Math.min(5, r.p_gross + 1) } : r)),
+    mitigations: risk_mitigations.filter((x) => x.id !== last).map((x) => (x.status === "en_cours" ? { ...x, status: "a_faire" as const } : x)),
+    effects: risk_mitigation_effects.filter((e) => e.mitigation_id !== last), links: risk_links.map((l) => (l.id === "rl-1" ? { ...l, strength: 2 } : l)) };
   // Both reviews were made with the assumptions before the recalibration: the curve breaks before today
   const older = { p5: [0.03, 0.12, 0.35, 0.65, 0.9], bands: [[1e3, 5e3], [5e3, 25e3], [25e3, 1e5], [1e5, 3e5], [3e5, 1.5e6]], aggravation: 1.5, rho: 0.2, rhoCover: -0.2, draws: 100_000, seed: 42, threshold: 250_000 };
   const risk_reviews: Tables["risk_reviews"][] = [{ id: "rv-1", reviewed_on: d(-92), note: null, snapshot: { ...before, model: older },
     totals: { brut: 135, actuel: 124, cible: 92, brut_adj: 146, actuel_adj: 137, cible_adj: 101, el_actuel: 210_000, var_actuel: 610_000, cvar_actuel: 790_000 } },
-    { id: "rv-2", reviewed_on: d(-30), note: null, snapshot: { model: older }, totals: { brut: 135, actuel: 116, cible: 90, brut_adj: 146, actuel_adj: 128, cible_adj: 99, el_actuel: 190_000, var_actuel: 540_000, cvar_actuel: 700_000 } }];
+    { id: "rv-2", reviewed_on: d(-30), note: null, snapshot: { ...lately, scores: scoreAll(lately as never), model: older }, totals: { ...totals(scoreAll(lately as never)), el_actuel: 190_000, var_actuel: 540_000, cvar_actuel: 700_000 } }];
   const K: [Tables["preparedness_items"]["kind"], string, number | null, number, string | null][] = [["eau", "Eau embouteillée", 120, 48, "L"], ["nourriture", "Repas non périssables", 10, 10, "jours"],
     ["bebe", "Couches", 80, 30, "couches"], ["sante", "Trousse de premiers soins", 1, 1, null], ["energie", "Lampes frontales", 2, 2, null], ["energie", "Radio à manivelle", 1, 0, null],
     ["outils", "Ouvre-boîte manuel", 1, 1, null], ["argent", "Argent comptant en petites coupures", null, 0, "$"]];
