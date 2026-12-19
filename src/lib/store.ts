@@ -22,7 +22,7 @@ const SERVER_COLUMNS: Partial<Record<TableName, string[]>> & { all: string[] } =
   dishes: ["name_key"],
   arrivals: ["first_eta"],
   risk_mitigations: ["done_at"],
-  watch_items: ["original_title", "overview", "runtime", "genres", "credits", "rating", "tmdb_status", "providers", "services", "checked_at", "letterboxd_slug"],
+  watch_items: ["original_title", "overview", "runtime", "genres", "credits", "rating", "tmdb_status", "providers", "services", "checked_at", "letterboxd_slug", "last_episode"],
   members: ["letterboxd_synced_at", "letterboxd_error"],
   watch_seasons: ["name", "episode_count", "air_date"],
   chore_occurrences: ["done_at", "created_by", "stay_id"],

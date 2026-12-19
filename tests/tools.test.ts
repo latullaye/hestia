@@ -6,7 +6,7 @@ import { loadMembers, makeDb, type Db } from "../supabase/functions/_shared/db.t
 import { anthropicTools, instructions, runTool, tools, toolsFor, type Ctx } from "../supabase/functions/_shared/registry.ts";
 import { act, buttons, type Shown } from "../supabase/functions/_shared/notify-actions.ts";
 import { addDays, nextDate, partsIn } from "../supabase/functions/_shared/time.ts";
-import { syncLetterboxd } from "../supabase/functions/_shared/watch-sync.ts";
+import { enrich, syncLetterboxd } from "../supabase/functions/_shared/watch-sync.ts";
 
 const host = process.env.HESTIA_TEST_PG_HOST, port = Number(process.env.HESTIA_TEST_PG_PORT);
 const sql = postgres({ host, port, database: "hestia", username: "postgres", prepare: false, onnotice: () => {} });
@@ -138,6 +138,29 @@ describe("films and series", () => {
     expect((await syncLetterboxd(db, down, null)).errors).toEqual(["Alex : journal : Letterboxd ne répond pas (403)"]);
     expect((await db.one(`select letterboxd_error from public.members where id = $1::uuid`, [alex]))!.letterboxd_error).toBe("journal : Letterboxd ne répond pas (403)");
     await db.exec(`update public.members set letterboxd_user = null, letterboxd_synced_at = null, letterboxd_error = null, updated_via = 'system' where id = $1::uuid`, [alex]);
+  });
+  it("a new episode of a series followed: everyone with an account is told, once", async () => {
+    const id = (await db.one(`select id from public.watch_items where tmdb_id = 502`))!.id; // Night Shift: seen, season 3 marked to watch
+    let last = { season: 2, episode: 8, name: null as string | null, air_date: "2023-02-28" };
+    const tmdb = { ...fakeTmdb, details: async (kind: "movie" | "tv", n: number) => ({ ...(await fakeTmdb.details(kind, n)), last_episode: last }) };
+    const told = () => db.all(`select m.name, n.title, n.body from public.notifications n join public.members m on m.id = n.member_id
+      where n.kind = 'new_episode' order by m.name`);
+    await enrich(db, tmdb, id); // the first look: nothing to compare with
+    expect(await told()).toEqual([]);
+    last = { season: 3, episode: 1, name: "Le retour", air_date: "2099-01-01" };
+    await enrich(db, tmdb, id);
+    expect(await told()).toEqual([
+      { name: "Alex", title: "Nouvel épisode : Night Shift", body: "Saison 3, épisode 1 : Le retour" },
+      { name: "Sam", title: "Nouvel épisode : Night Shift", body: "Saison 3, épisode 1 : Le retour" },
+    ]); // not the kiosk, not a child without an account
+    await enrich(db, tmdb, id);
+    expect(await told()).toHaveLength(2); // the same episode: nothing more
+    // a series not followed (dropped) is not told
+    await db.exec(`update public.watch_items set status = 'abandonne' where id = $1::uuid`, [id]);
+    last = { season: 3, episode: 2, name: null, air_date: "2099-01-08" };
+    await enrich(db, tmdb, id);
+    expect(await told()).toHaveLength(2);
+    await db.exec(`delete from public.notifications where kind = 'new_episode'`);
   });
   it("without TMDB, an idea is kept as typed", async () => {
     expect((await run(c, "film_ajouter", { titre: "Un film sans nom" })).text).toContain("film ou une série");

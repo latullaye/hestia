@@ -21,6 +21,7 @@ function picture(p: Payload): string | null {
     case "approval_decision": return p.title.startsWith("Refus") ? "declined" : "approved";
     case "reminder": return p.url?.startsWith("#/event/") ? "event" : "chores";
     case "task_assigned": return "chores";
+    case "new_episode": return "episode";
     case "digest": case "comment": case "arrival": case "stay": return p.kind;
     default: return null;
   }

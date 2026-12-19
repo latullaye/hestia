@@ -10,10 +10,12 @@ export type Fetch = (url: string, init?: { headers?: Record<string, string> }) =
 export type Found = { kind: Kind; tmdb_id: number; title: string; original_title: string | null; year: number | null; poster_path: string | null; overview: string | null };
 export type Providers = { flatrate: string[]; rent: string[]; buy: string[]; link: string | null };
 export type SeasonInfo = { number: number; name: string | null; episode_count: number | null; air_date: string | null };
+export type EpisodeInfo = { season: number; episode: number; name: string | null; air_date: string | null };
 // What the server keeps of a film or a series
 export type Details = Found & {
   runtime: number | null; genres: string[]; credits: string | null; rating: number | null; tmdb_status: string | null;
   seasons: SeasonInfo[]; providers: Providers | null;
+  last_episode?: EpisodeInfo | null; // a series: the last one out
 };
 
 const API = "https://api.themoviedb.org/3";
@@ -72,6 +74,8 @@ export function tmdbClient(key: string, fetcher: Fetch): { search(query: string,
         tmdb_status: kind === "tv" ? text(d?.status) : null,
         seasons: kind === "tv" ? (d?.seasons ?? []).filter((s: any) => s.season_number > 0)
           .map((s: any) => ({ number: s.season_number, name: text(s.name), episode_count: s.episode_count ?? null, air_date: text(s.air_date) })) : [],
+        last_episode: kind === "tv" && d?.last_episode_to_air?.season_number != null
+          ? { season: d.last_episode_to_air.season_number, episode: d.last_episode_to_air.episode_number, name: text(d.last_episode_to_air.name), air_date: text(d.last_episode_to_air.air_date) } : null,
         providers: ca ? { flatrate: names([...(ca.flatrate ?? []), ...(ca.ads ?? []), ...(ca.free ?? [])]), rent: names(ca.rent), buy: names(ca.buy), link: text(ca.link) } : { flatrate: [], rent: [], buy: [], link: null },
       };
     },
