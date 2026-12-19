@@ -55,7 +55,7 @@ function Shell() {
     <div className="app">
       <Sidebar badge={badge} />
       <InstallBanner />
-      <Outlet />
+      <main className="app-main"><Outlet /></main>
       <IntercomFab />
       {!isKiosk && <TripSharer />}
       <div className="tabbar"><nav>

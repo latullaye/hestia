@@ -28,7 +28,7 @@ export function Chores() {
       <div className="top"><h1>Tâches</h1><SyncPill /></div>
       <Segmented value={tab} onChange={setTab} options={[{ value: "todo", label: "À faire" }, { value: "rules", label: `Tâches régulières (${chores.filter((c) => c.active).length})` }]} />
       {tab === "todo" && <>
-        <div className="row"><div className="grow" style={{ maxWidth: 260 }}><Segmented value={who} onChange={setWho} options={[{ value: "all", label: "Tout le monde" }, { value: "me", label: "Moi" }]} /></div>
+        <div className="row wrap"><div className="grow" style={{ maxWidth: 260, minWidth: 190 }}><Segmented value={who} onChange={setWho} options={[{ value: "all", label: "Tout le monde" }, { value: "me", label: "Moi" }]} /></div>
           <button className="btn primary right" onClick={() => setTask("new")}><Plus />Tâche ponctuelle</button></div>
         <div className="days-grid col" style={{ gap: 12 }}>
         {days.map((d) => {
