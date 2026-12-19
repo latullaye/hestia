@@ -132,6 +132,12 @@ de remplir le reste (`{enrich: id}` : fiche, saisons, où le voir au Canada), é
 du journal. Chaque matin, `pg_cron` (`hestia-watch`) fait tout revérifier (`{refresh: true}`). Les outils de Claude font
 la même chose directement (`_shared/watch-sync.ts`). Un titre ajouté hors ligne attend la synchro, puis le déclencheur.
 
+Letterboxd (`_shared/letterboxd.ts`, sans API : le flux RSS du journal, les pages de la liste à voir, la page d'un film pour
+son numéro TMDB) est lu par `watch` (`{letterboxd: true}`) pour chaque membre qui a un `letterboxd_user` : toutes les deux
+heures par `pg_cron` (`hestia-letterboxd`), ou pour l'appelant seul quand l'app le demande. Les écritures portent
+`updated_via = 'letterboxd'` et la personne comme auteur ; `members.letterboxd_synced_at` borne ce qui est « nouveau »,
+`letterboxd_error` garde la dernière erreur pour l'écran.
+
 ### Position pendant « Je rentre » (`location`)
 
 OwnTracks (app libre, sur le téléphone) envoie sa position en HTTP à `location?cle=…` ; la clé dit de qui il s'agit

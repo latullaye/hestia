@@ -196,6 +196,8 @@ Plus › **Cadeaux** (adultes seulement ; le kiosque ne les voit pas). Écran : 
 Plus › **Films et séries** (toute la famille et le kiosque). Écran : `src/pages/Films.tsx`, règles : `_shared/watch.ts`,
 fiches : `_shared/tmdb.ts`, serveur : la fonction `watch`.
 
+- **Le titre affiché est le titre original** (le titre québécois ou français juste en dessous), sauf s'il s'écrit dans un
+  autre alphabet (japonais, coréen…) : alors le titre français (`titles`, `_shared/watch.ts`). Claude fait pareil.
 - **Ajouter** : on cherche un titre (français ou original) ; la recherche passe par TMDB, la grande base de films et de
   séries. Un toucher l'ajoute, avec « Idée de » (qui l'a proposé). Pas trouvé ? On l'ajoute « sans fiche » (film ou série).
 - **Les fiches** se remplissent seules, par le serveur : titre et résumé en français, année, durée, genres, réalisation et
@@ -204,16 +206,27 @@ fiches : `_shared/tmdb.ts`, serveur : la fonction `watch`.
   revérifiée chaque matin (`hestia-watch`, vers 4 h 30) : un film qui arrive sur Crave passe tout seul dans « Prêt ».
   La fiche dit aussi où le louer ou l'acheter.
 - **À voir** est classé : *En cours* (séries commencées), *Prêt à regarder* (sur Netflix ou Crave, ou déjà téléchargé),
-  *À télécharger*, *Disponibilité à vérifier* (pas encore vérifié, ou ajouté sans fiche). **Vus** : les vus (avec la date)
+  *À télécharger* (ni sur Netflix ni sur Crave au Canada), *Disponibilité à vérifier* (pas encore vérifié, ou ajouté sans
+  fiche), *À venir* (une série qui attend sa prochaine saison). **Vus** : les vus (avec la date)
   et les abandonnés.
 - **Téléchargé** : une case sur la fiche d'un film à télécharger ; pour une série, par saison.
 - **Séries, par saison** : on coche les saisons vues ; la série passe *En cours*, puis *Vu* quand toutes les saisons sorties
-  le sont. Une nouvelle saison qui sort la remet *En cours* (vérification du matin). Les saisons à venir sont en gris.
+  le sont. Une nouvelle saison qui sort la remet *En cours* (vérification du matin).
+- **Une saison pas encore sortie** (annoncée par TMDB) se marque **à voir** : la série, même vue, attend dans *À venir* avec
+  la date de sortie, puis passe *En cours* le matin où la saison sort. Une série dont aucune saison n'est sortie y est aussi.
 - **Vu** : à deux, une seule fois (`watched_on`). Sur le téléphone, marquer un film vu **ouvre sa page Letterboxd** pour le
   noter (Letterboxd n'a pas d'API d'écriture : c'est la page du film, par son numéro TMDB). Pas au kiosque.
+- **Letterboxd** : chaque adulte peut relier son compte (son nom d'utilisateur, au bas de l'écran ; profil public).
+  Letterboxd n'a pas d'API ouverte : le serveur lit le **journal** du profil (flux RSS) et sa **liste à voir** (pages
+  publiques), toutes les deux heures (`hestia-letterboxd`) et à l'ouverture de l'écran (au plus tous les quarts d'heure),
+  ou par « Synchroniser ». Un film noté sur Letterboxd et présent dans la liste passe *Vu* (au jour noté) ; un film de la
+  liste à voir de Letterboxd arrive comme idée de cette personne. Seul ce qui est nouveau compte : un film remis à voir
+  ici ne repasse pas vu, un film retiré ici ne revient pas. Au journal : « depuis Letterboxd ». Dans l'autre sens, rien ne
+  s'écrit sur Letterboxd (le bouton « Vu » ouvre la page du film). Si Letterboxd refuse la lecture, l'erreur s'affiche.
 - « Abandonner », « Reprendre », « Retirer » (gardé au journal). Une note libre par titre.
 - **Avec Claude** (MCP et interphone) : `films`, `film_ajouter`, `film_modifier` (« qu'est-ce qu'on peut regarder ce soir
-  sur Crave ? », « ajoute la série Quart de nuit, idée de Sam », « on a vu la saison 2 », « le film est téléchargé »). Un
+  sur Crave ? », « ajoute la série Quart de nuit, idée de Sam », « on a vu la saison 2 », « le film est téléchargé », « la
+  saison 3 est à voir quand elle sortira »). Un
   film marqué vu par Claude donne le lien Letterboxd.
 - Crédit demandé par TMDB, au bas de l'écran. Clé : `TMDB_API_KEY` ([SETUP.md](SETUP.md)) ; sans elle, l'ajout sans fiche
   marche encore.

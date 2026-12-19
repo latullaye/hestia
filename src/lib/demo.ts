@@ -221,17 +221,19 @@ export function demoTables(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
       credits: "De Lou Martel · Avec Ines Roy, Paul Brin", overview: "Deux sœurs traversent le pays à vélo pour rendre visite à un père qu'elles n'ont pas vu depuis vingt ans.", rating: 7.8 }),
     watch(2, "tv", "Quart de nuit", 2022, { status: "en_cours", services: ["netflix"], providers: { flatrate: ["Netflix"], rent: [], buy: [], link: null }, genres: ["Policier"], proposed_by: sam,
       credits: "De Mia Côté", overview: "Une équipe d'urgentistes de nuit dans un hôpital de quartier." }),
-    watch(3, "movie", "Le Phare", 2019, { genres: ["Thriller"], providers: { flatrate: [], rent: ["Apple TV", "Google Play"], buy: [], link: null }, proposed_by: sam, note: "Conseillé par Camille" }),
+    watch(3, "movie", "Le Phare", 2019, { original_title: "The Keeper's Light", genres: ["Thriller"], providers: { flatrate: [], rent: ["Apple TV", "Google Play"], buy: [], link: null }, proposed_by: sam, note: "Conseillé par Camille" }),
     watch(4, "movie", "Petites heures", 2023, { downloaded_at: at(-1, "21:00"), genres: ["Comédie"] }),
     watch(5, "tv", "Les Bâtisseurs", 2021, { genres: ["Documentaire"], runtime: 52 }),
     watch(6, "movie", "Hiver indien", 2018, { status: "vu", watched_on: d(-6), services: ["netflix"], rating: 6.9 }),
     watch(7, "movie", "Un été sans fin", 2020, { status: "abandonne", proposed_by: sam }),
     watch(8, "movie", "Notre voisin d'en haut", 2025, { tmdb_id: null, rating: null, runtime: null, providers: null, checked_at: null }),
+    watch(9, "tv", "Les Fougères", 2023, { original_title: "Ferns", status: "vu", watched_on: d(-40), services: ["crave"], providers: { flatrate: ["Crave"], rent: [], buy: [], link: null }, genres: ["Drame"], runtime: 45 }),
   ];
   const season = (item: number, number: number, air: string, extra: Partial<Tables["watch_seasons"]> = {}): Tables["watch_seasons"] =>
     ({ id: `ws-${item}-${number}`, item_id: `wi-${item}`, number, name: `Saison ${number}`, episode_count: 8, air_date: air, seen_at: null, downloaded_at: null, ...extra });
   const watch_seasons = [season(2, 1, "2022-03-04", { seen_at: at(-20, "22:00") }), season(2, 2, "2023-03-10"), season(2, 3, addDays(today, 90)),
-    season(5, 1, "2021-09-01", { downloaded_at: at(-3, "10:00") }), season(5, 2, "2022-09-01")];
+    season(5, 1, "2021-09-01", { downloaded_at: at(-3, "10:00") }), season(5, 2, "2022-09-01"),
+    season(9, 1, "2023-10-02", { seen_at: at(-60, "21:00") }), season(9, 2, "2024-10-07", { seen_at: at(-40, "21:00") }), season(9, 3, addDays(today, 40), { wanted_at: at(-2, "20:00") })];
   return { arrivals, arrival_locations, stays, members, settings, events, event_comments, birthdays, countdowns, dishes, meal_plan, shopping_lists: lists, shopping_sections: sections, shopping_items, chores, chore_occurrences, notifications, gift_people, gifts,
     risk_families, risk_subcategories, risks, risk_mitigations, risk_mitigation_effects, risk_links, risk_scenarios, risk_scenario_members, risk_reviews, preparedness_items, watch_items, watch_seasons };
 }

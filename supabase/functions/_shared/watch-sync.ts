@@ -2,6 +2,7 @@
 // "system" (the journal keeps the family's acts, not these). Used by functions/watch (an idea added in the app, the daily
 // refresh) and by Claude's tools (an idea added by voice or the connector).
 import type { Db } from "./db.ts";
+import type { Letterboxd } from "./letterboxd.ts";
 import type { Details, Kind, tmdbClient } from "./tmdb.ts";
 import { servicesOf } from "./watch.ts";
 
@@ -45,3 +46,52 @@ export async function refreshAll(db: Db, tmdb: Tmdb): Promise<{ checked: number;
   }
   return { checked, errors };
 }
+
+// Letterboxd, for each adult who linked an account (members.letterboxd_user): a film logged in the diary there is seen
+// here (if it is in the list), a film on the watchlist there comes here as their idea. Written as "letterboxd" with the
+// person as author, so the journal says it. Only what is new since the last read counts: a film put back "to watch" here
+// is not seen again by an old diary entry, a film taken out of the list here does not come back from the watchlist.
+export async function syncLetterboxd(db: Db, lb: Letterboxd, tmdb: Tmdb | null, only?: string): Promise<{ seen: number; added: number; errors: string[] }> {
+  const people = await db.all(`select id, name, letterboxd_user, letterboxd_synced_at from public.members
+    where letterboxd_user is not null and active and deleted_at is null ${only ? "and id = $1::uuid" : ""}`, only ? [only] : []);
+  let seen = 0, added = 0;
+  const errors: string[] = [];
+  for (const p of people) {
+    const problems: string[] = [];
+    try {
+      for (const f of await lb.diary(p.letterboxd_user)) {
+        if (!f.watched_on) continue;
+        const rows = await db.exec(`update public.watch_items set status = 'vu', watched_on = $2::date, updated_by = $3::uuid, updated_via = 'letterboxd'
+          where kind = 'movie' and tmdb_id = $1 and deleted_at is null and status in ('a_voir', 'en_cours')
+            and $2::date >= (created_at at time zone private.tz())::date
+            and ($4::timestamptz is null or $2::date >= ($4::timestamptz at time zone private.tz())::date - 1)
+          returning id`, [f.tmdb_id, f.watched_on, p.id, p.letterboxd_synced_at]);
+        seen += rows.length;
+      }
+    } catch (e) { problems.push(`journal : ${(e as Error).message}`); }
+    try {
+      const known = new Set((await db.all(`select letterboxd_slug from public.watch_items where letterboxd_slug is not null`)).map((r) => r.letterboxd_slug));
+      // a few new ones at a time: each one is a page to read on Letterboxd (the rest come at the next read)
+      for (const slug of (await lb.watchlist(p.letterboxd_user)).filter((s) => !known.has(s)).slice(0, 25)) {
+        const film = await lb.film(slug);
+        const same = film && await db.one(`select id from public.watch_items where kind = $1 and tmdb_id = $2 order by deleted_at nulls first limit 1`, [film.kind, film.tmdb_id]);
+        if (same) { // already here (or taken out): remember its name there, nothing else
+          await db.exec(`update public.watch_items set letterboxd_slug = $2, updated_via = 'system' where id = $1::uuid`, [same.id, slug]);
+          continue;
+        }
+        const d = film && tmdb ? await tmdb.details(film.kind, film.tmdb_id) : null;
+        const [row] = await db.exec(`insert into public.watch_items (kind, tmdb_id, title, year, poster_path, proposed_by, letterboxd_slug, updated_by, updated_via)
+          values ($1, $2, $3, $4, $5, $6::uuid, $7, $6::uuid, 'letterboxd') returning id`,
+          [film?.kind ?? "movie", film?.tmdb_id ?? null, d?.title ?? titleOfSlug(slug), d?.year ?? null, d?.poster_path ?? null, p.id, slug]);
+        if (d) await applyDetails(db, row!.id, d);
+        added++;
+      }
+    } catch (e) { problems.push(`liste : ${(e as Error).message}`); }
+    await db.exec(`update public.members set letterboxd_synced_at = now(), letterboxd_error = $2, updated_via = 'system' where id = $1::uuid`,
+      [p.id, problems.length ? problems.join(" · ").slice(0, 300) : null]);
+    errors.push(...problems.map((x) => `${p.name} : ${x}`));
+  }
+  return { seen, added, errors };
+}
+// "the-godfather-part-ii" → "The godfather part ii": a name to show until TMDB says better (or when it cannot)
+const titleOfSlug = (slug: string) => { const s = slug.replace(/-\d{4}$/, "").replace(/-/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); };

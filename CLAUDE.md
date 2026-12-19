@@ -15,7 +15,7 @@ reprendre. Lire d'abord [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), puis [docs
    une variable `VITE_*` (tout ce qui est `VITE_*` finit dans l'app publique).
 3. **Rien n'est supprimé pour de bon.** Suppression = `deleted_at` ; un événement s'annule (`status`), une tâche se passe.
 4. **Toute écriture dit qui et d'où** : `updated_by` (membre) et `updated_via` (`app`, `kiosk`, `intercom`, `mcp`, `gcal`,
-   `system`). Le journal (`activity_log`) est écrit par des déclencheurs, jamais par le code applicatif.
+   `letterboxd`, `system`). Le journal (`activity_log`) est écrit par des déclencheurs, jamais par le code applicatif.
 5. **Un changement de schéma = une nouvelle migration** dans `supabase/migrations/` (jamais modifier une migration déjà
    appliquée en production : toutes celles du dépôt le sont, sauf mention dans `docs/ROADMAP.md`), avec son test dans
    `scripts/test-db.sql`. Le nom du fichier commence par l'horodatage `AAAAMMJJHHMMSS`, plus grand que le dernier.
@@ -62,6 +62,7 @@ supabase/
     gcal*.ts, calendar-codec.ts  le miroir Google Agenda
     schedule.ts           rythmes des tâches (même règle que private.chore_matches en SQL)
     tmdb.ts, watch*.ts, tools-watch.ts  films et séries (fiches TMDB, où les voir, saisons)
+    letterboxd.ts         lecture d'un profil Letterboxd public (journal RSS, liste à voir), sans API
   functions/mcp|intercom|gcal-sync|notify|location|poster|watch/   les sept points d'entrée
   seed/family.example.sql le modèle des données de la famille
 scripts/                  tests de base, vérification des fonctions, icônes
