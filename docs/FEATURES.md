@@ -191,6 +191,33 @@ Plus › **Cadeaux** (adultes seulement ; le kiosque ne les voit pas). Écran : 
   n'est lu, ni compté, à la personne pour qui c'est), un souhait se reprend par une copie cachée. La vue d'ensemble
   (`hestia_aujourdhui`) dit, à trois semaines d'une occasion, combien de cadeaux restent à acheter.
 
+## Films et séries
+
+Plus › **Films et séries** (toute la famille et le kiosque). Écran : `src/pages/Films.tsx`, règles : `_shared/watch.ts`,
+fiches : `_shared/tmdb.ts`, serveur : la fonction `watch`.
+
+- **Ajouter** : on cherche un titre (français ou original) ; la recherche passe par TMDB, la grande base de films et de
+  séries. Un toucher l'ajoute, avec « Idée de » (qui l'a proposé). Pas trouvé ? On l'ajoute « sans fiche » (film ou série).
+- **Les fiches** se remplissent seules, par le serveur : titre et résumé en français, année, durée, genres, réalisation et
+  distribution, note TMDB, saisons d'une série. Affiches servies par TMDB.
+- **Où le voir** : Netflix ou Crave (au Canada, données de JustWatch par TMDB), sinon **À télécharger**. La disponibilité est
+  revérifiée chaque matin (`hestia-watch`, vers 4 h 30) : un film qui arrive sur Crave passe tout seul dans « Prêt ».
+  La fiche dit aussi où le louer ou l'acheter.
+- **À voir** est classé : *En cours* (séries commencées), *Prêt à regarder* (sur Netflix ou Crave, ou déjà téléchargé),
+  *À télécharger*, *Disponibilité à vérifier* (pas encore vérifié, ou ajouté sans fiche). **Vus** : les vus (avec la date)
+  et les abandonnés.
+- **Téléchargé** : une case sur la fiche d'un film à télécharger ; pour une série, par saison.
+- **Séries, par saison** : on coche les saisons vues ; la série passe *En cours*, puis *Vu* quand toutes les saisons sorties
+  le sont. Une nouvelle saison qui sort la remet *En cours* (vérification du matin). Les saisons à venir sont en gris.
+- **Vu** : à deux, une seule fois (`watched_on`). Sur le téléphone, marquer un film vu **ouvre sa page Letterboxd** pour le
+  noter (Letterboxd n'a pas d'API d'écriture : c'est la page du film, par son numéro TMDB). Pas au kiosque.
+- « Abandonner », « Reprendre », « Retirer » (gardé au journal). Une note libre par titre.
+- **Avec Claude** (MCP et interphone) : `films`, `film_ajouter`, `film_modifier` (« qu'est-ce qu'on peut regarder ce soir
+  sur Crave ? », « ajoute la série Quart de nuit, idée de Sam », « on a vu la saison 2 », « le film est téléchargé »). Un
+  film marqué vu par Claude donne le lien Letterboxd.
+- Crédit demandé par TMDB, au bas de l'écran. Clé : `TMDB_API_KEY` ([SETUP.md](SETUP.md)) ; sans elle, l'ajout sans fiche
+  marche encore.
+
 ## Risques de la famille (adultes)
 
 Le suivi des risques qui pèsent sur la famille sur 5 ans, avec la méthode, les données et la confidentialité décrites

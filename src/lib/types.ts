@@ -66,15 +66,25 @@ export type PreparednessItem = Sync & { name: string; kind: "eau" | "nourriture"
   qty_target: number | null; qty_on_hand: number; unit: string | null; expires_on: string | null; note: string | null; sort_order: number;
   mitigation_id: string | null; shopping_list_id: string | null; shopping_item_id: string | null };
 
+// Films and series (supabase/functions/_shared/watch.ts): TMDB's columns are the server's, the rest the family's
+export type WatchItem = Sync & {
+  kind: "movie" | "tv"; tmdb_id: number | null; title: string; year: number | null; poster_path: string | null;
+  original_title?: string | null; overview?: string | null; runtime?: number | null; genres?: string[]; credits?: string | null; rating?: number | null;
+  tmdb_status?: string | null; providers?: { flatrate: string[]; rent: string[]; buy: string[]; link: string | null } | null; services?: string[]; checked_at?: string | null;
+  status: "a_voir" | "en_cours" | "vu" | "abandonne"; proposed_by: string | null; note: string | null; downloaded_at: string | null; watched_on: string | null;
+};
+export type WatchSeason = Sync & { item_id: string; number: number; name: string | null; episode_count: number | null; air_date: string | null; seen_at: string | null; downloaded_at: string | null };
+
 export type Tables = {
   members: Member; settings: Setting; events: CalEvent; event_comments: EventComment; birthdays: Birthday; countdowns: Countdown; dishes: Dish;
   meal_plan: Meal; shopping_lists: ShoppingList; shopping_sections: ShoppingSection; shopping_items: ShoppingItem; chores: Chore;
   chore_occurrences: Occurrence; notifications: Notification; gift_people: GiftPerson; gifts: Gift; arrivals: Arrival; stays: Stay; arrival_locations: ArrivalLocation;
   risk_families: RiskFamily; risk_subcategories: RiskSubcategory; risks: Risk; risk_mitigations: RiskMitigation; risk_mitigation_effects: RiskEffect;
   risk_links: RiskLink; risk_scenarios: RiskScenario; risk_scenario_members: RiskScenarioMember; risk_reviews: RiskReview; preparedness_items: PreparednessItem;
+  watch_items: WatchItem; watch_seasons: WatchSeason;
 };
 export type TableName = keyof Tables;
 export const TABLES: TableName[] = ["members", "settings", "events", "event_comments", "birthdays", "countdowns", "dishes", "meal_plan", "shopping_lists",
   "shopping_sections", "shopping_items", "chores", "chore_occurrences", "notifications", "gift_people", "gifts", "arrivals", "stays", "arrival_locations",
   "risk_families", "risk_subcategories", "risks", "risk_mitigations", "risk_mitigation_effects", "risk_links", "risk_scenarios", "risk_scenario_members",
-  "risk_reviews", "preparedness_items"];
+  "risk_reviews", "preparedness_items", "watch_items", "watch_seasons"];

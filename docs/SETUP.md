@@ -24,7 +24,7 @@ ils se saisissent directement dans GitHub, Supabase ou Google.
 
 ## 2. Déployer la base et les fonctions (Supabase)
 
-Le flux « Deploy Supabase » applique les migrations (`supabase/migrations/`) et déploie les six fonctions.
+Le flux « Deploy Supabase » applique les migrations (`supabase/migrations/`) et déploie les fonctions.
 
 1. **Jeton d'accès Supabase** : [supabase.com/dashboard/account/tokens](https://supabase.com/dashboard/account/tokens) › *Generate new token*. Le copier.
 2. **Mot de passe de la base** : celui choisi à la création du projet. Oublié ? Projet › *Project Settings › Database › Reset database password*.
@@ -89,6 +89,14 @@ d'une journée entière devient une ligne ; s'il existe déjà au même jour ave
 
 Une clé qui a été copiée ailleurs (courriel, conversation) se remplace : en créer une nouvelle, la mettre dans le secret,
 supprimer l'ancienne dans la console.
+
+### Films et séries : la clé TMDB
+
+1. Créer un compte gratuit sur [themoviedb.org](https://www.themoviedb.org/signup), puis *Paramètres › API* › demander une
+   clé (usage personnel). Copier la **clé d'API** (v3) ou le **jeton d'accès en lecture** (v4) : les deux marchent.
+2. Supabase › **Edge Functions › Secrets** › ajouter `TMDB_API_KEY` avec cette clé.
+
+Sans elle, la recherche est coupée (l'écran le dit) et l'ajout « sans fiche » marche encore.
 
 ## 6. Relier Google Agenda « Family »
 
@@ -197,5 +205,6 @@ Voir [KIOSK.md](KIOSK.md) et [MCP.md](MCP.md).
 | « Ce compte n'est pas relié à un membre » | Étape 4 : `members.auth_user_id` n'est pas rempli pour ce compte. |
 | Pas de notification | Notifications activées sur cet appareil ? Extensions `pg_net` et `pg_cron` actives ? `select * from private.config where key = 'functions_url'` doit rendre une ligne (sinon, ouvrir *Réglages* dans l'app, ou relancer le flux de déploiement). |
 | L'interphone dit que la clé manque | Secret `ANTHROPIC_API_KEY` (étape 5). |
+| Films : « la recherche n'est pas encore branchée » | Secret `TMDB_API_KEY` (étape 5). |
 | Google Agenda : erreur dans *Réglages* | Lire le message : calendrier introuvable (identifiant, partage), connexion refusée (clé JSON, jeton expiré). |
 | Voir ce que font les fonctions | Supabase › Edge Functions › une fonction › *Logs*. Appels programmés : `select * from cron.job_run_details order by start_time desc limit 20`. |

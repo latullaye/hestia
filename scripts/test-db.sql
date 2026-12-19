@@ -581,6 +581,52 @@ do $$ begin
   update public.risks set nature = 'evenement', p_override = null where id = '90000000-0000-0000-0000-000000000001';
 end $$;
 
+-- ---------- Films and series (20261219100000): the family's, seen once with its day, the server's refresh unlogged ----------
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+insert into public.watch_items (id, kind, tmdb_id, title, year, proposed_by) values
+  ('70000000-0000-0000-0000-000000000001', 'movie', 438631, '  Dune  ', 2021, '10000000-0000-0000-0000-000000000002'),
+  ('70000000-0000-0000-0000-000000000002', 'tv', 1399, 'Une série', 2011, null);
+do $$ begin
+  assert (select title from public.watch_items where id = '70000000-0000-0000-0000-000000000001') = 'Dune', 'the title is trimmed';
+  assert (select status from public.watch_items where id = '70000000-0000-0000-0000-000000000001') = 'a_voir', 'an idea is to watch';
+  begin
+    insert into public.watch_items (kind, tmdb_id, title) values ('movie', 438631, 'Dune encore');
+    assert false, 'the same film twice is refused';
+  exception when unique_violation then null;
+  end;
+  begin
+    insert into public.watch_items (kind, title) values ('livre', 'Un livre');
+    assert false, 'films and series only';
+  exception when check_violation then null;
+  end;
+  update public.watch_items set status = 'vu' where id = '70000000-0000-0000-0000-000000000001';
+  assert (select watched_on from public.watch_items where id = '70000000-0000-0000-0000-000000000001') = private.today(), 'seen today';
+  update public.watch_items set status = 'a_voir' where id = '70000000-0000-0000-0000-000000000001';
+  assert (select watched_on from public.watch_items where id = '70000000-0000-0000-0000-000000000001') is null, 'seen no more: no day';
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a9', false);
+do $$ begin
+  assert (select count(*) from public.watch_items) = 2, 'the kiosk sees the list';
+  update public.watch_items set downloaded_at = now() where id = '70000000-0000-0000-0000-000000000001';
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '', false); -- the server, as the watch function writes
+insert into public.watch_seasons (item_id, number, name, episode_count, updated_via) values
+  ('70000000-0000-0000-0000-000000000002', 1, 'Saison 1', 10, 'system'), ('70000000-0000-0000-0000-000000000002', 2, 'Saison 2', 10, 'system');
+update public.watch_items set overview = 'Résumé', services = '{crave}', checked_at = now(), updated_via = 'system' where id = '70000000-0000-0000-0000-000000000002';
+do $$ begin
+  begin
+    insert into public.watch_seasons (item_id, number, updated_via) values ('70000000-0000-0000-0000-000000000002', 1, 'system');
+    assert false, 'a season once per series';
+  exception when unique_violation then null;
+  end;
+  assert (select count(*) from public.activity_log where entity_type = 'watch_items' and action = 'create') = 2, 'ideas are in the journal';
+  assert (select via from public.activity_log where entity_type = 'watch_items' and data ? 'downloaded_at' order by id desc limit 1) = 'kiosk', 'the kiosk says where';
+  assert not exists (select 1 from public.activity_log where entity_type = 'watch_items' and action = 'update' and data ? 'overview'), 'the server''s refresh is not logged';
+  assert not exists (select 1 from public.activity_log where entity_type = 'watch_seasons'), 'nor the seasons it writes';
+end $$;
+
 -- ---------- A member removed for good: nothing blocks, their name leaves the rows ----------
 -- (rolled back: the tool tests that follow use the same family)
 begin;

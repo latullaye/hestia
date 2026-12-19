@@ -1,5 +1,5 @@
 // Everything that is not a daily screen: birthdays, the activity log, settings, the kiosk view.
-import { Bike, Cake, CalendarDays, ChevronRight, Gift, History, House, Inbox as InboxIcon, ListChecks, MonitorSmartphone, Plane, Settings, ShieldCheck, ShoppingCart, Users, Utensils } from "lucide-react";
+import { Bike, Cake, CalendarDays, ChevronRight, Clapperboard, Gift, History, House, Inbox as InboxIcon, ListChecks, MonitorSmartphone, Plane, Settings, ShieldCheck, ShoppingCart, Users, Utensils } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Empty, SyncPill } from "../components/ui";
@@ -17,6 +17,7 @@ export function More() {
   const links: { to: string; icon: JSX.Element; label: string; count?: number }[] = [
     { to: "/inbox", icon: <InboxIcon />, label: "Boîte de réception", count: badge },
     { to: "/birthdays", icon: <Cake />, label: "Anniversaires de l'année" },
+    { to: "/films", icon: <Clapperboard />, label: "Films et séries" },
     ...(isAdult ? [{ to: "/leaving", icon: <House />, label: "Je rentre" }, { to: "/trajets", icon: <Bike />, label: "Mes trajets" }, { to: "/gifts", icon: <Gift />, label: "Cadeaux" }, { to: "/risques", icon: <ShieldCheck />, label: "Risques" }] : []), { to: "/journal", icon: <History />, label: "Journal et statistiques" },
     { to: "/kiosk", icon: <MonitorSmartphone />, label: "Vue kiosque" }, { to: "/settings", icon: <Settings />, label: "Réglages" },
   ];
@@ -31,7 +32,7 @@ export function More() {
 // One icon per part of the app, drawn before each line of the journal
 const MODULE_ICON: Record<ModuleKey, JSX.Element> = {
   courses: <ShoppingCart />, taches: <ListChecks />, repas: <Utensils />, agenda: <CalendarDays />, rentre: <House />, absences: <Plane />,
-  dates: <Cake />, risques: <ShieldCheck />, famille: <Users />,
+  dates: <Cake />, films: <Clapperboard />, risques: <ShieldCheck />, famille: <Users />,
 };
 type Top = { item: string; list: string; n: number; last: string };
 
@@ -40,6 +41,7 @@ type Top = { item: string; list: string; n: number; last: string };
 export function Journal() {
   const { tz } = useHousehold(), members = useMembers(), status = useSyncStatus(), { isAdult } = useSession();
   const risks = useTable("risks"), mitigations = useTable("risk_mitigations"), lists = useTable("shopping_lists"), dishes = useTable("dishes"), events = useTable("events"), effects = useTable("risk_mitigation_effects"), links = useTable("risk_links");
+  const watch = useTable("watch_items"), seasons = useTable("watch_seasons");
   const [domain, setDomain] = useState<"all" | ModuleKey>("all");
   const [rows, setRows] = useState<LogRow[] | null>(null);
   const [top, setTop] = useState<Top[]>([]);
@@ -65,9 +67,11 @@ export function Journal() {
   const lk = useMemo<Lookup>(() => {
     const byId = <T extends { id: string }>(xs: T[]) => new Map<string, T>(xs.map((x) => [x.id, x]));
     const r = byId(risks), m = byId(mitigations), l = byId(lists), dsh = byId(dishes), ev = byId(events), fx = byId(effects), ln = byId(links);
+    const w = byId(watch), ss = byId(seasons);
     return { tz, member: (id) => members.byId.get(id)?.name, risk: (id) => r.get(id), mitigation: (id) => m.get(id),
-      list: (id) => l.get(id)?.name, dish: (id) => dsh.get(id)?.name, event: (id) => ev.get(id)?.title, effect: (id) => fx.get(id), link: (id) => ln.get(id) };
-  }, [tz, members, risks, mitigations, lists, dishes, events, effects, links]);
+      list: (id) => l.get(id)?.name, dish: (id) => dsh.get(id)?.name, event: (id) => ev.get(id)?.title, effect: (id) => fx.get(id), link: (id) => ln.get(id),
+      season: (id) => { const s = ss.get(id); return s ? { number: s.number, item: w.get(s.item_id)?.title ?? "?" } : undefined; } };
+  }, [tz, members, risks, mitigations, lists, dishes, events, effects, links, watch, seasons]);
   const days = useMemo(() => {
     const out: { day: string; lines: (Line & { id: number; at: string })[] }[] = [];
     for (const r of rows ?? []) {
