@@ -223,7 +223,7 @@ function Register({ m, onOpen }: { m: RiskModel; onOpen: (code: number) => void 
     const v = sort.k === "code" ? a.r.code - b.r.code : sort.k === "title" ? a.r.title.localeCompare(b.r.title) : a[sort.k].score - b[sort.k].score || a.r.code - b.r.code;
     return sort.desc ? -v : v;
   });
-  const th = (k: SortKey, label: string) => <th><button type="button" onClick={() => setSort({ k, desc: sort.k === k ? !sort.desc : k !== "code" && k !== "title" })} aria-sort={sort.k === k ? (sort.desc ? "descending" : "ascending") : "none"}>{label}{sort.k === k ? (sort.desc ? " ↓" : " ↑") : ""}</button></th>;
+  const th = (k: SortKey, label: string) => <th aria-sort={sort.k === k ? (sort.desc ? "descending" : "ascending") : "none"}><button type="button" onClick={() => setSort({ k, desc: sort.k === k ? !sort.desc : k !== "code" && k !== "title" })}>{label}{sort.k === k ? (sort.desc ? " ↓" : " ↑") : ""}</button></th>;
   return (
     <>
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>

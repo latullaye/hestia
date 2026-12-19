@@ -118,5 +118,8 @@ C'est une demande ferme de la famille, à respecter dans tout nouvel écran :
 - **Le logo** : une maison dont les murs forment un H, et la barre du H se termine par un point ambre (la braise du foyer).
   C'est la seule touche de couleur chaude hors de `--warn`. L'icône est `public/icons/icon.svg` (`npm run icons` refait
   les PNG) ; le nom en lettres liées est le composant `Wordmark` (`src/components/icons.tsx`), où la braise sert de point au i.
+- **Lisible par tous** (docs/FEATURES.md, « Lisible par tous ») : texte à 4,5:1 au moins sur son fond, en clair et en sombre
+  (les couleurs de `src/styles.css` le respectent : ne pas estomper un texte par `opacity`) ; étiquettes en casse de phrase,
+  sans capitales espacées ; un champ passe par `Field`, qui le relie à son nom ; un petit bouton tactile garde 44 px de zone.
 - Deux polices seulement (Ubuntu pour les titres et les chiffres, Atkinson Hyperlegible pour le texte), les variables de
   `src/styles.css` pour toutes les couleurs, et le thème sombre vérifié à chaque ajout.

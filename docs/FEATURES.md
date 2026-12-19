@@ -460,6 +460,20 @@ propre icône, carrée et opaque : le pictogramme de l'écran sur le bleu-vert, 
 (`public/icons/shortcut-*.png`, refaites par `ONLY=shortcut- npm run icons`, déclarées dans `vite.config.ts`). Android
 redessine les raccourcis quand Chrome met à jour l'app installée, ce qui peut prendre un jour après un changement.
 
+## Lisible par tous
+
+Revu avec les grilles d'audit frontend-design et ui-ux-pro-max (accessibilité d'abord), sans changer le style de la maison :
+
+- **Contraste** : tout texte se lit à 4,5:1 au moins, en clair comme en sombre, y compris sur les fonds teintés (étiquettes,
+  onglets) ; les dates passées s'estompent par la couleur, pas par la transparence.
+- **Un doigt suffit** : sur écran tactile, les petits boutons, puces et onglets gardent leur taille mais se touchent sur
+  44 px (zone invisible autour, `@media (pointer: coarse)` dans `src/styles.css`).
+- **Clavier** : le focus se voit toujours (contour bleu-vert), seulement au clavier.
+- **Lecteurs d'écran** : chaque champ est relié à son nom (`Field`, `src/components/ui.tsx`), un groupe de puces est un
+  groupe nommé ; chaque écran a sa zone principale (`<main>`) et son titre ; le tri du registre des risques est annoncé.
+- **Étiquettes en casse de phrase** (« Dîner », « Fruits & légumes »), pas en petites capitales espacées : plus calme, plus
+  lisible. Seules les abréviations des jours du calendrier restent en capitales.
+
 ## Sur ordinateur
 
 À partir de 1024 px de large (un ordinateur, ou une tablette tenue à l'horizontale), Hestia se met en page pour un grand

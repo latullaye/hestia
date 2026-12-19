@@ -37,7 +37,7 @@ export function Birthdays() {
           const rows = birthdays.filter((b) => b.month === i + 1 && b.kind !== "memorial").sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
           return (
             <div key={name} className={`card month-card ${i + 1 === m0 ? "now" : ""}`}>
-              <h3>{cap(name)} <span className="muted small">{rows.length || ""}</span></h3>
+              <h2>{cap(name)} <span className="muted small">{rows.length || ""}</span></h2>
               {rows.map((b) => (
                 <button key={b.id} className={`bday ${i + 1 < m0 || (i + 1 === m0 && b.day < d0) ? "past" : ""}`} onClick={() => setEdit(b)}>
                   <span className="d">{b.day}</span><span className="grow">{b.kind === "anniversary" && <Glyph name="heart" />}{b.name}{b.year ? <span className="muted small"> · {year - b.year} ans</span> : null}</span>

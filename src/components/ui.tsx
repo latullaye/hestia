@@ -1,6 +1,6 @@
 // Small building blocks shared by every screen.
 import { Check, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useSyncStatus, type Members } from "../lib/hooks";
 import type { Member } from "../lib/types";
 
@@ -53,8 +53,19 @@ export function Segmented<T extends string>({ value, onChange, options }: { valu
   return <div className="seg">{options.map((o) => <button type="button" key={o.value} className={o.value === value ? "on" : ""} onClick={() => onChange(o.value)}>{o.label}</button>)}</div>;
 }
 
+// A field's name is tied to its control: a lone input, select or textarea gets a <label> (read aloud, a tap on the name
+// focuses it); anything else (chips, several controls) is a named group, since a <label> would press its first button.
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
-  return <div className="field"><span className="label">{label}</span>{children}{hint && <span className="tiny muted">{hint}</span>}</div>;
+  const id = useId(), hintId = hint ? `${id}-hint` : undefined;
+  const control = isValidElement<{ id?: string; "aria-describedby"?: string }>(children) && ["input", "select", "textarea"].includes(children.type as string) ? children : null;
+  if (control) return (
+    <div className="field">
+      <label className="label" htmlFor={control.props.id ?? id}>{label}</label>
+      {cloneElement(control, { id: control.props.id ?? id, "aria-describedby": control.props["aria-describedby"] ?? hintId })}
+      {hint && <span id={hintId} className="tiny muted">{hint}</span>}
+    </div>
+  );
+  return <div className="field" role="group" aria-labelledby={id}><span id={id} className="label">{label}</span>{children}{hint && <span className="tiny muted">{hint}</span>}</div>;
 }
 
 export function CheckBox({ on, round }: { on: boolean; round?: boolean }) {
