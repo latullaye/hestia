@@ -44,9 +44,9 @@ export const moduleOf = (table: string): ModuleKey =>
 // Where it was done from, said plainly
 export const VIA: Record<string, string> = {
   app: "dans l'app", kiosk: "au kiosque de la cuisine", intercom: "par l'interphone", mcp: "avec Claude (hors de l'app)",
-  gcal: "depuis Google Agenda", system: "par Hestia",
+  gcal: "depuis Google Agenda", system: "par Hestia", letterboxd: "depuis Letterboxd",
 };
-const SOURCE: Record<string, string> = { gcal: "Google Agenda", system: "Hestia", mcp: "Claude", intercom: "L'interphone", kiosk: "Le kiosque" };
+const SOURCE: Record<string, string> = { gcal: "Google Agenda", system: "Hestia", mcp: "Claude", intercom: "L'interphone", kiosk: "Le kiosque", letterboxd: "Letterboxd" };
 
 const SLOT: Record<string, string> = { breakfast: "déjeuner", lunch: "dîner", dinner: "souper" };
 const LINK: Record<string, string> = { contagion: "contagion", aggravation: "aggravation", couverture: "couverture" };
@@ -140,7 +140,9 @@ export function describe(r: LogRow, lk: Lookup): Line | null {
     case "stays": return generic(`l'absence ${name}`);
     case "birthdays": return generic(`la date de ${r.label ?? "quelqu'un"}`);
     case "countdowns": return generic(`le décompte ${name}`);
-    case "members": return generic(`le profil de ${r.label ?? "quelqu'un"}`);
+    case "members":
+      if (r.action === "update" && diff.letterboxd_user && keys.length === 1) return line(diff.letterboxd_user[1] ? "a relié son compte Letterboxd" : "a délié son compte Letterboxd");
+      return generic(`le profil de ${r.label ?? "quelqu'un"}`);
     case "settings": return line(`a changé ${SETTING[r.label ?? ""] ?? "un réglage"}`);
     case "risks": {
       const code = now("code") ?? lk.risk?.(r.entity_id ?? "")?.code;
@@ -198,6 +200,7 @@ export function describe(r: LogRow, lk: Lookup): Line | null {
       const s = lk.season?.(r.entity_id ?? ""), what = s ? `la saison ${s.number} de ${q(s.item)}` : name || "une saison";
       if (r.action === "update" && diff.seen_at) return line(diff.seen_at[1] ? `a vu ${what}` : `a remis ${what} à voir`);
       if (r.action === "update" && diff.downloaded_at) return line(diff.downloaded_at[1] ? `a téléchargé ${what}` : `a marqué ${what} comme pas encore téléchargée`);
+      if (r.action === "update" && diff.wanted_at) return line(diff.wanted_at[1] ? `a marqué ${what} à voir quand elle sortira` : `ne compte plus voir ${what}`);
       return generic(what);
     }
     case "risk_reviews": return r.action === "create" ? line("a fait une revue des risques") : generic("une revue des risques");

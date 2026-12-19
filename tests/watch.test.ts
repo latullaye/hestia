@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type Fetch, posterUrl, tmdbClient } from "../supabase/functions/_shared/tmdb.ts";
-import { aired, letterboxdUrl, nextSeason, runtimeLabel, seriesStatus, servicesOf, whereLabel, whereToWatch } from "../supabase/functions/_shared/watch.ts";
+import { hasNextPage, letterboxdClient, letterboxdUser, parseDiary, parseFilmPage, parseWatchlist } from "../supabase/functions/_shared/letterboxd.ts";
+import { aired, awaited, coming, letterboxdUrl, nextSeason, runtimeLabel, seriesStatus, servicesOf, titleOf, titles, whereLabel, whereToWatch } from "../supabase/functions/_shared/watch.ts";
 
 // TMDB's answers, as it gives them (trimmed), for a fictional film and series
 const FILM = {
@@ -88,5 +89,59 @@ describe("where to watch, and how far along", () => {
     expect(letterboxdUrl({ kind: "tv", tmdb_id: 202, title: "x" })).toBeNull();
     expect(runtimeLabel(155, "movie")).toBe("2 h 35");
     expect(runtimeLabel(45, "tv")).toBe("45 min par épisode");
+  });
+});
+
+describe("the title shown, and the seasons to come", () => {
+  it("the original title first, unless it is in another alphabet", () => {
+    expect(titles({ title: "La grande traversée", original_title: "The Long Crossing" })).toEqual({ main: "The Long Crossing", other: "La grande traversée" });
+    expect(titles({ title: "Incendies", original_title: "Incendies" })).toEqual({ main: "Incendies", other: null });
+    expect(titles({ title: "L'Été d'Amélie", original_title: "L'été d'Amélie" })).toEqual({ main: "L'été d'Amélie", other: null });
+    expect(titles({ title: "Le Voyage de Chihiro", original_title: "千と千尋の神隠し" })).toEqual({ main: "Le Voyage de Chihiro", other: "千と千尋の神隠し" });
+    expect(titleOf({ title: "Sans fiche", original_title: null })).toBe("Sans fiche");
+  });
+  it("a series waits for a season marked to watch, or for its first one", () => {
+    const today = "2026-12-19";
+    const seen = [{ number: 1, air_date: "2022-01-10", seen_at: "x" }, { number: 2, air_date: "2027-01-08", seen_at: null }];
+    expect(coming(seen, today).map((s) => s.number)).toEqual([2]);
+    expect(awaited(seen, today)).toBeUndefined(); // not marked: the daily refresh brings it back when it is out
+    expect(awaited([seen[0], { ...seen[1], wanted_at: "t" }], today)?.number).toBe(2);
+    expect(awaited([{ number: 1, air_date: "2027-03-01", seen_at: null }], today)?.number).toBe(1); // nothing out yet
+    expect(awaited([{ number: 1, air_date: "2022-01-10", seen_at: null }, { number: 2, air_date: null, seen_at: null, wanted_at: "t" }], today)).toBeUndefined(); // season 1 first
+  });
+});
+
+describe("Letterboxd", () => {
+  it("reads the diary feed: films only, with their TMDB number and the day", () => {
+    const xml = `<rss><channel><item><title>Lighthouse, 2019 - ★★★★</title><letterboxd:watchedDate>2026-12-18</letterboxd:watchedDate>
+      <letterboxd:filmTitle><![CDATA[Lighthouse & co]]></letterboxd:filmTitle><letterboxd:filmYear>2019</letterboxd:filmYear>
+      <letterboxd:memberRating>4.0</letterboxd:memberRating><tmdb:movieId>504</tmdb:movieId></item>
+      <item><title>A list</title><description>…</description></item></channel></rss>`;
+    expect(parseDiary(xml)).toEqual([{ tmdb_id: 504, title: "Lighthouse & co", year: 2019, watched_on: "2026-12-18", rating: 4 }]);
+  });
+  it("reads a watchlist page and a film's page", () => {
+    const page = `<li class="poster-container"><div class="react-component" data-item-slug="the-long-crossing" data-item-link="/film/the-long-crossing/"></div></li>
+      <li><div class="poster film-poster" data-film-slug="night-shift-2022" data-target-link="/film/night-shift-2022/"></div></li><a class="next" href="/x/watchlist/page/2/">`;
+    expect(parseWatchlist(page)).toEqual(["the-long-crossing", "night-shift-2022"]);
+    expect(hasNextPage(page)).toBe(true);
+    expect(parseFilmPage(`<body class="film" data-tmdb-id="501" data-tmdb-type="movie">`)).toEqual({ tmdb_id: 501, kind: "movie" });
+    expect(parseFilmPage(`<a href="https://www.themoviedb.org/tv/502/" class="micro-button">TMDB</a>`)).toEqual({ tmdb_id: 502, kind: "tv" });
+    expect(parseFilmPage(`<body>`)).toBeNull();
+  });
+  it("takes the user name however it is given", () => {
+    expect(letterboxdUser("@alex_f")).toBe("alex_f");
+    expect(letterboxdUser("https://letterboxd.com/alex_f/films/")).toBe("alex_f");
+    expect(letterboxdUser("alex f")).toBeNull();
+  });
+  it("a whole watchlist, a page at a time; a profile not found is said", async () => {
+    const asked: string[] = [];
+    const lb = letterboxdClient(async (url) => {
+      asked.push(url);
+      if (url.includes("/nobody/")) return { ok: false, status: 404, text: async () => "" };
+      return { ok: true, status: 200, text: async () => (url.endsWith("/page/2/") ? `<div data-film-slug="b">` : `<div data-film-slug="a"><a class="next">`) };
+    });
+    expect(await lb.watchlist("alex")).toEqual(["a", "b"]);
+    expect(asked).toEqual(["https://letterboxd.com/alex/watchlist/", "https://letterboxd.com/alex/watchlist/page/2/"]);
+    await expect(lb.diary("nobody")).rejects.toThrow("n'existe pas");
   });
 });
