@@ -627,6 +627,23 @@ do $$ begin
   assert not exists (select 1 from public.activity_log where entity_type = 'watch_seasons'), 'nor the seasons it writes';
 end $$;
 
+-- ---------- A season to come marked to watch; a Letterboxd account (20261219180000) ----------
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+do $$ begin
+  update public.watch_seasons set wanted_at = now() where item_id = '70000000-0000-0000-0000-000000000002' and number = 2;
+  assert (select via from public.activity_log where entity_type = 'watch_seasons' and data ? 'wanted_at' order by id desc limit 1) = 'app', 'a season marked to watch is the family''s act';
+  update public.members set letterboxd_user = 'alex_films' where id = '10000000-0000-0000-0000-000000000001';
+  begin
+    update public.members set letterboxd_user = 'pas un nom' where id = '10000000-0000-0000-0000-000000000001';
+    assert false, 'a Letterboxd user name has no spaces';
+  exception when check_violation then null;
+  end;
+  update public.members set letterboxd_user = null where id = '10000000-0000-0000-0000-000000000001';
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+
 -- ---------- A member removed for good: nothing blocks, their name leaves the rows ----------
 -- (rolled back: the tool tests that follow use the same family)
 begin;

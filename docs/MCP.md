@@ -61,7 +61,7 @@ L'adresse donne accès aux données de la famille : la traiter comme un mot de p
 | `cadeau_personne_enregistrer` | Ajoute, change ou retire une personne de la liste (occasions, anniversaire relié, membre qui utilise Hestia). |
 | `films` | Les films et séries : à voir, en cours, vus ou abandonnés ; filtres Netflix, Crave, à télécharger, prêt ce soir. Avec où les voir, la saison suivante d'une série, qui l'a proposé. |
 | `film_ajouter` | Ajoute un film ou une série (cherché dans TMDB, ou sans fiche) ; demande de choisir quand plusieurs titres se ressemblent. |
-| `film_modifier` | Statut (vu, en cours, abandonné, à voir), téléchargé, saison vue (avec les précédentes), note, retirer. Un film vu donne son lien Letterboxd. |
+| `film_modifier` | Statut (vu, en cours, abandonné, à voir), téléchargé, saison vue (avec les précédentes), saison pas encore sortie à voir (`saison_a_voir`), note, retirer. Un film vu donne son lien Letterboxd. |
 | `trajets` | Les trajets « Je rentre » d'une personne : prévenu, parti, annoncé, arrivé, durée et écart ; médianes de la période et par mois. |
 | `risques` | Les risques de la famille et leurs scores (vue brut, actuel ou cible, ajustée ou non, par famille), avec en tête la même vue en dollars (perte attendue, VaR 95, CVaR 95 ; pour une famille, ses risques seuls) ; une condition ou un coût prévu est marqué `[condition]` ou `[coût prévu]`. Adultes seulement ([RISKS.md](RISKS.md)). |
 | `risques_dollars` | Les risques en dollars sur 5 ans pour une vue (`vue`, `correlation`) : perte attendue (et par an), VaR 95, CVaR 95, probabilité de perdre plus que le seuil (100 k$ par défaut), les 8 plus fortes parts de la CVaR, Brut → Actuel → Cible. |

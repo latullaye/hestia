@@ -6,6 +6,7 @@ import { loadMembers, makeDb, type Db } from "../supabase/functions/_shared/db.t
 import { anthropicTools, instructions, runTool, tools, toolsFor, type Ctx } from "../supabase/functions/_shared/registry.ts";
 import { act, buttons, type Shown } from "../supabase/functions/_shared/notify-actions.ts";
 import { addDays, nextDate, partsIn } from "../supabase/functions/_shared/time.ts";
+import { syncLetterboxd } from "../supabase/functions/_shared/watch-sync.ts";
 
 const host = process.env.HESTIA_TEST_PG_HOST, port = Number(process.env.HESTIA_TEST_PG_PORT);
 const sql = postgres({ host, port, database: "hestia", username: "postgres", prepare: false, onnotice: () => {} });
@@ -47,7 +48,8 @@ const fakeTmdb = {
   async details(kind: "movie" | "tv", id: number) {
     const base = (await fakeTmdb.search("")).find((f) => f.tmdb_id === id)!;
     return { ...base, kind, runtime: kind === "tv" ? 45 : 120, genres: ["Drame"], credits: "De Quelqu'un", rating: 7.5, tmdb_status: kind === "tv" ? "Returning Series" : null,
-      seasons: kind === "tv" ? [{ number: 1, name: "Saison 1", episode_count: 8, air_date: "2022-01-10" }, { number: 2, name: "Saison 2", episode_count: 8, air_date: "2023-01-10" }] : [],
+      seasons: kind === "tv" ? [{ number: 1, name: "Saison 1", episode_count: 8, air_date: "2022-01-10" }, { number: 2, name: "Saison 2", episode_count: 8, air_date: "2023-01-10" },
+        { number: 3, name: "Saison 3", episode_count: null, air_date: "2099-01-01" }] : [],
       providers: id === 501 ? { flatrate: ["Crave"], rent: [], buy: [], link: null } : { flatrate: [], rent: ["Apple TV"], buy: [], link: null } };
   },
 };
@@ -76,7 +78,7 @@ describe("films and series", () => {
   it("adds an idea found in TMDB, with where to watch it, once", async () => {
     const tc = { ...c, tmdb: fakeTmdb };
     const text = await ok(tc, "film_ajouter", { titre: "traversée", idee_de: "Sam" });
-    expect(text).toMatch(/^Ajouté : \*\*La grande traversée\*\* \(film, 2024, 2 h\) · Sur Crave · idée de Sam/);
+    expect(text).toMatch(/^Ajouté : \*\*The Long Crossing\*\* « La grande traversée » \(film, 2024, 2 h\) · Sur Crave · idée de Sam/); // the original title first
     expect(await ok(tc, "film_ajouter", { titre: "La grande traversée" })).toBe("La grande traversée est déjà dans la liste (à voir).");
     const row = await db.one(`select genres, services, checked_at is not null as checked, updated_via from public.watch_items where tmdb_id = 501`);
     expect(row).toMatchObject({ genres: ["Drame"], services: ["crave"], checked: true, updated_via: "system" });
@@ -88,20 +90,54 @@ describe("films and series", () => {
     const two = await run(tc, "film_ajouter", { titre: "Le Phare" });
     expect(two.error).toBe(true);
     expect(two.text).toContain("Le Phare (film, 1999) [tmdb 503] ; Le Phare (film, 2019) [tmdb 504]");
-    expect(await ok(tc, "film_ajouter", { titre: "Le Phare", annee: 2019 })).toContain("**Le Phare** (film, 2019, 2 h) · À télécharger");
+    expect(await ok(tc, "film_ajouter", { titre: "Le Phare", annee: 2019 })).toContain("**Lighthouse** « Le Phare » (film, 2019, 2 h) · À télécharger");
   });
   it("a series: seasons seen in order, downloaded, seen; a film seen gives its Letterboxd page", async () => {
     const tc = { ...kiosk, tmdb: fakeTmdb };
     expect(await ok(tc, "film_ajouter", { titre: "quart de nuit", type: "serie" })).toContain("prochaine : saison 1 (0/2 vues)");
-    expect(await ok(tc, "film_modifier", { film: "quart de nuit", saison: 1 })).toBe("Quart de nuit : saison 1 vue.");
+    expect(await ok(tc, "film_modifier", { film: "quart de nuit", saison: 1 })).toBe("Night Shift : saison 1 vue.");
     expect(await ok(tc, "films", { ou: "a_telecharger" })).toMatch(/Quart de nuit.+À télécharger · en cours · prochaine : saison 2 \(1\/2 vues\)/);
     await ok(tc, "film_modifier", { film: "quart de nuit", telecharge: true, saison: 2 });
-    expect(await ok(tc, "films", { ou: "pret" })).toContain("Quart de nuit** (série, 2022, 45 min par épisode) · Téléchargé");
+    expect(await ok(tc, "films", { ou: "pret" })).toContain("Night Shift** « Quart de nuit » (série, 2022, 45 min par épisode) · Téléchargé");
     await ok(tc, "film_modifier", { film: "quart de nuit", saison: 2 });
     expect((await db.one(`select status from public.watch_items where tmdb_id = 502`))!.status).toBe("vu");
-    expect(await ok(c, "film_modifier", { film: "traversée", statut: "vu" })).toBe("La grande traversée : vu. Pour le noter sur Letterboxd : https://letterboxd.com/tmdb/501/");
+    // a season not out yet, to watch: the series waits in "coming soon", in the list of what is to watch
+    expect((await run(tc, "film_modifier", { film: "night shift", saison_a_voir: 2 })).text).toContain("pas annoncée comme à venir (à venir : 3)");
+    expect(await ok(tc, "film_modifier", { film: "night shift", saison_a_voir: 3 })).toBe("Night Shift : saison 3 à voir quand elle sortira.");
+    expect(await ok(tc, "films")).toMatch(/Night Shift.+vu le .+à venir : saison 3 le 2099-01-01, marquée à voir/);
+    expect(await ok(c, "film_modifier", { film: "traversée", statut: "vu" })).toBe("The Long Crossing : vu. Pour le noter sur Letterboxd : https://letterboxd.com/tmdb/501/");
     expect(await ok(c, "films", { statut: "vu" })).toMatch(/La grande traversée.+vu le \d{4}-\d\d-\d\d/);
     expect(await ok(c, "films")).not.toContain("La grande traversée");
+  });
+  it("Letterboxd: a film logged there is seen here, the watchlist comes as ideas, once", async () => {
+    const alex = (await db.one(`select id from public.members where name = 'Alex'`))!.id;
+    await db.exec(`update public.members set letterboxd_user = 'alex_films' where id = $1::uuid`, [alex]);
+    const day = today;
+    const asked: string[] = [];
+    const lb = {
+      diary: async (u: string) => { asked.push(`diary ${u}`); return [{ tmdb_id: 504, title: "Lighthouse", year: 2019, watched_on: day, rating: 4 }, { tmdb_id: 999, title: "Pas ici", year: 2000, watched_on: day, rating: null }]; },
+      watchlist: async (u: string) => { asked.push(`watchlist ${u}`); return ["the-long-crossing", "a-new-one"]; },
+      film: async (slug: string) => { asked.push(`film ${slug}`); return slug === "the-long-crossing" ? { tmdb_id: 501, kind: "movie" as const } : { tmdb_id: 777, kind: "movie" as const }; },
+    };
+    expect(await syncLetterboxd(db, lb, null)).toEqual({ seen: 1, added: 1, errors: [] });
+    expect(asked).toEqual(["diary alex_films", "watchlist alex_films", "film the-long-crossing", "film a-new-one"]);
+    const seen = await db.one(`select status, watched_on::text as d from public.watch_items where tmdb_id = 504`);
+    expect(seen).toEqual({ status: "vu", d: day });
+    const added = await db.one(`select title, proposed_by, letterboxd_slug from public.watch_items where tmdb_id = 777`);
+    expect(added).toEqual({ title: "A new one", proposed_by: alex, letterboxd_slug: "a-new-one" });
+    const log = await db.all(`select via, action, actor_id from public.activity_log where entity_type = 'watch_items' and via = 'letterboxd' order by id`);
+    expect(log.map((l) => `${l.action} ${l.actor_id === alex}`)).toEqual(["update true", "create true"]);
+    // the next read: the films already known are not asked again; a film put back "to watch" is not seen again by an old entry
+    await db.exec(`update public.watch_items set status = 'a_voir', updated_via = 'app' where tmdb_id = 504`);
+    await db.exec(`update public.members set letterboxd_synced_at = now() + interval '3 days' where id = $1::uuid`, [alex]);
+    asked.length = 0;
+    expect(await syncLetterboxd(db, lb, null)).toEqual({ seen: 0, added: 0, errors: [] });
+    expect(asked).toEqual(["diary alex_films", "watchlist alex_films"]);
+    // Letterboxd unreachable: said on the person, the rest goes on
+    const down = { ...lb, diary: async () => { throw new Error("Letterboxd ne répond pas (403)"); } };
+    expect((await syncLetterboxd(db, down, null)).errors).toEqual(["Alex : journal : Letterboxd ne répond pas (403)"]);
+    expect((await db.one(`select letterboxd_error from public.members where id = $1::uuid`, [alex]))!.letterboxd_error).toBe("journal : Letterboxd ne répond pas (403)");
+    await db.exec(`update public.members set letterboxd_user = null, letterboxd_synced_at = null, letterboxd_error = null, updated_via = 'system' where id = $1::uuid`, [alex]);
   });
   it("without TMDB, an idea is kept as typed", async () => {
     expect((await run(c, "film_ajouter", { titre: "Un film sans nom" })).text).toContain("film ou une série");

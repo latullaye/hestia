@@ -23,7 +23,18 @@ export const STATUS_LABEL: Record<WatchStatus, string> = { a_voir: "À voir", en
 export const KIND_LABEL = { movie: "Film", tv: "Série" } as const;
 
 type ItemLike = { kind: string; tmdb_id?: number | null; title: string; services?: string[] | null; checked_at?: string | null; downloaded_at?: string | null; providers?: Providers | null };
-type SeasonLike = { number: number; air_date?: string | null; seen_at?: string | null; downloaded_at?: string | null; deleted_at?: string | null };
+type SeasonLike = { number: number; air_date?: string | null; seen_at?: string | null; downloaded_at?: string | null; wanted_at?: string | null; deleted_at?: string | null };
+
+// The title shown is the original one (the family's wish), unless it is written in another alphabet (Japanese, Korean,
+// Greek…): then the French one. The other one is said beside it, when it differs.
+const LATIN = /^[\p{Script=Latin}\p{N}\p{P}\p{S}\p{Zs}\p{M}]+$/u;
+export function titles(item: { title: string; original_title?: string | null }): { main: string; other: string | null } {
+  const vo = item.original_title?.trim();
+  const main = vo && LATIN.test(vo) ? vo : item.title;
+  const other = [item.title, vo].find((t) => !!t && t !== main && t.toLowerCase() !== main.toLowerCase()) ?? null;
+  return { main, other };
+}
+export const titleOf = (item: { title: string; original_title?: string | null }) => titles(item).main;
 
 // Where it stands: on our services, to download (or downloaded), or not known yet (never checked, or not found in TMDB)
 export type Where = { kind: "service"; services: ServiceId[] } | { kind: "download"; done: boolean } | { kind: "unknown" };
@@ -51,6 +62,18 @@ export function aired<T extends SeasonLike>(seasons: T[], today?: string): T[] {
 export function seriesStatus(seasons: SeasonLike[], today?: string): WatchStatus {
   const out = aired(seasons, today), seen = out.filter((s) => !!s.seen_at).length;
   return !out.length || !seen ? "a_voir" : seen === out.length ? "vu" : "en_cours";
+}
+// Seasons not out yet (no date, or one to come)
+export function coming<T extends SeasonLike>(seasons: T[], today?: string): T[] {
+  const t = today ?? new Date().toISOString().slice(0, 10);
+  return seasons.filter((s) => !s.deleted_at && s.number > 0 && (!s.air_date || s.air_date > t)).sort((a, b) => a.number - b.number);
+}
+// A series that waits: nothing out is left to watch, and a season to come is marked "to watch" (or nothing is out yet).
+// It shows in "Coming soon" with the first such season; when it comes out, the daily refresh puts the series under way.
+export function awaited<T extends SeasonLike>(seasons: T[], today?: string): T | undefined {
+  if (nextSeason(seasons, today)) return undefined;
+  const later = coming(seasons, today);
+  return later.find((s) => !!s.wanted_at) ?? (aired(seasons, today).length ? undefined : later[0]);
 }
 // The next season to watch: the first one out and not seen
 export const nextSeason = <T extends SeasonLike>(seasons: T[], today?: string): T | undefined => aired(seasons, today).find((s) => !s.seen_at);
