@@ -16,9 +16,10 @@
    └ sert l'app (statique)    │   notify     notifications push et rappels
                               │   location   position d'OwnTracks pendant « Je rentre »
                               │   poster     l'affiche de la télé dans Google Photos
+                              │   watch      films et séries : recherche et fiches TMDB, où les voir
                               └ pg_cron + pg_net (horaires, appels base → fonctions)
                                          │
-                                         └──► API Anthropic (interphone) · services push · Open-Meteo, itinéraires
+                                         └──► API Anthropic (interphone) · TMDB (films) · services push · Open-Meteo, itinéraires
                                               OpenStreetMap et ses tuiles (depuis l'app)
 ```
 
@@ -122,6 +123,14 @@ Une tâche GitHub planifiée (`.github/workflows/poster.yml`) demande à `poster
 nouvelle d'un trajet part, `notify` demande aussitôt une image à GitHub (`_shared/github.ts`, jeton `GITHUB_POSTER_TOKEN`) ;
 le reste du temps, c'est `pg_cron` (`hestia-poster`, toutes les 30 minutes) qui la demande, le calendrier de GitHub
 n'étant pas fiable.
+
+### Films et séries (`watch`)
+
+L'app cherche un titre par `watch` (`{search}`), qui interroge TMDB avec la clé `TMDB_API_KEY` (jamais dans l'app). Le
+titre choisi est inséré tout de suite, avec le peu que l'app sait ; un déclencheur (`z_enrich`) demande alors à `watch`
+de remplir le reste (`{enrich: id}` : fiche, saisons, où le voir au Canada), écrit en `updated_via = 'system'`, donc hors
+du journal. Chaque matin, `pg_cron` (`hestia-watch`) fait tout revérifier (`{refresh: true}`). Les outils de Claude font
+la même chose directement (`_shared/watch-sync.ts`). Un titre ajouté hors ligne attend la synchro, puis le déclencheur.
 
 ### Position pendant « Je rentre » (`location`)
 

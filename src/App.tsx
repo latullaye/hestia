@@ -15,6 +15,7 @@ import { Birthdays } from "./pages/Birthdays";
 import { Calendar } from "./pages/Calendar";
 import { Chores } from "./pages/Chores";
 import { Gifts } from "./pages/Gifts";
+import { Films } from "./pages/Films";
 import { Inbox, inboxOf } from "./pages/Inbox";
 import { Kiosk } from "./pages/Kiosk";
 import { Leaving } from "./pages/Leaving";
@@ -85,6 +86,7 @@ function Routed() {
         <Route path="/birthdays" element={<Birthdays />} />
         <Route path="/inbox" element={<Inbox />} />
         <Route path="/gifts" element={<Gifts />} />
+        <Route path="/films" element={<Films />} />
         <Route path="/leaving" element={<Leaving />} />
         <Route path="/trip/:id" element={<Trip />} />
         <Route path="/trajets" element={<Trips />} />

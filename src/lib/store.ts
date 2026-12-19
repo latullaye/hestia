@@ -22,6 +22,8 @@ const SERVER_COLUMNS: Partial<Record<TableName, string[]>> & { all: string[] } =
   dishes: ["name_key"],
   arrivals: ["first_eta"],
   risk_mitigations: ["done_at"],
+  watch_items: ["original_title", "overview", "runtime", "genres", "credits", "rating", "tmdb_status", "providers", "services", "checked_at"],
+  watch_seasons: ["name", "episode_count", "air_date"],
   chore_occurrences: ["done_at", "created_by", "stay_id"],
   notifications: ["action_token", "pushed_at", "created_at", "send_after"],
   gifts: ["created_by"], // decides who may see the present: set by the server only
