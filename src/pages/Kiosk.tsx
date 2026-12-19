@@ -127,10 +127,10 @@ export function Kiosk() {
   };
 
   return (
-    <div className="kiosk" onPointerDownCapture={() => { touched.current = Date.now(); }}>
+    <main className="kiosk" onPointerDownCapture={() => { touched.current = Date.now(); }}>
       <div className="kiosk-head">
         <span className="clock">{Number(local.time.slice(0, 2))} h {local.time.slice(3)}</span>
-        <span className="date">{cap(fmtDay(today, { weekday: "long", month: "long" }))}</span>
+        <h1 className="date">{cap(fmtDay(today, { weekday: "long", month: "long" }))}</h1>
         {weather && w && (
           <span className="kweather"><w.Icon className="e" /><span className="big">{Math.round(weather.current.temperature)}°</span>
             <span className="small"><b>{w.text}</b><br /><span className="muted">Ressenti {Math.round(weather.current.feels)}° · {place.label}</span></span></span>
@@ -178,7 +178,7 @@ export function Kiosk() {
 
       <div className="kiosk-bottom">
         <div className="kcard scroll">
-          <h3><ListChecks size={15} />Tâches du jour</h3>
+          <h2><ListChecks size={15} />Tâches du jour</h2>
           {chores.map((o) => (
             <button key={o.id} className="kline" onClick={() => toggleOccurrence(o, acting?.id ?? null)}>
               <CheckBox on={o.status === "done"} /><span className={`grow ${o.status === "done" ? "strike" : ""}`}><Glyph name={o.emoji} />{o.title}</span><Avatars ids={o.status === "done" && o.done_by ? [o.done_by] : o.assignee_ids} members={members} size="sm" />
@@ -187,15 +187,15 @@ export function Kiosk() {
           {!chores.length && <span className="muted">Rien à faire.</span>}
         </div>
         <div className="kcard scroll">
-          <h3><ShoppingCart size={15} />À acheter</h3>
+          <h2><ShoppingCart size={15} />À acheter</h2>
           {shopping.map(({ l, mine }) => (
             <div key={l.id}><b className="small"><Glyph name={l.emoji} />{l.name}</b>
               <div className="chips" style={{ gap: 5, marginTop: 3 }}>{mine.map((i) => <button key={i.id} className="chip small" onClick={() => setItem(i)}>{i.name}{i.note ? ` (${i.note})` : ""}</button>)}</div></div>
           ))}
           {!shopping.length && <span className="muted">Rien à acheter.</span>}
         </div>
-        <div className="kcard scroll">
-          <h3><Glyph name="cake" />Bientôt</h3>
+        <div className="kcard scroll" tabIndex={0} role="region" aria-label="Bientôt">
+          <h2><Glyph name="cake" />Bientôt</h2>
           {soon.slice(0, 6).map((b) => <div key={b.id} className="kline"><span className="grow">{b.name}{b.age != null ? ` · ${b.age} ans` : ""}</span><span className="tag">{inDays(b.in)}</span></div>)}
           {cds.map((c) => <div key={c.id} className="kcount"><span className="num">{c.in}</span><span>jour{c.in > 1 ? "s" : ""} avant <b><Glyph name={c.emoji} />{c.title}</b></span></div>)}
           {!soon.length && !cds.length && <span className="muted">Rien dans les 3 semaines.</span>}
@@ -222,6 +222,6 @@ export function Kiosk() {
           <button className="btn" onClick={() => { store.put("shopping_items", { ...item, needed: false }); setItem(null); }}>Finalement, pas besoin</button>
         </Sheet>
       )}
-    </div>
+    </main>
   );
 }
