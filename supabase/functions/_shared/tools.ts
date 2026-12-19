@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { type Db, type Member, type Row, isUuid } from "./db.ts";
 import { ICON_KEYS } from "./icons.ts";
+import type { Tmdb } from "./watch-sync.ts";
 import { addDays, daysBetween, fmtDay, fmtTime, isDay, nextDate, norm, partsIn, relDay } from "./time.ts";
 
 export type Ctx = {
@@ -17,6 +18,7 @@ export type Ctx = {
   now: () => number;
   members: Member[];          // adults, children and devices
   place?: "app" | "kiosk";    // the intercom says where it was spoken: the family's risks are never read at the kiosk
+  tmdb?: Tmdb | null;         // The Movie Database, when its key is set (films and series: tools-watch.ts)
 };
 // deno-lint-ignore no-explicit-any
 export type Tool<S extends z.ZodRawShape = any> = {

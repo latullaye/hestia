@@ -6,6 +6,7 @@
 // The Anthropic key is the function secret ANTHROPIC_API_KEY (or the row anthropic_api_key of private.config).
 import Anthropic from "@anthropic-ai/sdk";
 import { config, householdTz } from "../_shared/db.ts";
+import { tmdbClient } from "../_shared/tmdb.ts";
 import { json, memberFromToken, preflight, rememberFunctionsUrl } from "../_shared/http.ts";
 import { type Ctx, anthropicTools, instructions, runTool } from "../_shared/registry.ts";
 import { db, env } from "../_shared/runtime.ts";
@@ -42,7 +43,9 @@ Deno.serve(async (req: Request) => {
   const onKiosk = who.member.role === "device";
   const actor = onKiosk ? who.members.find((m) => m.id === body.acting_member_id && m.role !== "device") ?? null : who.member;
   const tz = await householdTz(db);
-  const c: Ctx = { db, members: who.members, actor, via: "intercom", tz, now: () => Date.now(), place: onKiosk ? "kiosk" : "app" };
+  const tmdbKey = await config(db, "tmdb_api_key", env);
+  const c: Ctx = { db, members: who.members, actor, via: "intercom", tz, now: () => Date.now(), place: onKiosk ? "kiosk" : "app",
+    tmdb: tmdbKey ? tmdbClient(tmdbKey, fetch) : null };
 
   const apiKey = await config(db, "anthropic_api_key", env);
   if (!apiKey) return json({ error: "key", reply: MESSAGES.key }, 503);

@@ -2,6 +2,7 @@
 // Nothing here is real, and nothing is sent anywhere.
 import { addDays, instant, partsIn } from "@shared/time.ts";
 import { scoreAll, totals } from "@shared/risks.ts";
+import type { Found } from "@shared/tmdb.ts";
 import type { Tables } from "./types";
 import type { Weather } from "./weather";
 import type { LogRow } from "./journal";
@@ -209,8 +210,42 @@ export function demoTables(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     ["outils", "Ouvre-boîte manuel", 1, 1, null], ["argent", "Argent comptant en petites coupures", null, 0, "$"]];
   const preparedness_items: Tables["preparedness_items"][] = K.map(([kind, name, qty_target, qty_on_hand, unit], n) => ({ id: `pi-${n + 1}`, name, kind, qty_target, qty_on_hand, unit,
     expires_on: kind === "eau" ? d(45) : null, note: null, sort_order: n, mitigation_id: "rm-5", shopping_list_id: "l-2", shopping_item_id: null }));
+  // Films and series: fictional titles, no posters (the demo reaches no server)
+  const watch = (n: number, kind: "movie" | "tv", title: string, year: number, extra: Partial<Tables["watch_items"]> = {}): Tables["watch_items"] => ({
+    id: `wi-${n}`, kind, tmdb_id: 900 + n, title, year, poster_path: null, original_title: null, overview: null, runtime: kind === "movie" ? 112 : 48, genres: [], credits: null,
+    rating: 7.2, providers: { flatrate: [], rent: [], buy: [], link: null }, services: [], checked_at: at(0, "04:23"), status: "a_voir", proposed_by: alex, note: null, downloaded_at: null, watched_on: null,
+    created_at: at(-n, "20:00"), ...extra,
+  });
+  const watch_items = [
+    watch(1, "movie", "La grande traversée", 2024, { services: ["crave"], providers: { flatrate: ["Crave"], rent: ["Apple TV"], buy: [], link: null }, genres: ["Aventure", "Drame"],
+      credits: "De Lou Martel · Avec Ines Roy, Paul Brin", overview: "Deux sœurs traversent le pays à vélo pour rendre visite à un père qu'elles n'ont pas vu depuis vingt ans.", rating: 7.8 }),
+    watch(2, "tv", "Quart de nuit", 2022, { status: "en_cours", services: ["netflix"], providers: { flatrate: ["Netflix"], rent: [], buy: [], link: null }, genres: ["Policier"], proposed_by: sam,
+      credits: "De Mia Côté", overview: "Une équipe d'urgentistes de nuit dans un hôpital de quartier." }),
+    watch(3, "movie", "Le Phare", 2019, { genres: ["Thriller"], providers: { flatrate: [], rent: ["Apple TV", "Google Play"], buy: [], link: null }, proposed_by: sam, note: "Conseillé par Camille" }),
+    watch(4, "movie", "Petites heures", 2023, { downloaded_at: at(-1, "21:00"), genres: ["Comédie"] }),
+    watch(5, "tv", "Les Bâtisseurs", 2021, { genres: ["Documentaire"], runtime: 52 }),
+    watch(6, "movie", "Hiver indien", 2018, { status: "vu", watched_on: d(-6), services: ["netflix"], rating: 6.9 }),
+    watch(7, "movie", "Un été sans fin", 2020, { status: "abandonne", proposed_by: sam }),
+    watch(8, "movie", "Notre voisin d'en haut", 2025, { tmdb_id: null, rating: null, runtime: null, providers: null, checked_at: null }),
+  ];
+  const season = (item: number, number: number, air: string, extra: Partial<Tables["watch_seasons"]> = {}): Tables["watch_seasons"] =>
+    ({ id: `ws-${item}-${number}`, item_id: `wi-${item}`, number, name: `Saison ${number}`, episode_count: 8, air_date: air, seen_at: null, downloaded_at: null, ...extra });
+  const watch_seasons = [season(2, 1, "2022-03-04", { seen_at: at(-20, "22:00") }), season(2, 2, "2023-03-10"), season(2, 3, addDays(today, 90)),
+    season(5, 1, "2021-09-01", { downloaded_at: at(-3, "10:00") }), season(5, 2, "2022-09-01")];
   return { arrivals, arrival_locations, stays, members, settings, events, event_comments, birthdays, countdowns, dishes, meal_plan, shopping_lists: lists, shopping_sections: sections, shopping_items, chores, chore_occurrences, notifications, gift_people, gifts,
-    risk_families, risk_subcategories, risks, risk_mitigations, risk_mitigation_effects, risk_links, risk_scenarios, risk_scenario_members, risk_reviews, preparedness_items };
+    risk_families, risk_subcategories, risks, risk_mitigations, risk_mitigation_effects, risk_links, risk_scenarios, risk_scenario_members, risk_reviews, preparedness_items, watch_items, watch_seasons };
+}
+
+// The add sheet's search, in the demo: a few fictional titles that match what is typed
+const DEMO_FOUND: Found[] = [
+  { kind: "movie", tmdb_id: 951, title: "Les Heures claires", original_title: null, year: 2021, poster_path: null, overview: null },
+  { kind: "tv", tmdb_id: 952, title: "Les Heures claires", original_title: "Clear Hours", year: 2024, poster_path: null, overview: null },
+  { kind: "movie", tmdb_id: 953, title: "Le Dernier Traversier", original_title: null, year: 2016, poster_path: null, overview: null },
+  { kind: "tv", tmdb_id: 954, title: "Rive-Sud", original_title: null, year: 2020, poster_path: null, overview: null },
+];
+export function demoSearch(q: string): Found[] {
+  const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return DEMO_FOUND.filter((f) => norm(f.title).includes(norm(q)) || norm(f.original_title ?? "").includes(norm(q)));
 }
 
 // A few lines of the journal (in the app, read from the server), as the audit trigger writes them

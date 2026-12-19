@@ -32,6 +32,26 @@ beforeAll(async () => {
 });
 afterAll(() => sql.end());
 
+// TMDB, answered here (fictional titles): a film on Crave, a series nowhere in Canada, and two films of the same name
+const fakeTmdb = {
+  async search(query: string) {
+    const all = [
+      { kind: "movie" as const, tmdb_id: 501, title: "La grande traversée", original_title: "The Long Crossing", year: 2024, poster_path: "/a.jpg", overview: null },
+      { kind: "tv" as const, tmdb_id: 502, title: "Quart de nuit", original_title: "Night Shift", year: 2022, poster_path: null, overview: null },
+      { kind: "movie" as const, tmdb_id: 503, title: "Le Phare", original_title: "The Lighthouse", year: 1999, poster_path: null, overview: null },
+      { kind: "movie" as const, tmdb_id: 504, title: "Le Phare", original_title: "Lighthouse", year: 2019, poster_path: null, overview: null },
+    ];
+    const q = query.toLowerCase();
+    return all.filter((f) => f.title.toLowerCase().includes(q) || f.original_title.toLowerCase().includes(q));
+  },
+  async details(kind: "movie" | "tv", id: number) {
+    const base = (await fakeTmdb.search("")).find((f) => f.tmdb_id === id)!;
+    return { ...base, kind, runtime: kind === "tv" ? 45 : 120, genres: ["Drame"], credits: "De Quelqu'un", rating: 7.5, tmdb_status: kind === "tv" ? "Returning Series" : null,
+      seasons: kind === "tv" ? [{ number: 1, name: "Saison 1", episode_count: 8, air_date: "2022-01-10" }, { number: 2, name: "Saison 2", episode_count: 8, air_date: "2023-01-10" }] : [],
+      providers: id === 501 ? { flatrate: ["Crave"], rent: [], buy: [], link: null } : { flatrate: [], rent: ["Apple TV"], buy: [], link: null } };
+  },
+};
+
 describe("registry", () => {
   it("has unique, well-formed tools", () => {
     expect(new Set(tools.map((t) => t.name)).size).toBe(tools.length);
@@ -49,6 +69,46 @@ describe("registry", () => {
   it("rejects bad arguments and unknown tools without throwing", async () => {
     expect((await run(c, "nope")).error).toBe(true);
     expect((await run(c, "evenement_ajouter", { titre: "x" })).error).toBe(true);
+  });
+});
+
+describe("films and series", () => {
+  it("adds an idea found in TMDB, with where to watch it, once", async () => {
+    const tc = { ...c, tmdb: fakeTmdb };
+    const text = await ok(tc, "film_ajouter", { titre: "traversée", idee_de: "Sam" });
+    expect(text).toMatch(/^Ajouté : \*\*La grande traversée\*\* \(film, 2024, 2 h\) · Sur Crave · idée de Sam/);
+    expect(await ok(tc, "film_ajouter", { titre: "La grande traversée" })).toBe("La grande traversée est déjà dans la liste (à voir).");
+    const row = await db.one(`select genres, services, checked_at is not null as checked, updated_via from public.watch_items where tmdb_id = 501`);
+    expect(row).toMatchObject({ genres: ["Drame"], services: ["crave"], checked: true, updated_via: "system" });
+    const log = await db.one(`select via, action, actor_id from public.activity_log where entity_type = 'watch_items' and label = 'La grande traversée'`);
+    expect(log).toMatchObject({ via: "mcp", action: "create", actor_id: c.actor!.id });
+  });
+  it("asks which one when two match, then takes the one given", async () => {
+    const tc = { ...sam, tmdb: fakeTmdb };
+    const two = await run(tc, "film_ajouter", { titre: "Le Phare" });
+    expect(two.error).toBe(true);
+    expect(two.text).toContain("Le Phare (film, 1999) [tmdb 503] ; Le Phare (film, 2019) [tmdb 504]");
+    expect(await ok(tc, "film_ajouter", { titre: "Le Phare", annee: 2019 })).toContain("**Le Phare** (film, 2019, 2 h) · À télécharger");
+  });
+  it("a series: seasons seen in order, downloaded, seen; a film seen gives its Letterboxd page", async () => {
+    const tc = { ...kiosk, tmdb: fakeTmdb };
+    expect(await ok(tc, "film_ajouter", { titre: "quart de nuit", type: "serie" })).toContain("prochaine : saison 1 (0/2 vues)");
+    expect(await ok(tc, "film_modifier", { film: "quart de nuit", saison: 1 })).toBe("Quart de nuit : saison 1 vue.");
+    expect(await ok(tc, "films", { ou: "a_telecharger" })).toMatch(/Quart de nuit.+À télécharger · en cours · prochaine : saison 2 \(1\/2 vues\)/);
+    await ok(tc, "film_modifier", { film: "quart de nuit", telecharge: true, saison: 2 });
+    expect(await ok(tc, "films", { ou: "pret" })).toContain("Quart de nuit** (série, 2022, 45 min par épisode) · Téléchargé");
+    await ok(tc, "film_modifier", { film: "quart de nuit", saison: 2 });
+    expect((await db.one(`select status from public.watch_items where tmdb_id = 502`))!.status).toBe("vu");
+    expect(await ok(c, "film_modifier", { film: "traversée", statut: "vu" })).toBe("La grande traversée : vu. Pour le noter sur Letterboxd : https://letterboxd.com/tmdb/501/");
+    expect(await ok(c, "films", { statut: "vu" })).toMatch(/La grande traversée.+vu le \d{4}-\d\d-\d\d/);
+    expect(await ok(c, "films")).not.toContain("La grande traversée");
+  });
+  it("without TMDB, an idea is kept as typed", async () => {
+    expect((await run(c, "film_ajouter", { titre: "Un film sans nom" })).text).toContain("film ou une série");
+    const kept = await ok(c, "film_ajouter", { titre: "Un film sans nom", type: "film" });
+    expect(kept).toContain("Disponibilité à vérifier · idée de Alex");
+    expect(kept).toContain("(TMDB n'est pas configuré : disponibilité inconnue)");
+    expect(await ok(c, "film_modifier", { film: "sans nom", retirer: true })).toBe("Un film sans nom est retiré de la liste.");
   });
 });
 
