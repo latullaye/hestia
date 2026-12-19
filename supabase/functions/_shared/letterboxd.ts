@@ -78,3 +78,17 @@ export function letterboxdClient(fetcher: TextFetch) {
   };
 }
 export type Letterboxd = ReturnType<typeof letterboxdClient>;
+
+// Hestia → Letterboxd, the way Letterboxd allows it: a file to import (letterboxd.com/import for what was seen, the
+// watchlist's own import for what is to watch). Its columns are those Letterboxd reads; the TMDB number makes the match
+// sure. Films only (Letterboxd has no series).
+type Exportable = { kind: string; tmdb_id?: number | null; title: string; original_title?: string | null; year?: number | null; watched_on?: string | null };
+const cell = (v: unknown) => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+export function letterboxdCsv(items: Exportable[], seen: boolean): string {
+  const rows = items.filter((i) => i.kind === "movie").map((i) => {
+    const title = i.original_title || i.title;
+    return seen ? [i.tmdb_id ?? "", title, i.year ?? "", i.watched_on ?? ""] : [i.tmdb_id ?? "", title, i.year ?? ""];
+  });
+  const head = seen ? ["tmdbID", "Title", "Year", "WatchedDate"] : ["tmdbID", "Title", "Year"];
+  return [head, ...rows].map((r) => r.map(cell).join(",")).join("\n") + "\n";
+}

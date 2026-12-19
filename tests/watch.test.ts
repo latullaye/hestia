@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Fetch, posterUrl, tmdbClient } from "../supabase/functions/_shared/tmdb.ts";
-import { hasNextPage, letterboxdClient, letterboxdUser, parseDiary, parseFilmPage, parseWatchlist } from "../supabase/functions/_shared/letterboxd.ts";
+import { hasNextPage, letterboxdClient, letterboxdCsv, letterboxdUser, parseDiary, parseFilmPage, parseWatchlist } from "../supabase/functions/_shared/letterboxd.ts";
 import { aired, awaited, coming, letterboxdUrl, nextSeason, runtimeLabel, seriesStatus, servicesOf, titleOf, titles, whereLabel, whereToWatch } from "../supabase/functions/_shared/watch.ts";
 
 // TMDB's answers, as it gives them (trimmed), for a fictional film and series
@@ -143,5 +143,17 @@ describe("Letterboxd", () => {
     expect(await lb.watchlist("alex")).toEqual(["a", "b"]);
     expect(asked).toEqual(["https://letterboxd.com/alex/watchlist/", "https://letterboxd.com/alex/watchlist/page/2/"]);
     await expect(lb.diary("nobody")).rejects.toThrow("n'existe pas");
+  });
+});
+
+describe("Hestia → Letterboxd", () => {
+  it("a file Letterboxd imports: films only, the original title, the TMDB number, the day seen", () => {
+    const items = [
+      { kind: "movie", tmdb_id: 501, title: "La grande traversée", original_title: "The Long Crossing", year: 2024, watched_on: "2026-12-18" },
+      { kind: "movie", tmdb_id: null, title: 'Un "petit" film, à moi', year: null, watched_on: "2026-12-01" },
+      { kind: "tv", tmdb_id: 502, title: "Quart de nuit", year: 2022, watched_on: "2026-12-02" },
+    ];
+    expect(letterboxdCsv(items, true)).toBe('tmdbID,Title,Year,WatchedDate\n501,The Long Crossing,2024,2026-12-18\n,"Un ""petit"" film, à moi",,2026-12-01\n');
+    expect(letterboxdCsv(items, false)).toBe('tmdbID,Title,Year\n501,The Long Crossing,2024\n,"Un ""petit"" film, à moi",\n');
   });
 });

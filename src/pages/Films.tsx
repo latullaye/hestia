@@ -1,10 +1,10 @@
 // Films and series to watch: the family's ideas, where each one can be seen tonight (Netflix, Crave, or downloaded) and
 // what is still to download, how far along a series is. Seen together, once; a film seen opens its Letterboxd page on the
 // phone (not at the kiosk). What a title is and where it plays comes from TMDB, through the server (functions/watch).
-import { Clapperboard, ExternalLink, Plus, Search, Trash2 } from "lucide-react";
+import { Clapperboard, Download, ExternalLink, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { fmtDay } from "@shared/time.ts";
-import { letterboxdUser } from "@shared/letterboxd.ts";
+import { letterboxdCsv, letterboxdUser } from "@shared/letterboxd.ts";
 import { posterUrl } from "@shared/tmdb.ts";
 import type { Found } from "@shared/tmdb.ts";
 import { KIND_LABEL, STATUS_LABEL, type Where, aired, awaited, coming, letterboxdUrl, nextSeason, runtimeLabel, serviceLabel, seriesStatus, titleOf, titles, whereLabel, whereToWatch } from "@shared/watch.ts";
@@ -73,7 +73,7 @@ export function Films() {
       {!groups.some((g) => g.rows.length) && (
         <Empty>{tab === "a_voir" ? "Rien à voir pour l'instant. Ajoute une idée de film ou de série." : "Rien de vu encore."}</Empty>
       )}
-      <LetterboxdCard />
+      <LetterboxdCard items={items} />
       <p className="tiny muted">Fiches et affiches : TMDB (ce produit utilise l'API de TMDB sans être approuvé ni certifié par TMDB).
         Disponibilités au Canada : JustWatch, vérifiées chaque matin.</p>
 
@@ -117,7 +117,8 @@ function ItemRow({ item, seasons, today, onOpen }: { item: WatchItem; seasons: W
 }
 
 function ItemSheet({ item, seasons, today, onClose }: { item: WatchItem; seasons: WatchSeason[]; today: string; onClose: () => void }) {
-  const { isKiosk } = useSession(), members = useMembers();
+  const { isKiosk, me } = useSession(), members = useMembers();
+  const linked = !!(me && members.byId.get(me.id)?.letterboxd_user) && !item.letterboxd_slug; // (from the watchlist there: on it already)
   const [note, setNote] = useState(item.note ?? "");
   const w = whereToWatch(item, seasons), out = aired(seasons, today), later = coming(seasons, today), t = titles(item);
   const lb = letterboxdUrl(item), seen = item.status === "vu";
@@ -176,6 +177,10 @@ function ItemSheet({ item, seasons, today, onClose }: { item: WatchItem; seasons
       )}
       {!item.tmdb_id && <p className="small muted" style={{ margin: 0 }}>Ajouté sans fiche TMDB : la disponibilité n'est pas vérifiée.</p>}
 
+      {lb && !seen && !isKiosk && linked && (
+        <a className="btn small" style={{ alignSelf: "flex-start" }} href={lb} target="_blank" rel="noopener"><ExternalLink />Ajouter à ma liste Letterboxd</a>
+      )}
+
       {item.kind === "movie" && w.kind !== "service" && !seen && (
         <button type="button" className="card row tap" onClick={() => save({ downloaded_at: item.downloaded_at ? null : new Date().toISOString() })}>
           <CheckBox on={!!item.downloaded_at} /><span className="grow">Téléchargé</span>
@@ -223,6 +228,13 @@ function ItemSheet({ item, seasons, today, onClose }: { item: WatchItem; seasons
       </div>
     </Sheet>
   );
+}
+// A file made here, saved by the browser (no server: the list is already on the phone)
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 const comingWhen = (s: WatchSeason) => (s.air_date ? `le ${fmtDay(s.air_date, { weekday: undefined, day: "numeric", month: "long", year: "numeric" })}` : "à venir, date inconnue");
 const seriesOrToWatch = (item: WatchItem, seasons: WatchSeason[], today: string) => (item.kind === "tv" ? seriesStatus(seasons, today) : "a_voir");
@@ -294,7 +306,7 @@ function AddSheet({ items, onClose, onOpen }: { items: WatchItem[]; onClose: () 
 
 // Letterboxd, linked by each adult with their user name: the server reads the public profile (diary and watchlist) every
 // two hours and when this screen opens (no more than every 15 minutes). Nothing is written there (no API for that).
-function LetterboxdCard() {
+function LetterboxdCard({ items }: { items: WatchItem[] }) {
   const { me, demo, isAdult } = useSession(), members = useMembers();
   const mine = me ? members.byId.get(me.id) ?? me : null, user = mine?.letterboxd_user ?? null;
   const [editing, setEditing] = useState(false), [text, setText] = useState(""), [busy, setBusy] = useState(false);
@@ -322,6 +334,10 @@ function LetterboxdCard() {
   const name = letterboxdUser(text);
   const error = last?.error ?? mine.letterboxd_error ?? null;
   const at = last?.at ?? (mine.letterboxd_synced_at ? Date.parse(mine.letterboxd_synced_at) : null);
+  // Films only; what came from the Letterboxd watchlist is there already
+  const films = items.filter((i) => !i.deleted_at && i.kind === "movie");
+  const seenFilms = films.filter((i) => i.status === "vu" && i.watched_on);
+  const toWatchFilms = films.filter((i) => (i.status === "a_voir" || i.status === "en_cours") && !i.letterboxd_slug);
 
   if (editing || !user) return (
     <div className="card col" style={{ gap: 8 }}>
@@ -345,6 +361,13 @@ function LetterboxdCard() {
       </div>
       <span className="small muted">Les films notés là-bas sont vus ici ; ta liste à voir y arrive.{at ? ` Lu ${ago(new Date(at).toISOString(), Date.now())}.` : ""}</span>
       {error && <span className="small" style={{ color: "var(--danger)" }}>{error}</span>}
+      <span className="small muted">Vers Letterboxd : télécharge un fichier et importe-le là-bas. Les vus
+        par <a href="https://letterboxd.com/import/" target="_blank" rel="noopener">letterboxd.com/import</a>, la liste à voir
+        par ta <a href="https://letterboxd.com/watchlist/" target="_blank" rel="noopener">Watchlist</a> (Import).</span>
+      <div className="row wrap" style={{ gap: 8 }}>
+        <button className="btn small" disabled={!seenFilms.length} onClick={() => download("hestia-vus-letterboxd.csv", letterboxdCsv(seenFilms, true))}><Download />Vus ({seenFilms.length})</button>
+        <button className="btn small" disabled={!toWatchFilms.length} onClick={() => download("hestia-a-voir-letterboxd.csv", letterboxdCsv(toWatchFilms, false))}><Download />À voir ({toWatchFilms.length})</button>
+      </div>
       <div className="row wrap" style={{ gap: 8 }}>
         <a className="btn small" href={`https://letterboxd.com/${user}/`} target="_blank" rel="noopener"><ExternalLink />Mon profil</a>
         <button className="btn small" onClick={() => { setText(user); setEditing(true); }}>Changer</button>

@@ -221,8 +221,14 @@ fiches : `_shared/tmdb.ts`, serveur : la fonction `watch`.
   publiques), toutes les deux heures (`hestia-letterboxd`) et à l'ouverture de l'écran (au plus tous les quarts d'heure),
   ou par « Synchroniser ». Un film noté sur Letterboxd et présent dans la liste passe *Vu* (au jour noté) ; un film de la
   liste à voir de Letterboxd arrive comme idée de cette personne. Seul ce qui est nouveau compte : un film remis à voir
-  ici ne repasse pas vu, un film retiré ici ne revient pas. Au journal : « depuis Letterboxd ». Dans l'autre sens, rien ne
-  s'écrit sur Letterboxd (le bouton « Vu » ouvre la page du film). Si Letterboxd refuse la lecture, l'erreur s'affiche.
+  ici ne repasse pas vu, un film retiré ici ne revient pas. Au journal : « depuis Letterboxd ». Si Letterboxd refuse la
+  lecture, l'erreur s'affiche.
+- **Vers Letterboxd** : son API n'est pas ouverte aux projets personnels, et Hestia ne garde pas de mot de passe
+  Letterboxd. Donc : « Vu » ouvre la page du film pour le noter, « Ajouter à ma liste Letterboxd » sur la fiche d'un film
+  à voir (pour qui a relié son compte), et deux fichiers à importer sur Letterboxd depuis la carte Letterboxd : les **vus**
+  (journal, avec la date ; letterboxd.com/import ne crée pas de doublon pour le même film le même jour) et les films **à
+  voir** (sauf ceux venus de la liste Letterboxd), à importer dans la Watchlist. Films seulement, au titre original, avec
+  leur numéro TMDB (`letterboxdCsv`, `_shared/letterboxd.ts`).
 - « Abandonner », « Reprendre », « Retirer » (gardé au journal). Une note libre par titre.
 - **Avec Claude** (MCP et interphone) : `films`, `film_ajouter`, `film_modifier` (« qu'est-ce qu'on peut regarder ce soir
   sur Crave ? », « ajoute la série Quart de nuit, idée de Sam », « on a vu la saison 2 », « le film est téléchargé », « la
