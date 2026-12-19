@@ -304,6 +304,17 @@ body.dragging * { cursor: grabbing !important; }
 .gift-line { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 .gift-line > .tap { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; }
 .gift-line > .gift-title { align-self: stretch; }
+/* Films and series: a poster beside each title (a frame of the same size when there is none) */
+.watch-row { text-align: left; align-items: flex-start !important; }
+.cover { flex: none; display: grid; place-items: center; border-radius: 6px; object-fit: cover; background: var(--group); color: var(--muted); }
+.cover.small { width: 40px; height: 60px; } .cover.big { width: 96px; height: 144px; border-radius: 8px; }
+.cover.small svg { width: 18px; height: 18px; } .cover.big svg { width: 30px; height: 30px; }
+.watch-head { gap: 14px; }
+.season-row { gap: 8px !important; padding-top: 6px !important; padding-bottom: 6px !important; }
+.season-row > .tap { gap: 10px; padding: 4px 0; border-radius: 8px; }
+.search-field { position: relative; }
+.search-field > svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+.search-field > .input { padding-left: 38px; }
 .gift-title { text-align: left; min-width: 0; }
 .gift-kind { display: flex; flex-direction: column; gap: 6px; }
 .gift-kind + .gift-kind { padding-top: 6px; border-top: 1px dashed var(--line); }

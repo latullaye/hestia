@@ -21,3 +21,6 @@ verify_jwt = false
 
 [functions.poster]
 verify_jwt = false
+
+[functions.watch]
+verify_jwt = false

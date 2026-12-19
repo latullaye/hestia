@@ -19,8 +19,9 @@ export type Lookup = {
   // a change carries only the fields that changed: the row's other ends are found from its id
   effect?: (id: string) => { mitigation_id: string; risk_id: string } | undefined;
   link?: (id: string) => { risk_a_id: string; risk_b_id: string } | undefined;
+  season?: (id: string) => { number: number; item: string } | undefined; // a season: its number and its series' title
 };
-export type ModuleKey = "courses" | "taches" | "repas" | "agenda" | "rentre" | "absences" | "dates" | "risques" | "famille";
+export type ModuleKey = "courses" | "taches" | "repas" | "agenda" | "rentre" | "absences" | "dates" | "films" | "risques" | "famille";
 export type Line = { module: ModuleKey; who: string; text: string; detail: string | null; via: string };
 
 // Each part of the app and the tables it writes; the journal's filters are these
@@ -32,6 +33,7 @@ export const MODULES: Record<ModuleKey, { label: string; short?: string; tables:
   rentre: { label: "Je rentre", tables: ["arrivals"] },
   absences: { label: "Absences", tables: ["stays"] },
   dates: { label: "Anniversaires et décomptes", short: "Dates", tables: ["birthdays", "countdowns"] },
+  films: { label: "Films et séries", short: "Films", tables: ["watch_items", "watch_seasons"] },
   risques: { label: "Risques", tables: ["risks", "risk_mitigations", "risk_mitigation_effects", "risk_links", "risk_reviews", "risk_families",
     "risk_subcategories", "risk_scenarios", "risk_scenario_members", "preparedness_items"] },
   famille: { label: "Famille et réglages", short: "Famille", tables: ["members", "settings"] },
@@ -180,6 +182,23 @@ export function describe(r: LogRow, lk: Lookup): Line | null {
       if (r.action === "delete") return line(`a retiré le lien entre ${pair}`);
       if (diff.strength) return line(`a changé la force du lien entre ${pair}`, `${LINK[r.label ?? ""] ?? r.label}, force ${diff.strength[0]} → ${diff.strength[1]}`);
       return generic(`un lien entre ${pair}`);
+    }
+    case "watch_items": {
+      const it = name;
+      if (r.action === "create") return line(`a ajouté ${d.kind === "tv" ? "la série" : "le film"} ${it} à voir`);
+      if (r.action === "update" && diff.status) {
+        const to = String(diff.status[1]);
+        return line(to === "vu" ? `a vu ${it}` : to === "abandonne" ? `a abandonné ${it}` : to === "en_cours" ? `a commencé ${it}` : `a remis ${it} à voir`);
+      }
+      if (r.action === "update" && diff.downloaded_at) return line(diff.downloaded_at[1] ? `a téléchargé ${it}` : `a marqué ${it} comme pas encore téléchargé`);
+      if (r.action === "update" && diff.note) return line(`a changé la note de ${it}`, q(diff.note[1]) || null);
+      return generic(it);
+    }
+    case "watch_seasons": {
+      const s = lk.season?.(r.entity_id ?? ""), what = s ? `la saison ${s.number} de ${q(s.item)}` : name || "une saison";
+      if (r.action === "update" && diff.seen_at) return line(diff.seen_at[1] ? `a vu ${what}` : `a remis ${what} à voir`);
+      if (r.action === "update" && diff.downloaded_at) return line(diff.downloaded_at[1] ? `a téléchargé ${what}` : `a marqué ${what} comme pas encore téléchargée`);
+      return generic(what);
     }
     case "risk_reviews": return r.action === "create" ? line("a fait une revue des risques") : generic("une revue des risques");
     case "risk_families": return generic(`la famille de risques ${name}`);
