@@ -85,6 +85,57 @@ def main(db_path, out_path):
         if sum(cents(l["debit"]) for l in lines_of.get(e["id"], [])) != sum(cents(l["credit"]) for l in lines_of.get(e["id"], [])):
             anomalies.append({"kind": "unbalanced", "entry": e["id"], "date": e["date"], "detail": "Écriture déséquilibrée dans Brique."})
 
+    # The bank: its accounts, the lines of its statements (and the entry that records each), the rules
+    acc_by_code = {r["code"]: r for r in acc_by_id.values()}
+    banks, bank_ids, bank_ledger = [], {}, set()
+    for r in q("select bank_code, label, account_code from bank_account_mappings order by id"):
+        code, a = r["bank_code"], acc_by_code.get(r["account_code"])
+        if not a:
+            anomalies.append({"kind": "bank_without_account", "detail": f"Compte bancaire {code} relié au compte {r['account_code']}, absent du plan comptable : laissé de côté."})
+            continue
+        bank_ids[code] = sid("bank", code)
+        bank_ledger.add(a["code"])
+        banks.append({"id": bank_ids[code], "building_id": building_id, "code": code, "label": r["label"],
+                      "kind": "pret" if code.startswith("PR") else "parts" if code == "CS" else "courant",
+                      "ledger_account_id": sid("account", a["id"]), "active": True, "note": None})
+    entry_set = {e["id"] for e in q("select id from journal_entries")}
+    transactions = []
+    for r in q("""select id, file_id, folio, date, sequence, description, withdrawal, deposit, balance, interest, entry_id, status
+                  from imported_transactions order by date, id"""):
+        if r["folio"] not in bank_ids:
+            anomalies.append({"kind": "transaction_without_bank", "date": r["date"], "detail": f"Ligne de relevé du compte {r['folio']}, inconnu : laissée de côté."})
+            continue
+        w, d = cents(r["withdrawal"]), cents(r["deposit"])
+        loan = r["folio"].startswith("PR")
+        # On a loan's statement, Brique keeps the capital repaid as a withdrawal and the interest, negative, apart
+        transactions.append({"id": sid("transaction", r["id"]), "bank_account_id": bank_ids[r["folio"]], "posted_on": r["date"],
+                             "seq": r["sequence"], "description": r["description"], "amount": (d - w) / 100,
+                             "balance": None if r["balance"] is None else cents(r["balance"]) / 100,
+                             "interest": abs(cents(r["interest"])) / 100 if loan and r["interest"] else None,
+                             "capital": w / 100 if loan and w else None,
+                             "entry_id": sid("entry", r["entry_id"]) if r["entry_id"] in entry_set else None,
+                             "ignored_at": None, "file": f"brique:{r['file_id']}", "note": None})
+        if r["status"] == "categorized" and r["entry_id"] is None:
+            anomalies.append({"kind": "categorized_without_entry", "date": r["date"], "account": r["folio"],
+                              "detail": f"Ligne du {r['date']} ({r['folio']}) marquée classée dans Brique, sans écriture : reprise « à classer »."})
+
+    def share(spec):
+        if spec in (None, "equal_5"): return "all"
+        if spec == "equal_4_rental": return "rented"
+        if isinstance(spec, str) and spec.startswith("unit_"): return [{"unit": spec[5:], "percent": 100}]
+        if isinstance(spec, list): return [{"unit": a["unitCode"], "percent": a["percent"]} for a in spec]
+        anomalies.append({"kind": "rule_allocation", "detail": f"Répartition « {spec} » d'une règle inconnue : remplacée par tous les logements."})
+        return "all"
+    rules = []
+    for r in q("select id, name, pattern, match_type, entry_template, priority, active from categorization_rules order by priority, id"):
+        t = json.loads(r["entry_template"])
+        if t["type"] == "loyer": template = {"account": t["credit"], "allocation": [{"unit": t["unit"], "percent": 100}]}
+        elif t["type"] == "expense": template = {"account": t["debit"], "allocation": share(t.get("allocation"))}
+        elif t["type"] == "mortgage": template = {"kind": "mortgage", "interest": t["debitInterest"], "capital": t["debitCapital"], "allocation": share(t.get("interestAllocation"))}
+        else: template = {"account": t["credit"] if t["debit"] in bank_ledger else t["debit"]}
+        rules.append({"id": sid("rule", r["id"]), "building_id": building_id, "name": r["name"], "pattern": r["pattern"],
+                      "match": r["match_type"], "template": template, "priority": r["priority"], "active": bool(r["active"]), "note": None})
+
     # Brique's figures, from its own tables: balances at each year end, and each year's income statement
     years = [int(y[0]) for y in q("select distinct substr(date, 1, 4) from journal_entries order by 1")]
     controls = []
@@ -108,10 +159,12 @@ def main(db_path, out_path):
             else: er["personal_expenses"] = cents(r["s"]) / 100
         controls.append({"year": y, "end": end, "balances": bal, **er})
 
-    out = {"format": "brique-export/1", "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    out = {"format": "brique-export/2", "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "building": building, "units": units, "accounts": accounts, "entries": entries,
+           "bank_accounts": banks, "bank_transactions": transactions, "bank_rules": rules,
            "controls": controls, "anomalies": anomalies,
-           "counts": {"units": len(units), "accounts": len(accounts), "entries": len(entries)}}
+           "counts": {"units": len(units), "accounts": len(accounts), "entries": len(entries), "bank_accounts": len(banks),
+                      "bank_transactions": len(transactions), "bank_rules": len(rules)}}
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     print(json.dumps({"counts": out["counts"], "years": years, "anomalies": len(anomalies)}))

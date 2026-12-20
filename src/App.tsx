@@ -96,6 +96,7 @@ function Routed() {
         <Route path="/risques" element={<Risks />} />
         <Route path="/risques/:tab" element={<Risks />} />
         <Route path="/immeuble" element={<Building />} />
+        <Route path="/immeuble/:tab" element={<Building />} />
         <Route path="/journal" element={<Journal />} />
         <Route path="/acces" element={<Access />} />
         <Route path="/settings" element={<Settings />} />

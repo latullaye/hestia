@@ -6,6 +6,7 @@ import { type BuildingUnit, type Control, type FiscalPeriod, type JournalEntry, 
 import { useSession } from "./session";
 import { store } from "./store";
 import { supabase } from "./supabase";
+import type { BankAccount, BankRule, BankTransaction } from "@shared/bank.ts";
 import type { Building } from "./types";
 
 export type { Control };
@@ -16,10 +17,12 @@ export type References = Record<string, Reference>;
 
 type Row<T> = T & { note: string | null };
 export type BriqueExport = {
-  format: "brique-export/1"; exported_at: string;
+  format: "brique-export/1" | "brique-export/2"; exported_at: string;
   building: { id: string; name: string; address: string | null; acquired_on: string | null; note: string | null };
   units: Row<BuildingUnit>[]; accounts: Row<LedgerAccount>[]; entries: JournalEntry[];
   controls: Control[]; anomalies: Anomaly[];
+  // since brique-export/2: the bank
+  bank_accounts?: (BankAccount & { note: string | null })[]; bank_transactions?: BankTransaction[]; bank_rules?: (BankRule & { note: string | null })[];
 };
 
 const MONEY = new Intl.NumberFormat("fr-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -29,7 +32,7 @@ export const money = (x: number) => `${MONEY.format(x)} $`;
 export function readExport(text: string): { data: BriqueExport } | { error: string } {
   let x: any;
   try { x = JSON.parse(text); } catch { return { error: "Ce fichier n'est pas du JSON." }; }
-  if (x?.format !== "brique-export/1") return { error: "Ce n'est pas un export de Brique (format attendu : brique-export/1)." };
+  if (x?.format !== "brique-export/1" && x?.format !== "brique-export/2") return { error: "Ce n'est pas un export de Brique (format attendu : brique-export/2)." };
   for (const k of ["units", "accounts", "entries", "controls", "anomalies"]) if (!Array.isArray(x[k])) return { error: `Export incomplet : « ${k} » manque.` };
   if (!x.building?.id || !x.building?.name) return { error: "Export incomplet : l'immeuble manque." };
   return { data: x as BriqueExport };
@@ -82,6 +85,9 @@ export async function importExport(x: BriqueExport, onStep: (text: string) => vo
   await send("building_units", x.units, "Logements");
   await send("ledger_accounts", parentsFirst(x.accounts), "Plan comptable");
   await send("journal_entries", x.entries, "Écritures");
+  await send("bank_accounts", x.bank_accounts ?? [], "Comptes bancaires");
+  await send("bank_transactions", x.bank_transactions ?? [], "Lignes de relevés");
+  await send("bank_rules", x.bank_rules ?? [], "Règles");
   onStep("Mise à jour de l'appareil");
   await store.sync();
 }

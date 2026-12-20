@@ -37,7 +37,7 @@ document dit ce qui existe, les règles, et ce qui vient.
 | 0 | Sécurité : double authentification, jetons Claude par domaine | Fait |
 | 1 | Fondations : immeubles, logements, plan comptable, écritures, exercices, rapports de base (`_shared/ledger.ts`) | Fait |
 | 2 | Reprise des données de l'ancienne app (script local, rien dans le dépôt), contrôles au cent près, sauvegarde chiffrée | Fait (sauvegarde : Réglages › Sécurité) |
-| 3 | Banque : import des relevés (CSV, PDF) dans le navigateur, règles de catégorisation, grand livre | À venir |
+| 3 | Banque : import des relevés CSV dans le navigateur, règles de classement, journal (PDF si besoin, plus tard) | Fait |
 | 4 | Gestion locative : locataires, baux, loyers, rapprochement des virements | À venir |
 | 5 | Fournisseurs, factures (TPS/TVQ), travaux et DPA, hypothèque | À venir |
 | 6 | Dossiers du TAL et leurs échéances (calendrier, notifications) | À venir |
@@ -46,7 +46,7 @@ document dit ce qui existe, les règles, et ce qui vient.
 
 ## Reprendre les données de Brique
 
-1. Sur le portable, avec Python 3 (aucune bibliothèque à installer) :
+1. Sur le portable, avec Python 3 (format `brique-export/2` : avec la banque) (aucune bibliothèque à installer) :
    `python scripts/brique-export.py <chemin de brique.db> brique-export.json`. Le script ouvre la base en lecture seule
    et écrit un fichier : immeuble, logements (celui de la famille compris, pris dans les réglages de Brique), plan
    comptable, écritures (lignes au cent, répartitions), et les chiffres de Brique pour chaque année, calculés de ses
@@ -61,4 +61,26 @@ document dit ce qui existe, les règles, et ce qui vient.
    année, les livres de Hestia avec eux (`compareYears`). Un écart s'affiche avec les deux montants.
 
 Le fichier contient toute la comptabilité : il reste sur un appareil de confiance, jamais dans le dépôt.
+
+## La banque
+
+- **Comptes bancaires** (`bank_accounts`) : le code du relevé (EOP, PR1, CS), son genre (`courant`, `pret`, `parts`) et
+  son compte au grand livre (1110 pour le compte courant, 2300 pour un prêt).
+- **Lignes de relevés** (`bank_transactions`) : date, numéro de la ligne ce jour-là, description, montant (+ entrée,
+  − sortie), solde ; sur un prêt, les intérêts et le capital remboursé. Une ligne est **classée** quand elle pointe vers
+  l'écriture qui l'enregistre (`entry_id`) ; plusieurs lignes peuvent partager une écriture (un paiement hypothécaire
+  sort du compte courant et paraît au relevé du prêt). Une ligne qui ne mérite pas d'écriture est **mise de côté**
+  (`ignored_at`, avec une note). Importer deux fois le même relevé n'ajoute rien (compte, date, numéro).
+- **Import** : le CSV de Desjardins (AccèsD), lu dans le navigateur (`parseDesjardinsCsv`, `_shared/bank.ts`) : 14
+  colonnes (retrait, dépôt, intérêt, capital payé, avance, remboursement, solde) ou 8 (montant signé). Hors ligne, les
+  lignes partent avec la synchro.
+- **Règles** (`bank_rules`) : motif (`contains`, `exact`, `regex`, sans égard aux majuscules), priorité (la plus petite
+  d'abord), modèle : `{ "account": "5500", "allocation": "all" | "rented" | [{ "unit": "101", "percent": 45 }] }`, ou
+  `{ "kind": "mortgage", "interest": "5100", "capital": "2300", "allocation": "all" }`. Le sens vient de la ligne : une
+  sortie débite le compte de la règle et crédite la banque, une entrée l'inverse. Un paiement hypothécaire prend ses
+  intérêts et son capital à la ligne du prêt du même jour, et la classe aussi. Une règle ne fait que **proposer** :
+  l'écriture est vérifiée (`checkEntry`) et affichée, l'adulte la classe, la classe autrement (et peut en faire une
+  règle), ou la met de côté. Annuler un classement retire l'écriture (`deleted_at`) et remet ses lignes à classer.
+- Reprise de Brique : ses comptes, ses 946 lignes avec leur écriture, ses 14 règles traduites dans ce modèle. Ce qui ne
+  se traduit pas est signalé dans « À revoir ».
 
