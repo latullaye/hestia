@@ -10,7 +10,7 @@ export function Sheet({ title, onClose, children, footer }: { title: ReactNode; 
   const close = useRef(onClose); close.current = onClose;
   useEffect(() => {
     const me = {}; openSheets.push(me);
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && openSheets[openSheets.length - 1] === me) close.current(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && openSheets[openSheets.length - 1] === me) close.current(); };
     window.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("keydown", onKey); openSheets.splice(openSheets.indexOf(me), 1); };
   }, []);
@@ -57,7 +57,7 @@ export function Segmented<T extends string>({ value, onChange, options }: { valu
 // focuses it); anything else (chips, several controls) is a named group, since a <label> would press its first button.
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   const id = useId(), hintId = hint ? `${id}-hint` : undefined;
-  const control = isValidElement<{ id?: string; "aria-describedby"?: string }>(children) && ["input", "select", "textarea"].includes(children.type as string) ? children : null;
+  const control = isValidElement<{ id?: string; "aria-describedby"?: string }>(children) && (["input", "select", "textarea"].includes(children.type as string) || (children.type as { fieldControl?: boolean }).fieldControl) ? children : null;
   if (control) return (
     <div className="field">
       <label className="label" htmlFor={control.props.id ?? id}>{label}</label>

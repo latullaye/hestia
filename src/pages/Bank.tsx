@@ -1,6 +1,9 @@
 // Immeuble › Banque. The bank: a statement's lines (Desjardins' CSV read in the browser, or a PDF read by Claude), each
 // waiting for the entry that records it; the first rule that matches drafts it, the adult accepts, changes or sets it
 // aside. Everything goes through the store: it works offline and is sent when the network comes back.
+import { type Col, SortHead, useColumns } from "../lib/table";
+import { useDesktop } from "../lib/desktop";
+import { AccountPicker } from "../components/AccountPicker";
 import { FileUp } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -9,7 +12,7 @@ import { checkEntry, type JournalEntry } from "@shared/ledger.ts";
 import { tenantFor } from "@shared/rent.ts";
 import { type Bill, billState, paymentEntry, supplierFor } from "@shared/bills.ts";
 import { AllocationPicker } from "../components/AllocationPicker";
-import { Empty, Field, Segmented, Sheet, toast } from "../components/ui";
+import { confirmDialog, Empty, Field, Segmented, Sheet, toast } from "../components/ui";
 import { readPdf } from "../lib/bank-pdf";
 import { addDocument } from "../lib/documents";
 import { Drill, booksPath } from "../lib/books-nav";
@@ -65,6 +68,18 @@ export function BankView({ buildingId }: { buildingId: string }) {
   const at = target ? shown.findIndex((t) => t.id === target.id) : -1;
   const [limit, setLimit] = useState(60);
   useEffect(() => { if (at >= 0) document.getElementById(`tx-${target!.id}`)?.scrollIntoView({ block: "center" }); }, [at, target?.id]);
+  const desk = useDesktop();
+  // Every line waiting whose rule gives an entry that passes: classed at once, after one look at the list
+  const ready = useMemo(() => filter !== "todo" ? [] : todo.flatMap((t) => { const r = suggestion(t, books); const d = r && draftFor(t, r.template, books);
+    return d && !("error" in d) ? [{ t, d, name: r!.name }] : []; }), [filter, todo, books]); // eslint-disable-line react-hooks/exhaustive-deps
+  const classAll = async () => {
+    if (!(await confirmDialog({ title: `Classer ${plural(ready.length, "ligne")} ?`, ok: "Classer",
+      changes: ready.slice(0, 12).map((x) => ({ label: `${x.t.posted_on} · ${x.t.description}`, to: x.name })),
+      note: ready.length > 12 ? `Et ${ready.length - 12} autres. Chacune devient son écriture, comme avec « Classer ».` : "Chacune devient son écriture, comme avec « Classer »." }))) return;
+    const seen = new Set<string>();
+    for (const x of ready) if (!x.d.links.some((id) => seen.has(id))) { record(x.d); x.d.links.forEach((id) => seen.add(id)); }
+    toast(plural(ready.length, "ligne classée", "lignes classées"));
+  };
 
   if (!books.banks.length) return <><Empty>Aucun compte bancaire. Ils arrivent avec la reprise des données de Brique.</Empty><ImportStatement buildingId={buildingId} /></>;
   return (
@@ -74,11 +89,15 @@ export function BankView({ buildingId }: { buildingId: string }) {
         {mine[0]?.balance != null && <span className="small">Solde au {mine[0].posted_on} : <b className="num">{money(mine[0].balance)}</b></span>}</div>
       <Segmented value={filter} onChange={(f) => { setFilter(f); setLimit(60); }} options={[
         { value: "todo", label: `À classer (${todo.length})` }, { value: "done", label: `Classées (${done.length})` }, { value: "aside", label: `De côté (${aside.length})` }]} />
-      <div className="card flush list">
-        {shown.slice(0, Math.max(limit, at + 20)).map((t) => <Line key={t.id} tx={t} books={books} marked={t.id === target?.id} onOpen={() => setOpen(t)} />)}
-        {!shown.length && <Empty>{filter === "todo" ? "Tout est classé." : "Rien ici."}</Empty>}
-      </div>
-      {shown.length > limit && <button className="btn" onClick={() => setLimit((n) => n + 120)}>Voir plus ({shown.length - limit})</button>}
+      {filter === "todo" && ready.length > 1 && <div className="row"><span className="grow small muted">{plural(ready.length, "ligne a", "lignes ont")} une règle qui passe.</span>
+        <button className="btn primary" onClick={() => void classAll()}>Classer les {ready.length}</button></div>}
+      {desk ? <BankTable rows={shown} books={books} target={target?.id} onOpen={setOpen} /> : <>
+        <div className="card flush list">
+          {shown.slice(0, Math.max(limit, at + 20)).map((t) => <Line key={t.id} tx={t} books={books} marked={t.id === target?.id} onOpen={() => setOpen(t)} />)}
+          {!shown.length && <Empty>{filter === "todo" ? "Tout est classé." : "Rien ici."}</Empty>}
+        </div>
+        {shown.length > limit && <button className="btn" onClick={() => setLimit((n) => n + 120)}>Voir plus ({shown.length - limit})</button>}
+      </>}
       <ImportStatement buildingId={buildingId} />
       {open && <ClassifySheet tx={open} books={books} onClose={() => setOpen(null)} />}
     </>
@@ -124,6 +143,59 @@ function Line({ tx, books, marked, onOpen }: { tx: BankTransaction; books: Retur
         <button className="btn small" onClick={onOpen}>{tx.entry_id || tx.ignored_at ? "Détails" : "Autrement"}</button>
       </div>
     </div>
+  );
+}
+
+// On a computer: the lines as a table that sorts and filters, as in the former app
+function BankTable({ rows, books, target, onOpen }: { rows: BankTransaction[]; books: ReturnType<typeof useBooks>; target?: string; onOpen: (t: BankTransaction) => void }) {
+  const [limit, setLimit] = useState(200);
+  const what = (t: BankTransaction) => {
+    if (t.ignored_at) return `De côté${t.note ? ` : ${t.note}` : ""}`;
+    const e = t.entry_id ? books.entries.find((x) => x.id === t.entry_id) : undefined;
+    if (e) return [...new Set(e.lines.map((l) => books.accounts.find((a) => a.id === l.account_id)).filter((a) => a && a.id !== books.banks.find((b) => b.id === t.bank_account_id)?.ledger_account_id).map((a) => `${a!.code} ${a!.name}`))].join(", ");
+    const r = suggestion(t, books);
+    return r ? `${r.name} : ${describeTemplate(r.template, books.accounts, books.keys)}` : "Aucune règle";
+  };
+  const cols: Col<BankTransaction>[] = [
+    { key: "date", label: "Date", kind: "date", value: (t) => t.posted_on, className: "left" },
+    { key: "desc", label: "Description", value: (t) => t.description, className: "left" },
+    { key: "montant", label: "Montant", kind: "number", value: (t) => t.amount },
+    { key: "solde", label: "Solde", kind: "number", value: (t) => t.balance },
+    { key: "classe", label: "Classement", value: what, className: "left" },
+  ];
+  const t = useColumns(rows, cols, "b_");
+  const at = target ? t.rows.findIndex((x) => x.id === target) : -1;
+  return (
+    <>
+      {t.filtered && <p className="tiny muted">{plural(t.rows.length, "ligne")} · <button className="link" onClick={t.clear}>effacer les filtres</button></p>}
+      <div className="card flush scroll-x">
+        <table className="dense bank-table">
+          <SortHead cols={cols} t={t} extra={1} />
+          <tbody>{t.rows.slice(0, Math.max(limit, at + 20)).map((x) => <BankRow key={x.id} tx={x} books={books} what={what(x)} marked={x.id === target} onOpen={() => onOpen(x)} />)}</tbody>
+        </table>
+        {!t.rows.length && <Empty>Rien ici.</Empty>}
+      </div>
+      {t.rows.length > limit && <button className="btn" onClick={() => setLimit((n) => n + 400)}>Voir plus ({t.rows.length - limit})</button>}
+    </>
+  );
+}
+
+function BankRow({ tx, books, what, marked, onOpen }: { tx: BankTransaction; books: ReturnType<typeof useBooks>; what: string; marked: boolean; onOpen: () => void }) {
+  const waiting = !tx.entry_id && !tx.ignored_at;
+  const rule = waiting ? suggestion(tx, books) : null, draft = rule ? draftFor(tx, rule.template, books) : null;
+  return (
+    <tr id={`tx-${tx.id}`} className={marked ? "marked" : undefined}>
+      <td className="left">{tx.posted_on}</td>
+      <td className="left wrap">{tx.description}</td>
+      <td className="num">{tx.document_id ? <Drill to={booksPath.document(tx.document_id, tx.page)} title={`Voir le relevé${tx.page ? `, page ${tx.page}` : ""}`}>{money(tx.amount)}</Drill> : money(tx.amount)}</td>
+      <td className="num muted">{tx.balance != null ? money(tx.balance) : ""}</td>
+      <td className="left wrap small">{tx.entry_id ? <Drill to={booksPath.entry(tx.entry_id)}>{what}</Drill>
+        : <span style={draft && "error" in draft ? { color: "var(--danger)" } : waiting && !rule ? { color: "var(--muted)" } : undefined}>{draft && "error" in draft ? draft.error : what}</span>}</td>
+      <td className="actions">
+        {waiting && draft && !("error" in draft) && <button className="btn small primary" onClick={() => { record(draft); toast("Classée"); }}>Classer</button>}
+        <button className="btn small" onClick={onOpen}>{waiting ? "Autrement" : "Détails"}</button>
+      </td>
+    </tr>
   );
 }
 
@@ -213,10 +285,9 @@ function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: Ret
           ))}
         </div>
       ) : !tx.ignored_at && <>
-        <Field label="Compte"><select className="input" value={hand.account} onChange={(e) => setHand({ ...hand, account: e.target.value })}>
-          {tx.amount > 0 && <option value={RENT}>Loyer d'un logement (avec trop-perçu)</option>}
-          {tx.amount < 0 && openBills.length > 0 && <option value={BILL}>Paiement d'une facture</option>}
-          {choices.map((a) => <option key={a.id} value={a.code}>{a.code} {a.name}</option>)}</select></Field>
+        <Field label="Compte"><AccountPicker accounts={choices} value={hand.account} onChange={(v) => setHand({ ...hand, account: v })}
+          extra={[...(tx.amount > 0 ? [{ value: RENT, label: "Loyer d'un logement (avec trop-perçu)", search: "locataire" }] : []),
+            ...(tx.amount < 0 && openBills.length > 0 ? [{ value: BILL, label: "Paiement d'une facture", search: "fournisseur" }] : [])]} /></Field>
         {hand.account === RENT && <Field label="Logement"><select className="input" value={rentUnit?.code ?? ""} onChange={(e) => setHand({ ...hand, unit: e.target.value })}>
           {units.filter((u) => !u.owner_occupied).map((u) => <option key={u.id} value={u.code}>{u.code}</option>)}</select></Field>}
         {hand.account === BILL && <Field label="Facture"><select className="input" value={paying?.id ?? ""} onChange={(e) => setHand({ ...hand, bill: e.target.value })}>

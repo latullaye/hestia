@@ -1,32 +1,25 @@
-// Immeuble › Travaux: the works (repairs, improvements, capital), the capital cost allowance (DPA) class by class, and
-// the mortgage: its rates over time and, read from the books, the interest and capital of each year (_shared/bills.ts).
+// Immeuble › Travaux et DPA: the works (repairs, improvements, capital) and the capital cost allowance (DPA) class by
+// class (_shared/bills.ts). The mortgage has its own screen (Mortgage.tsx).
 // The DPA claimed is the family's own figure (their tax return): Hestia shows the maximum, it never decides the claim.
 import { Plus } from "lucide-react";
-import { useMemo, useState } from "react";
-import { type CapitalProject, type CcaClass, type MortgageRate, CCA_CLASSES, MORTGAGE_ACCOUNTS, ccaSchedule, mortgageYears, projectCost, rateOn } from "@shared/bills.ts";
+import { useState } from "react";
+import { type CapitalProject, type CcaClass, CCA_CLASSES, ccaSchedule, projectCost } from "@shared/bills.ts";
+import { AccountPicker } from "../components/AccountPicker";
 import { Empty, Field, Sheet, toast } from "../components/ui";
-import { Drill, booksPath } from "../lib/books-nav";
 import { money } from "../lib/building";
 import { useHousehold, useTable, useToday } from "../lib/hooks";
 import { store } from "../lib/store";
 
 const KINDS = { reparation: "Réparation (dépense)", amelioration: "Amélioration", capital: "Immobilisation (DPA)" } as const;
 const STATUS = { en_cours: "En cours", termine: "Terminé", annule: "Annulé" } as const;
-const FREQ = { hebdomadaire: "Chaque semaine", aux_deux_semaines: "Aux deux semaines", mensuel: "Chaque mois" } as const;
 const pct = (x: number) => `${(x * 100).toLocaleString("fr-CA", { maximumFractionDigits: 3 })} %`; // a fraction (the DPA)
-const pctOf = (x: number) => `${x.toLocaleString("fr-CA", { maximumFractionDigits: 3 })} %`; // already a percent (the mortgage)
 
 export function WorksView({ buildingId }: { buildingId: string }) {
   const projects = useTable("capital_projects").filter((p) => p.building_id === buildingId).sort((a, b) => (b.start_date ?? "").localeCompare(a.start_date ?? "") || a.name.localeCompare(b.name));
   const bills = useTable("bills").filter((b) => b.building_id === buildingId);
   const classes = useTable("cca_classes").filter((c) => c.building_id === buildingId).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-  const rates = useTable("mortgage_rates").filter((r) => r.building_id === buildingId).sort((a, b) => b.start_date.localeCompare(a.start_date));
-  const accounts = useTable("ledger_accounts"), entries = useTable("journal_entries");
   const { tz } = useHousehold(), today = useToday(tz), year = Number(today.slice(0, 4));
   const [project, setProject] = useState<Partial<CapitalProject> | null>(null), [cls, setCls] = useState<Partial<CcaClass> | null>(null);
-  const [rate, setRate] = useState<Partial<MortgageRate> | null>(null);
-  const mortgage = useMemo(() => mortgageYears(entries, accounts, buildingId), [entries, accounts, buildingId]);
-  const loans = [...new Set(rates.map((r) => r.loan))];
 
   return (
     <>
@@ -57,38 +50,8 @@ export function WorksView({ buildingId }: { buildingId: string }) {
           année : inscris ce que vous avez réellement demandé, c'est ce chiffre qui compte. Une DPA ne peut pas créer ni augmenter une perte locative.</span>
       </div>
 
-      <div className="card col" style={{ gap: 8 }}>
-        <div className="row"><b className="grow">Hypothèque</b>
-          <button className="btn small" onClick={() => setRate({ building_id: buildingId, loan: loans[0] ?? "PR1", start_date: today, rate: rates[0]?.rate ?? 5 })}><Plus />Taux</button></div>
-        {loans.map((loan) => {
-          const now = rateOn(rates, loan, today);
-          return <span key={loan}>{loan} : {now ? <><b className="num">{pctOf(now.rate)}</b> depuis le {now.start_date}{now.payment ? ` · versement ${money(now.payment)}` : ""}</> : "aucun taux en vigueur"}</span>;
-        })}
-        {mortgage.length > 0 && (<div style={{ overflowX: "auto" }}>
-          <table className="small num" style={{ width: "100%", borderCollapse: "collapse", whiteSpace: "nowrap" }}>
-            <thead><tr style={{ textAlign: "right" }}><th style={{ textAlign: "left" }}>Année</th><th>Intérêts</th><th>Capital remboursé</th><th>Solde au 31 déc.</th></tr></thead>
-            <tbody>{mortgage.map((m) => {
-              const y = booksPath.year(m.year);
-              return <tr key={m.year} style={{ textAlign: "right" }}><td style={{ textAlign: "left" }}>{m.year}</td>
-                <td><Drill to={booksPath.ledger({ compte: MORTGAGE_ACCOUNTS.interest, ...y })}>{money(m.interest)}</Drill></td>
-                <td><Drill to={booksPath.ledger({ compte: MORTGAGE_ACCOUNTS.loan, ...y })}>{money(m.repaid)}</Drill></td>
-                <td><Drill to={booksPath.ledger({ compte: MORTGAGE_ACCOUNTS.loan, au: y.au })}>{money(m.balance)}</Drill></td></tr>;
-            })}</tbody>
-          </table></div>
-        )}
-        <span className="small muted">Intérêts et capital lus dans les livres (comptes 5100 et 2300).</span>
-        <div className="list flush">
-          {rates.map((r) => (
-            <button key={r.id} onClick={() => setRate(r)}>
-              <span className="grow small">{r.start_date} · {r.loan}{r.prime_rate != null ? ` · préférentiel ${pctOf(r.prime_rate)}${r.discount ? ` − ${pctOf(r.discount)}` : ""}` : ""}</span>
-              <span className="num">{pctOf(r.rate)}</span>
-            </button>
-          ))}
-        </div>
-      </div>
       {project && <ProjectSheet project={project} onClose={() => setProject(null)} />}
       {cls && <ClassSheet cls={cls} taken={classes.filter((c) => c.id !== cls.id).map((c) => c.code)} onClose={() => setCls(null)} />}
-      {rate && <RateSheet rate={rate} onClose={() => setRate(null)} />}
     </>
   );
 }
@@ -123,6 +86,7 @@ function ClassSchedule({ cls, projects, bills, upTo, onEdit }: { cls: CcaClass; 
 
 function ProjectSheet({ project, onClose }: { project: Partial<CapitalProject>; onClose: () => void }) {
   const [f, setF] = useState<Partial<CapitalProject>>(project);
+  const accounts = useTable("ledger_accounts").filter((a) => a.active && (a.kind === "actif" || a.kind === "depense"));
   const num = (v: string) => (v === "" ? null : Number(v));
   const save = () => {
     store.put("capital_projects", { ...f, name: f.name!.trim(), contractor: f.contractor?.trim() || null, note: f.note?.trim() || null,
@@ -156,7 +120,7 @@ function ProjectSheet({ project, onClose }: { project: Partial<CapitalProject>; 
         <Field label="Budget ($)"><input type="number" step="0.01" className="input" style={{ width: 130 }} value={f.budget ?? ""} onChange={(e) => setF({ ...f, budget: num(e.target.value) })} /></Field>
         <Field label="Coût réel ($)" hint="Vide : le total des factures liées."><input type="number" step="0.01" className="input" style={{ width: 130 }} value={f.cost ?? ""} onChange={(e) => setF({ ...f, cost: num(e.target.value) })} /></Field>
       </div>
-      <Field label="Compte"><input className="input" style={{ width: 100 }} value={f.account ?? ""} onChange={(e) => setF({ ...f, account: e.target.value || null })} placeholder="1360" /></Field>
+      <Field label="Compte"><AccountPicker accounts={accounts} value={f.account ?? ""} onChange={(v) => setF({ ...f, account: v || null })} extra={[{ value: "", label: "Aucun" }]} /></Field>
       <Field label="Note"><input className="input" value={f.note ?? ""} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
     </Sheet>
   );
@@ -178,38 +142,6 @@ function ClassSheet({ cls, taken, onClose }: { cls: Partial<CcaClass>; taken: st
         <Field label="Taux (%)"><input type="number" step="0.5" className="input" style={{ width: 100 }} value={f.rate == null ? "" : Math.round(f.rate * 10_000) / 100} onChange={(e) => setF({ ...f, rate: Math.round(Number(e.target.value) * 100) / 10_000 })} /></Field>
         <Field label="Première année"><input type="number" className="input" style={{ width: 100 }} value={f.start_year ?? ""} onChange={(e) => setF({ ...f, start_year: Number(e.target.value) })} /></Field>
         <Field label="FNACC au début ($)"><input type="number" step="0.01" className="input" style={{ width: 140 }} value={f.opening_ucc ?? 0} onChange={(e) => setF({ ...f, opening_ucc: Number(e.target.value) || 0 })} /></Field>
-      </div>
-      <Field label="Note"><input className="input" value={f.note ?? ""} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
-    </Sheet>
-  );
-}
-
-function RateSheet({ rate, onClose }: { rate: Partial<MortgageRate>; onClose: () => void }) {
-  const [f, setF] = useState<Partial<MortgageRate>>(rate);
-  const num = (v: string) => (v === "" ? null : Number(v));
-  const asPct = (x: number | null | undefined) => (x == null ? "" : String(x));
-  const fromPct = (v: string) => (v === "" ? null : Math.round(Number(v) * 10_000) / 10_000);
-  const ok = !!f.loan?.trim() && !!f.start_date && f.rate != null && f.rate >= 0;
-  const save = () => { store.put("mortgage_rates", { ...f, loan: f.loan!.trim(), note: f.note?.trim() || null } as MortgageRate); toast("Taux enregistré"); onClose(); };
-  return (
-    <Sheet title={f.id ? `Taux du ${f.start_date}` : "Nouveau taux"} onClose={onClose}
-      footer={<>
-        {f.id && <button className="btn danger" onClick={() => { store.remove("mortgage_rates", f.id!); onClose(); }}>Retirer</button>}
-        <button className="btn primary grow" disabled={!ok} onClick={save}>Enregistrer</button>
-      </>}>
-      <div className="row wrap" style={{ gap: 8 }}>
-        <Field label="Prêt"><input className="input" style={{ width: 100 }} value={f.loan ?? ""} onChange={(e) => setF({ ...f, loan: e.target.value })} /></Field>
-        <Field label="Depuis le"><input type="date" className="input" value={f.start_date ?? ""} onChange={(e) => setF({ ...f, start_date: e.target.value })} /></Field>
-      </div>
-      <div className="row wrap" style={{ gap: 8 }}>
-        <Field label="Taux (%)"><input type="number" step="0.001" className="input" style={{ width: 110 }} value={asPct(f.rate)} onChange={(e) => setF({ ...f, rate: fromPct(e.target.value) ?? undefined })} /></Field>
-        <Field label="Préférentiel (%)"><input type="number" step="0.001" className="input" style={{ width: 110 }} value={asPct(f.prime_rate)} onChange={(e) => setF({ ...f, prime_rate: fromPct(e.target.value) })} /></Field>
-        <Field label="Escompte (%)"><input type="number" step="0.001" className="input" style={{ width: 110 }} value={asPct(f.discount)} onChange={(e) => setF({ ...f, discount: fromPct(e.target.value) })} /></Field>
-      </div>
-      <div className="row wrap" style={{ gap: 8 }}>
-        <Field label="Versement ($)"><input type="number" step="0.01" className="input" style={{ width: 130 }} value={f.payment ?? ""} onChange={(e) => setF({ ...f, payment: num(e.target.value) })} /></Field>
-        <Field label="Fréquence"><select className="input" value={f.frequency ?? ""} onChange={(e) => setF({ ...f, frequency: (e.target.value || null) as MortgageRate["frequency"] })}>
-          <option value="">Non précisée</option>{Object.entries(FREQ).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
       </div>
       <Field label="Note"><input className="input" value={f.note ?? ""} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
     </Sheet>

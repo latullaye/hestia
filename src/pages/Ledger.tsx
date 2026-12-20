@@ -1,10 +1,12 @@
 // Immeuble › Journal, Grand livre, Balance, and an entry on its own page: the books as an accountant reads them on a
 // computer, dense, every figure a link to what makes it up (src/lib/books-nav.tsx). The filters live in the address, so
 // that a tab, a link or a window opened apart shows the same thing.
+import { type Col, SortHead, useColumns } from "../lib/table";
+import { AccountPicker } from "../components/AccountPicker";
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { type AccountKind, type JournalEntry, type LedgerAccount, checkEntry, inClosedPeriod, accountLedger, amountOf, balanceSheet, cents, dollars, trialBalance } from "@shared/ledger.ts";
+import { type AccountKind, type JournalEntry, checkEntry, inClosedPeriod, accountLedger, amountOf, balanceSheet, cents, dollars, trialBalance } from "@shared/ledger.ts";
 import { Empty, Segmented, confirmDialog, toast } from "../components/ui";
 import { Drill, booksPath } from "../lib/books-nav";
 import { money } from "../lib/building";
@@ -17,7 +19,6 @@ import { store } from "../lib/store";
 const SOURCES: Record<string, string> = { manual: "Saisie", bank: "Banque", rent: "Loyer", bill: "Facture", adjustment: "Ajustement", opening: "Ouverture", import: "Reprise" };
 const KINDS: [AccountKind, string][] = [["actif", "Actif"], ["passif", "Passif"], ["capitaux", "Capitaux propres"], ["revenu", "Revenus"], ["depense", "Dépenses"]];
 const num = (x: number) => (x ? money(x) : "");
-const byCode = (a: LedgerAccount, b: LedgerAccount) => a.code.localeCompare(b.code);
 
 function useParam() {
   const [params, setParams] = useSearchParams();
@@ -56,6 +57,7 @@ function Period({ years, du, au, onChange }: { years: number[]; du: string; au: 
 }
 
 // ---------- Journal ----------
+const ALL = [{ value: "", label: "Tous les comptes" }];
 export function JournalView({ buildingId }: { buildingId: string }) {
   const navigate = useNavigate();
   const entries = useTable("journal_entries"), accounts = useTable("ledger_accounts"), years = useYears(buildingId);
@@ -71,36 +73,44 @@ export function JournalView({ buildingId }: { buildingId: string }) {
       .sort((a, b) => b.entry_date.localeCompare(a.entry_date) || b.id.localeCompare(a.id));
   }, [entries, buildingId, du, au, source, acc, q]);
   const total = (e: JournalEntry) => dollars(e.lines.reduce((s, l) => s + cents(l.debit || 0), 0));
+  const codes = (e: JournalEntry) => [...new Set(e.lines.map((l) => code(l.account_id)))].join(", ");
+  const cols: Col<JournalEntry>[] = [
+    { key: "date", label: "Date", kind: "date", value: (e) => e.entry_date },
+    { key: "desc", label: "Description", value: (e) => e.description, className: "left" },
+    { key: "comptes", label: "Comptes", value: codes, className: "left" },
+    { key: "origine", label: "Origine", value: (e) => SOURCES[e.source] ?? e.source, className: "left" },
+    { key: "montant", label: "Montant", kind: "number", value: total },
+  ];
+  const t = useColumns(list, cols);
   return (
     <>
       <div className="filters">
         <Period years={years} du={du} au={au} onChange={(a, b) => p.set({ du: a, au: b })} />
-        <label className="filter"><span>Compte</span><select className="input" value={compte} onChange={(e) => p.set({ compte: e.target.value })}>
-          <option value="">Tous</option>{[...accounts].sort(byCode).map((a) => <option key={a.id} value={a.code}>{a.code} {a.name}</option>)}</select></label>
+        <label className="filter account"><span>Compte</span><AccountPicker accounts={accounts} value={compte} onChange={(v) => p.set({ compte: v })} extra={ALL} /></label>
         <label className="filter"><span>Origine</span><select className="input" value={source} onChange={(e) => p.set({ source: e.target.value })}>
           <option value="">Toutes</option>{Object.entries(SOURCES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="filter grow"><span>Chercher</span><input className="input" value={q} placeholder="Mots, ou un montant (1262,53)" onChange={(e) => p.set({ q: e.target.value })} /></label>
         <button className="btn primary" onClick={() => navigate(booksPath.edit())}><Plus />Nouvelle écriture</button>
       </div>
-      <p className="tiny muted">{plural(list.length, "écriture")}</p>
+      <p className="tiny muted">{plural(t.rows.length, "écriture")}{t.filtered && <> · <button className="link" onClick={t.clear}>effacer les filtres des colonnes</button></>}</p>
       <div className="card flush scroll-x">
         <table className="dense">
-          <thead><tr><th>Date</th><th className="left">Description</th><th className="left">Comptes</th><th className="left">Origine</th><th>Montant</th></tr></thead>
+          <SortHead cols={cols} t={t} />
           <tbody>
-            {list.slice(0, limit).map((e) => (
+            {t.rows.slice(0, limit).map((e) => (
               <tr key={e.id}>
                 <td>{e.entry_date}</td>
                 <td className="left wrap"><Drill to={booksPath.entry(e.id)}>{e.description || "(sans description)"}</Drill></td>
-                <td className="left">{[...new Set(e.lines.map((l) => code(l.account_id)))].join(", ")}</td>
+                <td className="left">{codes(e)}</td>
                 <td className="left muted">{SOURCES[e.source] ?? e.source}</td>
                 <td><Drill to={booksPath.entry(e.id)}>{money(total(e))}</Drill></td>
               </tr>
             ))}
           </tbody>
         </table>
-        {!list.length && <Empty>Aucune écriture.</Empty>}
+        {!t.rows.length && <Empty>Aucune écriture.</Empty>}
       </div>
-      {list.length > limit && <button className="btn" onClick={() => setLimit((n) => n + 1000)}>Voir plus ({list.length - limit})</button>}
+      {t.rows.length > limit && <button className="btn" onClick={() => setLimit((n) => n + 1000)}>Voir plus ({list.length - limit})</button>}
     </>
   );
 }
@@ -120,8 +130,7 @@ export function LedgerView({ buildingId }: { buildingId: string }) {
   return (
     <>
       <div className="filters">
-        <label className="filter"><span>Compte</span><select className="input" value={compte} onChange={(e) => p.set({ compte: e.target.value })}>
-          <option value="">Choisir…</option>{[...accounts].sort(byCode).map((a) => <option key={a.id} value={a.code}>{a.code} {a.name}</option>)}</select></label>
+        <label className="filter account"><span>Compte</span><AccountPicker accounts={accounts} value={compte} onChange={(v) => p.set({ compte: v })} /></label>
         <Period years={years} du={du} au={au} onChange={(a, b) => p.set({ du: a, au: b })} />
         {account?.allocatable && <label className="filter"><span>Logement</span><select className="input" value={logement} onChange={(e) => p.set({ logement: e.target.value })}>
           <option value="">Tous (montant entier)</option>{units.map((u) => <option key={u.id} value={u.code}>{u.code}{u.owner_occupied ? " (la famille)" : ""} : sa part</option>)}</select></label>}

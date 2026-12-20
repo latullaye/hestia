@@ -1,4 +1,4 @@
-// Immeuble › Aperçu › the named allocation keys: a way of sharing kept under a name (by floor area, by radiators…), from
+// Immeuble › Configuration › the named allocation keys: a way of sharing kept under a name (by floor area, by radiators…), from
 // weights typed unit by unit. Offered wherever a cost is shared (AllocationPicker). An entry keeps a copy of the
 // percents, so that changing a key never rewrites the past; a bank rule or a bill reads the key when it drafts.
 import { Plus } from "lucide-react";

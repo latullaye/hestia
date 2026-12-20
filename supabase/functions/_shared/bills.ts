@@ -201,3 +201,18 @@ export function mortgageYears(entries: JournalEntry[], accounts: LedgerAccount[]
     return { year, interest: dollars(r.interest), repaid: dollars(r.repaid), borrowed: dollars(r.borrowed), balance: dollars(balance) };
   }).filter((y) => y.interest || y.repaid || y.borrowed || y.balance);
 }
+
+// What the loans' statements say, year by year: interest and capital paid, the balance at the last line of the year
+export function statementYears(lines: { posted_on: string; seq: number | null; interest: number | null; capital: number | null; balance: number | null; bank_account_id: string }[]) {
+  const out = new Map<number, { interest: number; capital: number; balance: Map<string, { at: string; value: number }> }>();
+  for (const t of lines) {
+    const y = Number(t.posted_on.slice(0, 4)), at = `${t.posted_on}#${String(t.seq ?? 0).padStart(6, "0")}`;
+    const r = out.get(y) ?? { interest: 0, capital: 0, balance: new Map() };
+    r.interest += t.interest ?? 0; r.capital += t.capital ?? 0;
+    const last = r.balance.get(t.bank_account_id);
+    if (t.balance != null && (!last || at > last.at)) r.balance.set(t.bank_account_id, { at, value: Math.abs(t.balance) });
+    out.set(y, r);
+  }
+  return new Map([...out].map(([y, r]) => [y, { interest: Math.abs(Math.round(r.interest * 100) / 100), capital: Math.abs(Math.round(r.capital * 100) / 100),
+    balance: r.balance.size ? Math.round([...r.balance.values()].reduce((s, b) => s + b.value, 0) * 100) / 100 : null }]));
+}

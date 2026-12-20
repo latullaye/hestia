@@ -347,8 +347,24 @@ Comptabilité de l'immeuble locatif et gestion locative, pour les adultes avec l
 comme le reste. Les règles et l'avancement : [IMMEUBLE.md](IMMEUBLE.md). La base et les calculs existent (écritures
 vérifiées par la base, exercices fermés, répartition par logement, balance, résultats, bilan).
 
-- **Écran Immeuble** (Plus › Immeuble, `#/immeuble`, adultes) : sans la double authentification, il renvoie aux
-  réglages. Sinon : l'immeuble, ses écritures (nombre, première et dernière date), ses logements (celui de la famille marqué).
+- **Tableau de bord** (Plus › Immeuble, `#/immeuble`, adultes) : sans la double authentification, il renvoie aux
+  réglages. Sinon : le **dessin de l'immeuble**, une façade au trait où chaque logement est à sa place (étage, côté),
+  avec son numéro, ses locataires (ou « Logement de la famille », « Libre »), son loyer et ce qu'il doit ou son crédit ;
+  un clic ouvre son bail. Puis le solde de chaque compte courant (dernier relevé), les lignes à classer, les factures à
+  payer, les loyers dus, le résultat de l'année, le solde de l'hypothèque ; les prochaines échéances (TAL, factures) et
+  les dernières lignes de relevé. Chaque chiffre mène à son détail (`src/components/BuildingPlan.tsx`,
+  `src/lib/building-plan.ts`).
+- **Le menu de l'immeuble** (barre latérale sur ordinateur) en sections, comme dans Brique : Comptabilité (Journal, Grand
+  livre, Balance, Banque, Hypothèque), Fournisseurs (Factures et fournisseurs), Gestion locative (Logements et baux,
+  Travaux et DPA, TAL), Rapports (Rapports, Configuration).
+- **Chercher un compte en tapant** : partout où l'on choisit un compte (banque, règles, saisie, factures, fournisseurs,
+  travaux, filtres du journal et du grand livre), on tape un bout de numéro ou de nom (« 54 », « assur ») ; tous les mots
+  doivent s'y trouver, les accents ne comptent pas, un numéro qui commence par ce qu'on tape vient en premier. Flèches,
+  Entrée, Échap, Tab (`src/components/AccountPicker.tsx`).
+- **Colonnes triables et filtrables** (Journal, Banque sur ordinateur) : un clic sur un titre trie (croissant,
+  décroissant, retour) ; sous chaque titre, une case filtre : pour un montant `>100`, `<=50`, `=1262,53`, `100:200` ou des
+  chiffres qu'il contient ; pour une date `2025-07`, `2025-01-01:2025-03-31`, `>2025-06-30` ; pour un texte, chaque mot.
+  Le tri et les filtres sont dans l'adresse : un tableau filtré peut être un onglet (`src/lib/table.tsx`).
 - **Reprise des données de Brique** : un fichier préparé sur le portable (`scripts/brique-export.py`), choisi dans
   l'écran, lu dans le navigateur. Avant d'envoyer quoi que ce soit, l'app dit combien de logements, comptes et
   écritures, ce que l'export signale, et refuse le tout si une écriture ne passe pas les règles (`checkEntry`). Les
@@ -365,8 +381,9 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   navigateur), ou le PDF (lu par Claude, puis vérifié : les soldes doivent se suivre du solde reporté au solde final,
   sinon la section est montrée avec ses ruptures et n'est pas ajoutée), sans doublon, chaque compte du relevé vers le
   compte choisi. Tout marche hors ligne, sauf la lecture d'un PDF (`_shared/bank.ts`, `tests/bank.test.ts`,
-  docs/IMMEUBLE.md).
-- **Baux** (Immeuble › Baux) : chaque logement loué, son bail et ses locataires, ce qu'il doit ou son crédit, et ses
+  docs/IMMEUBLE.md). « Classer les N » classe d'un coup toutes les lignes qu'une règle sait classer, après
+  confirmation. Sur ordinateur, les lignes sont en tableau (date, description, montant, solde, classement).
+- **Logements et baux** (Immeuble › Logements et baux, `#/immeuble/baux?logement=…` ouvre un logement) : chaque logement loué, son bail et ses locataires, ce qu'il doit ou son crédit, et ses
   mois de l'année (payé, partiel, dû), lus dans les livres : les virements reçus pour le logement soldent les mois les plus
   anciens. « Constater les loyers » écrit les mois dus (loyer à recevoir), « Appliquer les avances » solde des mois
   entiers avec un crédit. Ajouter, renouveler, terminer un bail ; les locataires et les mots de leurs virements, qui font
@@ -377,10 +394,17 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   solde 2100). Un paiement s'ajoute dans la facture (virement, chèque, ou payé par nous deux : contributions 3220), ou
   depuis Banque : « Paiement d'une facture » sur un retrait, proposé quand il ressemble au fournisseur (les mots de ses
   prélèvements) ou au montant qui reste ; la ligne et le paiement restent liés (`_shared/bills.ts`, `tests/bills.test.ts`).
-- **Travaux** (Immeuble › Travaux) : les travaux (réparation, amélioration, immobilisation), leur coût (donné, ou le total
-  de leurs factures) ; la DPA par catégorie, année par année (FNACC, ajouts, maximum avec la règle de la demi-année, la
-  DPA demandée, inscrite à la main) ; l'hypothèque : le taux en vigueur, son historique, et par année les intérêts, le
-  capital remboursé et le solde, lus dans les livres.
+- **Travaux et DPA** (Immeuble › Travaux et DPA) : les travaux (réparation, amélioration, immobilisation), leur coût
+  (donné, ou le total de leurs factures) ; la DPA par catégorie, année par année (FNACC, ajouts, maximum avec la règle de
+  la demi-année, la DPA demandée, inscrite à la main).
+- **Hypothèque** (Immeuble › Hypothèque, `#/immeuble/hypotheque`) : le solde et le taux en vigueur de chaque prêt ; par
+  année, les intérêts, le capital remboursé et le solde lus dans les livres, à côté des mêmes chiffres lus sur les
+  relevés du prêt (un écart est marqué) ; l'historique des taux (`mortgageYears`, `statementYears`, `_shared/bills.ts`).
+- **Configuration** (Immeuble › Configuration, `#/immeuble/configuration?vue=…`) : les logements (ajouter, modifier, et
+  leur place dans le dessin : étage, colonne, largeur) ; le plan comptable (ajouter un compte, le renommer, le désactiver ;
+  le numéro est fixé à la création, le type dès qu'il sert) ; les règles de classement de la banque (motif, priorité,
+  ce qu'elles font, combien de lignes elles prennent, les tester) ; les exercices (fermer, rouvrir) ; les clés de
+  répartition ; les comptes bancaires (lequel va dans quel compte des livres) ; les pièces ; la reprise de Brique.
 - **TAL** (Immeuble › TAL) : « À venir », les échéances des dossiers en cours (formulaire RN, preuves de notification à
   chaque défendeur, audience, rappels), les plus proches d'abord, « Bientôt » à 21 jours et « En retard » ; un calendrier
   `.ics` à télécharger. Chaque dossier : ses parties, ses documents (genre, signature, transmis au TAL le…, lien vers le
@@ -418,7 +442,7 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
 - **Partager une ligne de banque** (Banque › Autrement › « Partager entre plusieurs comptes ») : l'éditeur s'ouvre avec la
   ligne du compte bancaire telle que le relevé la donne, et le montant se partage entre autant de comptes qu'il faut ;
   la ligne de relevé est classée avec l'écriture.
-- **Clés de répartition** (Immeuble › Aperçu) : une façon de partager gardée sous un nom (Superficie, Chauffage…), à partir
+- **Clés de répartition** (Immeuble › Configuration › Clés) : une façon de partager gardée sous un nom (Superficie, Chauffage…), à partir
   de parts par logement (pi², radiateurs, ou des pourcentages). Offertes partout où un montant se répartit : saisie,
   règles de banque, factures. Une écriture garde ses pourcentages et le nom de sa clé : modifier une clé ne change pas
   le passé.
@@ -430,7 +454,7 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   la déconnexion l'efface. Envoyer une pièce demande le réseau (`src/lib/documents.ts`, `_shared/documents.ts`).
 - **Joindre un fichier** à une facture (enregistrée), à un papier du TAL : la pièce s'ajoute à sa liste, « Retirer » la
   retire (au journal). Un relevé PDF lu par Claude est gardé avec ses lignes, chacune avec sa page.
-- **Pièces de Brique** (Immeuble › Aperçu › Pièces) : la reprise crée les fiches des relevés, factures et papiers du TAL ;
+- **Pièces de Brique** (Immeuble › Configuration › Pièces) : la reprise crée les fiches des relevés, factures et papiers du TAL ;
   on choisit ensuite les fichiers du dossier préparé par le script, l'app reconnaît chacun à son contenu et l'envoie. La
   carte dit combien de pièces sont gardées, la place prise sur 1 Go et ce qui attend.
 - La démo (`?demo`) a un petit immeuble fictif, avec un écart pour montrer à quoi il ressemble, et quelques lignes de

@@ -764,6 +764,7 @@ details.card > summary { cursor: pointer; list-style: revert; }
   .sidebar-sub { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 4px 26px; padding-left: 10px; border-left: 1px solid var(--line); }
   .sidebar-sub a { min-height: 30px !important; font-size: 0.86rem !important; color: var(--muted) !important; }
   .sidebar-sub a.active { color: var(--accent) !important; background: none !important; }
+  .sidebar-sub-title { font-size: 0.76rem; font-weight: 700; color: var(--muted); padding: 8px 0 2px 12px; }
   .sidebar-foot { display: flex; align-items: center; gap: 8px; padding: 10px 8px 0; border-top: 1px solid var(--line); }
   .page { max-width: 780px; padding: 24px 32px 96px; gap: 14px; }
   .page.wide, .page.desk-wide { max-width: 1320px; }
@@ -957,3 +958,63 @@ table.dense tfoot tr.sum td { border-top: 2px solid var(--line); font-weight: 70
   .book-tab .close svg { width: 14px; height: 14px; }
 }
 table.dense th:first-child, table.dense td:first-child { text-align: left; }
+
+/* Choosing from a long list by typing (AccountPicker.tsx) */
+.picker { position: relative; width: 100%; }
+.picker .input { padding-right: 34px; text-overflow: ellipsis; }
+.picker-chevron { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+.picker.compact .input { min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
+.picker-list { position: fixed; z-index: 200; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14); padding: 4px 0; }
+.picker-group { padding: 8px 12px 2px; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.picker-option { padding: 7px 12px; cursor: pointer; border-left: 3px solid transparent; font-variant-numeric: tabular-nums; }
+.picker-option.hi { background: var(--accent-soft); }
+.picker-option.on { border-left-color: var(--accent); font-weight: 700; }
+.picker-none { padding: 10px 12px; color: var(--muted); }
+.filter.account { min-width: 280px; }
+
+/* The drawing of the building (BuildingPlan.tsx): line art, one accent, the state of each unit's month in words */
+.building-plan { margin: 0; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.building-plan svg { width: 100%; max-width: 760px; height: auto; display: block; }
+.building-plan.compact svg { max-width: 560px; }
+.building-plan .plan-wall { fill: var(--group); stroke: var(--muted); stroke-width: 1.2; }
+.building-plan .plan-line { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+.building-plan .plan-line.fill { fill: var(--group); }
+.building-plan .plan-line.faint { stroke: var(--line); }
+.building-plan .plan-line.strong { stroke: var(--ink); stroke-width: 1.6; }
+.building-plan .plan-cell { fill: var(--surface); stroke: var(--muted); stroke-width: 1.4; transition: fill 0.15s; }
+.building-plan .plan-unit:hover .plan-cell, .building-plan .plan-unit:focus-visible .plan-cell { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2.4; }
+.building-plan .plan-unit:focus { outline: none; }
+.building-plan .plan-unit.own .plan-cell { fill: var(--bg); }
+.building-plan text { fill: var(--ink); }
+.building-plan .plan-code, .building-plan .plan-rent { font-family: "Ubuntu", sans-serif; }
+.building-plan .plan-code { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.building-plan .plan-who { font-size: 14px; }
+.building-plan .plan-rent { font-size: 14px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.building-plan .plan-state { font-size: 14px; font-weight: 700; }
+.building-plan .plan-state.danger { fill: var(--danger); } .building-plan .plan-state.warn { fill: var(--warn); }
+.building-plan .plan-state.accent { fill: var(--accent); } .building-plan .plan-state.muted { fill: var(--muted); }
+
+/* Figures in a row, at the top of a screen of the books (tableau de bord, hypothèque) */
+.stat-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.stat { display: flex; flex-direction: column; gap: 4px; }
+.stat .big { font-family: "Ubuntu", sans-serif; font-size: 1.35rem; }
+.stat a.drill { color: inherit; }
+.books-table th.left, .books-table td.left { text-align: left; }
+.dash-cols { display: grid; gap: 14px; }
+@media (min-width: 1024px) { .dash-cols { grid-template-columns: minmax(280px, 2fr) 3fr; align-items: start; } }
+.input.compact, select.input.compact { min-height: 36px; padding: 6px 10px; width: auto; }
+.books-table tr.muted td { color: var(--muted); }
+
+/* Sortable and filterable columns (lib/table.tsx). */
+.sort-btn { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.sort-btn svg { width: 14px; height: 14px; flex: none; }
+.sort-btn svg.faint { color: var(--muted); }
+th.num .sort-btn { flex-direction: row-reverse; }
+.filter-row th { padding-top: 2px; padding-bottom: 6px; font-weight: 400; }
+.filter-row .input.compact { width: 100%; min-width: 60px; }
+.bank-table td.actions { white-space: nowrap; text-align: right; }
+/* The dashboard's top: the drawing beside the figures on a wide screen */
+.dash-top { display: grid; gap: 14px; }
+@media (min-width: 1200px) { .dash-top { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
+  .dash-top .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

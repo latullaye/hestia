@@ -88,7 +88,7 @@ export type WatchSeason = Sync & { item_id: string; number: number; name: string
 // reference_figures: the figures another source (the former app, the accountant) gave for each year, by source (src/lib/building.ts)
 export type Building = Sync & { name: string; address: string | null; acquired_on: string | null; note: string | null; reference_figures?: Record<string, unknown> | null;
   rent_tracking_from?: string | null };
-export type BuildingUnitRow = Sync & BuildingUnit & { note: string | null };
+export type BuildingUnitRow = Sync & BuildingUnit & { note: string | null; plan_floor?: number | null; plan_col?: number | null; plan_span?: number };
 export type LedgerAccountRow = Sync & LedgerAccount & { note: string | null };
 export type FiscalPeriodRow = Sync & FiscalPeriod & { note: string | null };
 export type JournalEntryRow = Sync & JournalEntry;

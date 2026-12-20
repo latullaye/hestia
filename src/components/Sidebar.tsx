@@ -2,10 +2,10 @@
 // "Plus" holds on a phone, open at once; the risk screens show under "Risques" when one is in them. The tab bar at the
 // bottom is the phone's.
 import { Bike, Building2, Cake, CalendarDays, Clapperboard, CookingPot, Gift, History, House, Inbox as InboxIcon, KeyRound, ListChecks, MonitorSmartphone, Settings, ShieldCheck, ShoppingCart } from "lucide-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { RISK_TABS } from "../lib/risks";
-import { BOOKS_TABS } from "../lib/books-nav";
+import { BOOKS_GROUPS } from "../lib/books-nav";
 import { useSession } from "../lib/session";
 import { Wordmark } from "./icons";
 import { Avatar, SyncPill } from "./ui";
@@ -49,7 +49,12 @@ export function Sidebar({ badge }: { badge: number }) {
             <NavLink to="/risques" className={inRisks ? "active" : ""}><ShieldCheck /><span className="grow">Risques</span></NavLink>
             {inRisks && <div className="sidebar-sub">{RISK_TABS.map((t) => <NavLink key={t.to} to={t.to} end className={({ isActive }) => (isActive ? "active" : "")}>{t.label}</NavLink>)}</div>}
             <NavLink to="/immeuble" className={inBooks ? "active" : ""}><Building2 /><span className="grow">Immeuble</span></NavLink>
-            {inBooks && <div className="sidebar-sub">{BOOKS_TABS.map((t) => <NavLink key={t.to} to={t.to} end className={() => (booksSection(pathname) === t.to ? "active" : "")}>{t.label}</NavLink>)}</div>}
+            {inBooks && <div className="sidebar-sub">{BOOKS_GROUPS.map((g, i) => (
+              <Fragment key={i}>
+                {g.title && <span className="sidebar-sub-title">{g.title}</span>}
+                {g.items.map((t) => <NavLink key={t.to} to={t.to} end className={() => (booksSection(pathname) === t.to ? "active" : "")}>{t.label}</NavLink>)}
+              </Fragment>
+            ))}</div>}
           </>
         )}
         <span className="sidebar-label">Outils</span>

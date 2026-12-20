@@ -1,6 +1,7 @@
 // Immeuble › Factures: the suppliers and their bills (_shared/bills.ts). A bill is kept "au comptant" (nothing in the
 // books until it is paid, then the expenses as they are paid) or "aux fournisseurs" (the expenses on its date, against
 // accounts payable, settled by the payments). A payment from a statement line is recorded from Banque.
+import { AccountPicker } from "../components/AccountPicker";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -172,8 +173,7 @@ function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b: Books;
               <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={l.gst} onChange={(e) => setLine(i, { gst: e.target.checked })} />TPS</label>
               <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={l.qst} onChange={(e) => setLine(i, { qst: e.target.checked })} />TVQ</label>
             </div>
-            <Field label="Compte"><select className="input" value={l.account} onChange={(e) => setLine(i, { account: e.target.value })}>
-              <option value="" disabled>Choisir</option>{choices.map((a) => <option key={a.id} value={a.code}>{a.code} {a.name}</option>)}</select></Field>
+            <Field label="Compte"><AccountPicker accounts={choices} value={l.account} onChange={(v) => setLine(i, { account: v })} /></Field>
             {acc?.allocatable && <AllocationPicker value={l.allocation ?? "all"} onChange={(s) => setLine(i, { allocation: s as RuleAllocation })} units={b.units} keys={b.keys}
               buildingId={b.buildingId} amount={c.total} noAmounts />}
             <span className="small muted num">{money(c.subtotal)}{c.gst ? ` + TPS ${money(c.gst)}` : ""}{c.qst ? ` + TVQ ${money(c.qst)}` : ""} = {money(c.total)}</span>
@@ -267,8 +267,8 @@ function SupplierSheet({ supplier, b, onClose }: { supplier: Partial<Supplier>; 
         <Field label="Courriel"><input className="input" inputMode="email" value={f.email ?? ""} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
       </div>
       <Field label="Adresse"><input className="input" value={f.address ?? ""} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
-      <Field label="Compte habituel"><select className="input" value={f.default_account ?? ""} onChange={(e) => setF({ ...f, default_account: e.target.value || null })}>
-        <option value="">Aucun</option>{choices.map((a) => <option key={a.id} value={a.code}>{a.code} {a.name}</option>)}</select></Field>
+      <Field label="Compte habituel"><AccountPicker accounts={choices} value={f.default_account ?? ""} onChange={(v) => setF({ ...f, default_account: v || null })}
+        extra={[{ value: "", label: "Aucun" }]} /></Field>
       <Field label="Ses prélèvements au relevé" hint="Un ou plusieurs mots séparés par |, sans égard aux majuscules : la banque propose alors de classer ses retraits comme le paiement de sa facture.">
         <input className="input" value={f.bank_pattern ?? ""} onChange={(e) => setF({ ...f, bank_pattern: e.target.value })} /></Field>
       <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={f.has_bills !== false} onChange={(e) => setF({ ...f, has_bills: e.target.checked })} /><span>Envoie des factures</span></label>

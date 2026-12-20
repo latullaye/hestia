@@ -4,9 +4,7 @@
 import { FileUp, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { AllocationKeys } from "../components/AllocationKeys";
 import { BooksTabs } from "../components/BooksTabs";
-import { DocumentsCard } from "../components/DocumentsCard";
 import { Empty, Field, Segmented, SyncPill, confirmDialog, toast } from "../components/ui";
 import { BOOKS_TABS, Drill, booksPath } from "../lib/books-nav";
 import { BankView } from "./Bank";
@@ -18,14 +16,18 @@ import { LeasesView } from "./Leases";
 import { ReportsView } from "./Reports";
 import { TalView } from "./Tal";
 import { WorksView } from "./Works";
+import { MortgageView } from "./Mortgage";
+import { ConfigView } from "./BooksConfig";
+import { Dashboard } from "./BooksDashboard";
 import { type BriqueExport, type References, compareYears, MORE, importExport, money, readExport, refusals, useTwoFactors } from "../lib/building";
 import { plural } from "../lib/domain";
 import { useSyncStatus, useTable } from "../lib/hooks";
 import { useLogAccess } from "../lib/log-access";
 import { useSession } from "../lib/session";
 
-type Section = "apercu" | "journal" | "grand-livre" | "balance" | "banque" | "baux" | "factures" | "travaux" | "tal" | "rapports" | "ecriture" | "saisie" | "piece";
-const SECTIONS = new Set<string>(["journal", "grand-livre", "balance", "banque", "baux", "factures", "travaux", "tal", "rapports", "ecriture", "saisie", "piece"]);
+type Section = "apercu" | "journal" | "grand-livre" | "balance" | "banque" | "hypotheque" | "baux" | "factures" | "travaux" | "tal" | "rapports" | "configuration"
+  | "ecriture" | "saisie" | "piece";
+const SECTIONS = new Set<string>(["journal", "grand-livre", "balance", "banque", "hypotheque", "baux", "factures", "travaux", "tal", "rapports", "configuration", "ecriture", "saisie", "piece"]);
 
 export function Building() {
   const { isAdult } = useSession(), twoFactors = useTwoFactors(), navigate = useNavigate();
@@ -45,7 +47,9 @@ export function Building() {
       case "travaux": return <WorksView key={b} buildingId={b} />;
       case "tal": return <TalView key={b} buildingId={b} />;
       case "rapports": return <ReportsView key={b} buildingId={b} />;
-      default: return <Overview key={b} id={b} />;
+      case "hypotheque": return <MortgageView key={b} buildingId={b} />;
+      case "configuration": return <ConfigView key={b} buildingId={b} />;
+      default: return <Dashboard key={b} buildingId={b} />;
     }
   };
   return (
@@ -72,7 +76,8 @@ export function Building() {
   );
 }
 
-function Overview({ id }: { id: string }) {
+// The former app's figures, year by year, beside the books' (Configuration › Reprise de Brique)
+export function BriqueCheck({ id }: { id: string }) {
   const building = useTable("buildings").find((b) => b.id === id)!;
   const units = useTable("building_units").filter((u) => u.building_id === id).sort((a, b) => a.sort_order - b.sort_order);
   const accounts = useTable("ledger_accounts"), all = useTable("journal_entries");
@@ -84,18 +89,9 @@ function Overview({ id }: { id: string }) {
 
   return (
     <>
-      <div className="card col" style={{ gap: 6 }}>
-        <b>{building.name}</b>
-        {building.address && <span className="small muted">{building.address}</span>}
-        <span className="small muted">
-          {plural(entries.length, "écriture")}{dates.length ? ` du ${dates[0]} au ${dates[dates.length - 1]}` : ""} · {plural(accounts.length, "compte")}
-        </span>
-        <div className="row wrap" style={{ gap: 6, marginTop: 4 }}>
-          {units.map((u) => <span key={u.id} className={`tag ${u.owner_occupied ? "accent" : ""}`} title={u.label ?? undefined}>{u.code}{u.owner_occupied ? " · la famille" : ""}</span>)}
-        </div>
-      </div>
-      <AllocationKeys buildingId={id} />
-      <DocumentsCard buildingId={id} />
+      <span className="small muted">
+        {plural(entries.length, "écriture")}{dates.length ? ` du ${dates[0]} au ${dates[dates.length - 1]}` : ""} · {plural(accounts.length, "compte")}
+      </span>
 
       {brique && (
         <>

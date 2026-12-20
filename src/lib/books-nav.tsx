@@ -6,13 +6,18 @@ import { type MouseEvent, type ReactNode, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDesktop } from "./desktop";
 
-// The screens of the books, in the sidebar (computer) and the tab strip (phone)
-export const BOOKS_TABS = [
-  { to: "/immeuble", label: "Aperçu" }, { to: "/immeuble/journal", label: "Journal" }, { to: "/immeuble/grand-livre", label: "Grand livre" },
-  { to: "/immeuble/balance", label: "Balance" }, { to: "/immeuble/banque", label: "Banque" }, { to: "/immeuble/baux", label: "Baux" },
-  { to: "/immeuble/factures", label: "Factures" }, { to: "/immeuble/travaux", label: "Travaux" }, { to: "/immeuble/tal", label: "TAL" },
-  { to: "/immeuble/rapports", label: "Rapports" },
-] as const;
+// The screens of the books, by subject as in the former app: in the sidebar (computer), and in one row on a phone
+export type BookLink = { to: string; label: string };
+export const BOOKS_GROUPS: { title: string | null; items: BookLink[] }[] = [
+  { title: null, items: [{ to: "/immeuble", label: "Tableau de bord" }] },
+  { title: "Comptabilité", items: [{ to: "/immeuble/journal", label: "Journal" }, { to: "/immeuble/grand-livre", label: "Grand livre" },
+    { to: "/immeuble/balance", label: "Balance" }, { to: "/immeuble/banque", label: "Banque" }, { to: "/immeuble/hypotheque", label: "Hypothèque" }] },
+  { title: "Fournisseurs", items: [{ to: "/immeuble/factures", label: "Factures et fournisseurs" }] },
+  { title: "Gestion locative", items: [{ to: "/immeuble/baux", label: "Logements et baux" }, { to: "/immeuble/travaux", label: "Travaux et DPA" },
+    { to: "/immeuble/tal", label: "TAL" }] },
+  { title: "Rapports", items: [{ to: "/immeuble/rapports", label: "Rapports" }, { to: "/immeuble/configuration", label: "Configuration" }] },
+];
+export const BOOKS_TABS = BOOKS_GROUPS.flatMap((g) => g.items);
 
 type Params = Record<string, string | number | null | undefined>;
 const query = (o: Params) => {
@@ -26,6 +31,7 @@ export const booksPath = {
   ledger: (o: { compte: string; du?: string | null; au?: string | null; logement?: string | null; q?: string | null }) => `/immeuble/grand-livre${query(o)}`,
   year: (y: number) => ({ du: `${y}-01-01`, au: `${y}-12-31` }),
   entry: (id: string) => `/immeuble/ecriture/${id}`,
+  unit: (code: string) => `/immeuble/baux${query({ logement: code })}`,
   bankLine: (id: string) => `/immeuble/banque${query({ ligne: id })}`,
   bill: (id: string) => `/immeuble/factures${query({ facture: id })}`,
   report: (annee: number) => `/immeuble/rapports${query({ annee })}`,
@@ -93,14 +99,19 @@ export const bookTabs = {
   },
 };
 
-// A figure that leads to its detail
-export function Drill({ to, children, title, className }: { to: string; children: ReactNode; title?: string; className?: string }) {
+// What a click on a figure does (Drill, and the drawing of the building, whose links are SVG)
+export function useDrill() {
   const desk = useDesktop(), navigate = useNavigate();
-  const click = (e: MouseEvent<HTMLAnchorElement>) => {
+  return (to: string) => (e: MouseEvent<Element>) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; // the browser opens it apart
     e.preventDefault();
     e.stopPropagation();
     navigate(desk ? bookTabs.open(to) : to);
   };
+}
+
+// A figure that leads to its detail
+export function Drill({ to, children, title, className }: { to: string; children: ReactNode; title?: string; className?: string }) {
+  const click = useDrill()(to);
   return <a href={`#${to}`} className={`drill${className ? ` ${className}` : ""}`} title={title} onClick={click}>{children}</a>;
 }
