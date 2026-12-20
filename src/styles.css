@@ -982,10 +982,18 @@ table.dense th:first-child, table.dense td:first-child { text-align: left; }
 .building-plan .plan-line.fill { fill: var(--group); }
 .building-plan .plan-line.faint { stroke: var(--line); }
 .building-plan .plan-line.strong { stroke: var(--ink); stroke-width: 1.6; }
-.building-plan .plan-cell { fill: var(--surface); stroke: var(--muted); stroke-width: 1.4; transition: fill 0.15s; }
-.building-plan .plan-unit:hover .plan-cell, .building-plan .plan-unit:focus-visible .plan-cell { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2.4; }
+.building-plan .plan-cell { fill: var(--surface); stroke: none; transition: fill 0.15s; }
+.building-plan .plan-frame { fill: none; stroke: var(--muted); stroke-width: 1.4; }
+.building-plan .plan-brick { fill: none; stroke: var(--line); stroke-width: 0.7; }
+.building-plan .plan-glass { fill: var(--surface); stroke: var(--muted); stroke-width: 1.1; }
+.building-plan .plan-line.thin { stroke-width: 0.8; }
+.building-plan .plan-unit:hover .plan-cell, .building-plan .plan-unit:focus-visible .plan-cell { fill: var(--accent-soft); }
+.building-plan .plan-unit:hover .plan-frame, .building-plan .plan-unit:focus-visible .plan-frame { stroke: var(--accent); stroke-width: 2.6; }
 .building-plan .plan-unit:focus { outline: none; }
 .building-plan .plan-unit.own .plan-cell { fill: var(--bg); }
+/* the figures stay readable over the bricks and the stair: a halo of the wall's colour */
+.building-plan text { paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
+.building-plan .plan-unit.own text { stroke: var(--bg); }
 .building-plan text { fill: var(--ink); }
 .building-plan .plan-code, .building-plan .plan-rent { font-family: "Ubuntu", sans-serif; }
 .building-plan .plan-code { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
