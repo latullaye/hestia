@@ -883,6 +883,9 @@ do $$ begin
   assert (select count(*) from public.access_log(30) where kind = 'view' and area = 'risques') = 1, 'one line per quarter hour and screen';
   assert (select ip = '198.51.100.4' and device = 'Test' from public.access_log(30) where area = 'cadeaux'), 'the device and the address, from the request';
   assert exists (select 1 from public.access_log(30) where kind = 'signin'), 'an adult reads the sign-ins';
+  perform public.log_access('sauvegarde');
+  perform public.log_access('sauvegarde');
+  assert (select count(*) from public.access_log(30) where area = 'sauvegarde') = 2, 'every backup is in the log (20261220180000)';
   begin
     perform public.log_access('nimporte');
     assert false, 'an unknown screen is refused';

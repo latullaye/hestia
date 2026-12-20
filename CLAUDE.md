@@ -56,6 +56,7 @@ supabase/
   functions/_shared/      code commun aux fonctions ET à l'app (sans dépendance à Deno, sauf runtime.ts)
     tools*.ts, registry.ts  les outils de Claude (MCP + interphone)
     trips.ts              les chiffres des trajets (écran « Mes trajets » et outil trajets)
+    backup.ts             la sauvegarde chiffrée (app) ; scripts/backup-open.mjs l'ouvre sur un ordinateur
     ledger.ts             l'immeuble : règles d'une écriture (comme private.v_journal_entry), répartition au cent, rapports
     risks.ts, tools-risks.ts  le moteur des risques de la famille et ses outils (adultes seulement, docs/RISKS.md)
     risk-var.ts           les risques en dollars (perte attendue, VaR, CVaR) : app (Web Worker) et outils

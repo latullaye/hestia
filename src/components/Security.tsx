@@ -1,6 +1,8 @@
 // Réglages › Sécurité: an authenticator app as a second factor (TOTP, Supabase Auth). Once it is on, the password alone
 // opens nothing, here or through the database (private.mfa_ok); the building's books ask for it (private.is_adult_2fa).
-import { Copy, ExternalLink, KeyRound, ShieldCheck } from "lucide-react";
+import { Archive, Copy, ExternalLink, KeyRound, ShieldCheck } from "lucide-react";
+import { MIN_PASSPHRASE } from "@shared/backup.ts";
+import { download, lastBackup, makeBackup } from "../lib/backup";
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
@@ -102,4 +104,45 @@ async function copyText(text: string): Promise<boolean> {
     area.remove();
     return ok;
   }
+}
+
+// Réglages › Sécurité › Sauvegarde chiffrée: the family's data in one file only the passphrase opens (src/lib/backup.ts).
+// The free Supabase plan keeps no backup: a monthly one, on a trusted computer and a second copy elsewhere.
+export function BackupCard() {
+  const [open, setOpen] = useState(false), [pass, setPass] = useState(""), [again, setAgain] = useState("");
+  const [step, setStep] = useState<string | null>(null), [aal2, setAal2] = useState<boolean | null>(null);
+  const last = lastBackup(), days = last ? Math.floor((Date.now() - Date.parse(last)) / 864e5) : null;
+  useEffect(() => { void supabase.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => setAal2(data?.currentLevel === "aal2"), () => setAal2(false)); }, []);
+  const short = pass.length < MIN_PASSPHRASE, differ = pass !== again;
+  const go = async () => {
+    try {
+      const { data } = await supabase.auth.getUser();
+      download(await makeBackup(pass, data.user?.email ?? null, setStep));
+      toast("Sauvegarde téléchargée"); setOpen(false); setPass(""); setAgain("");
+    } catch (e) {
+      toast(`Sauvegarde impossible : ${(e as Error).message}`);
+    } finally { setStep(null); }
+  };
+  return (
+    <div className="card col">
+      <div className="row"><Archive /><span className="grow"><b>Sauvegarde chiffrée</b><div className="small muted">
+        {last ? `Dernière sauvegarde depuis cet appareil : ${days === 0 ? "aujourd'hui" : `il y a ${days} jour${days! > 1 ? "s" : ""}`}.` : "Aucune sauvegarde depuis cet appareil."}
+      </div></span>{!open && <button className={`btn small ${!last || days! > 30 ? "primary" : ""}`} onClick={() => setOpen(true)}>Sauvegarder</button>}</div>
+      {last && days! > 30 && !open && <span className="tag warn" style={{ alignSelf: "flex-start" }}>Plus d'un mois : à refaire</span>}
+      {open && <>
+        <p className="small muted">Toutes les données que tu peux lire, dans un fichier chiffré à garder sur un ordinateur de confiance, avec une
+          copie ailleurs (clé USB, autre disque). Sans la phrase de passe, personne ne peut l'ouvrir, nous non plus : note-la ailleurs que le fichier.
+          Pour l'ouvrir : <code>node scripts/backup-open.mjs</code>.</p>
+        {aal2 === false && <p className="small" style={{ color: "var(--warn)" }}>Sans la double authentification, la comptabilité de l'immeuble ne sera pas dans la sauvegarde.</p>}
+        <Field label="Phrase de passe" hint={`${MIN_PASSPHRASE} caractères au moins ; une phrase de quelques mots est plus sûre et plus facile à retenir.`}>
+          <input className="input" type="password" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} /></Field>
+        <Field label="La même, encore une fois"><input className="input" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} /></Field>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn grow" disabled={!!step} onClick={() => setOpen(false)}>Annuler</button>
+          <button className="btn primary grow" disabled={short || differ || !!step || !navigator.onLine} onClick={() => void go()}>
+            {step ?? (!navigator.onLine ? "Hors ligne" : short ? "Phrase trop courte" : differ ? "Les deux diffèrent" : "Télécharger")}</button>
+        </div>
+      </>}
+    </div>
+  );
 }

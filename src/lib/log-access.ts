@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useSession } from "./session";
 import { supabase } from "./supabase";
 
-export type Area = "risques" | "cadeaux" | "trajets" | "immeuble" | "acces" | "journal";
+export type Area = "risques" | "cadeaux" | "trajets" | "immeuble" | "acces" | "journal" | "sauvegarde";
 
 export function useLogAccess(area: Area, what?: string | null) {
   const { demo, me } = useSession();

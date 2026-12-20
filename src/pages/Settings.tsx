@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Glyph, IconPicker } from "../components/icons";
 import { NotifyPrefsCard } from "../components/NotifyPrefs";
 import { OwnTracksCard } from "../components/OwnTracks";
-import { TwoFactorCard } from "../components/Security";
+import { BackupCard, TwoFactorCard } from "../components/Security";
 import { PosterLookCard, TvPosterCard } from "../components/TvPoster";
 import { Avatar, Field, Segmented, Sheet, SyncPill, toast } from "../components/ui";
 import { APP_VERSION, BUILD_TIME, FUNCTIONS_URL } from "../config";
@@ -106,6 +106,7 @@ export function Settings() {
       {isAdult && me && !demo && <>
         <span className="label">Sécurité</span>
         <TwoFactorCard />
+        <BackupCard />
       </>}
 
       {isAdult && me && <>
