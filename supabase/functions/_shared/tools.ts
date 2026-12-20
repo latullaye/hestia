@@ -19,7 +19,11 @@ export type Ctx = {
   members: Member[];          // adults, children and devices
   place?: "app" | "kiosk";    // the intercom says where it was spoken: the family's risks are never read at the kiosk
   tmdb?: Tmdb | null;         // The Movie Database, when its key is set (films and series: tools-watch.ts)
+  scopes?: Scope[];           // a Claude token's sensitive domains (mcp); undefined: an adult's own session (intercom)
 };
+// The sensitive domains a Claude token must be given one by one (Réglages › Connecteur Claude)
+export const SCOPES = ["risques", "cadeaux", "immeuble"] as const;
+export type Scope = (typeof SCOPES)[number];
 // deno-lint-ignore no-explicit-any
 export type Tool<S extends z.ZodRawShape = any> = {
   name: string;
@@ -28,6 +32,7 @@ export type Tool<S extends z.ZodRawShape = any> = {
   shape: S;
   write: boolean;
   adults?: boolean;           // the family's risks and gifts: an adult only, never at the kiosk (adultsHere); not offered otherwise
+  scope?: Scope;              // and, through Claude, only with a token given this domain (allowed)
   run: (args: z.infer<z.ZodObject<S>>, c: Ctx) => Promise<string>;
 };
 // An error the model should read and act on ("which one?", "missing caregiver")
@@ -48,6 +53,8 @@ export const namesOf = (c: Ctx, ids: string[] | null | undefined, empty = "toute
 export const actorId = (c: Ctx) => c.actor?.id ?? null;
 // An adult, on their own device: the family's risks and the gifts (a surprise) are never read at the kiosk
 export const adultsHere = (c: Ctx) => c.actor?.role === "adult" && c.place !== "kiosk";
+// A sensitive domain: an adult, not at the kiosk, and through Claude a token that was given it
+export const allowed = (c: Ctx, scope: Scope) => adultsHere(c) && (!c.scopes || c.scopes.includes(scope));
 export const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} et ${xs[xs.length - 1]}`);
 
 const EVERYONE = new Set(["tous", "tout le monde", "famille", "la famille", "toute la famille", "nous", "nous tous", "everyone"]);

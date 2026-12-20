@@ -25,6 +25,12 @@ claude mcp add --transport http hestia "<adresse>"
 Chaque adulte crée la sienne. Une adresse se révoque au même endroit (elle cesse de fonctionner aussitôt). Le jeton peut
 aussi être envoyé en en-tête `Authorization: Bearer hst_…`. Option : `&tz=Europe/Paris` pour parler dans un autre fuseau.
 
+**Domaines sensibles et durée.** À la création, on coche ce que l'adresse ouvre en plus de la maison : *Risques de la
+famille*, *Cadeaux* (plus tard *Immeuble*, qui exigera une session ouverte avec la double authentification). Sans case
+cochée, ces outils ne sont pas proposés à Claude et les instructions n'en parlent pas (`scope` d'un outil, `allowed` dans
+`_shared/tools.ts`). Une adresse dure 90 jours, un an ou sans fin (`expires_at`) ; expirée, elle est refusée. Les adresses
+créées avant cette règle gardent les risques et les cadeaux, sans fin.
+
 L'adresse donne accès aux données de la famille : la traiter comme un mot de passe.
 
 ## Outils

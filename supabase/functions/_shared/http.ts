@@ -26,9 +26,21 @@ export async function memberFromToken(req: Request, db: Db, env: Env): Promise<{
   if (!r || !r.ok) return null;
   const user = await r.json().catch(() => null);
   if (!user?.id) return null;
+  // An account with a second factor must have used it (same rule as private.mfa_ok in the database)
+  if ((user.factors || []).some((f: { status?: string }) => f.status === "verified") && aalOf(token) !== "aal2") return null;
   const members = await loadMembers(db);
   const member = members.find((m) => m.auth_user_id === user.id);
   return member ? { member, members } : null;
+}
+
+// The assurance level written in a Supabase token (already checked with the Auth server above)
+export function aalOf(token: string): string | null {
+  try {
+    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(part + "=".repeat((4 - (part.length % 4)) % 4))).aal ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export async function isInternal(req: Request, db: Db): Promise<boolean> {

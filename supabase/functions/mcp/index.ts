@@ -9,6 +9,7 @@ import { config, householdTz, loadMembers } from "../_shared/db.ts";
 import { tmdbClient } from "../_shared/tmdb.ts";
 import { CORS, preflight, rememberFunctionsUrl } from "../_shared/http.ts";
 import { type Ctx, instructions, runTool, toolsFor } from "../_shared/registry.ts";
+import { SCOPES, type Scope } from "../_shared/tools.ts";
 import { db, env } from "../_shared/runtime.ts";
 import { validTz } from "../_shared/time.ts";
 
@@ -30,8 +31,12 @@ Deno.serve(async (req: Request) => {
     .filter((t): t is string => !!t && t.startsWith("hst_"));
   if (!candidates.length) return refuse("Jeton manquant : ajoute ?cle=<jeton> à l'adresse (Hestia › Réglages › Connecteur Claude).");
   const hashes = await Promise.all(candidates.map(sha256));
-  const token = await db.one(`select id, member_id from private.mcp_tokens where token_sha256 = any (string_to_array($1, ',')) and revoked_at is null limit 1`, [hashes.join(",")]);
-  if (!token) return refuse("Jeton inconnu ou révoqué.");
+  const token = await db.one(
+    `select id, member_id, scopes from private.mcp_tokens
+     where token_sha256 = any (string_to_array($1, ',')) and revoked_at is null and (expires_at is null or expires_at > now()) limit 1`,
+    [hashes.join(",")],
+  );
+  if (!token) return refuse("Jeton inconnu, expiré ou révoqué.");
   db.exec(`update private.mcp_tokens set last_used_at = now() where id = $1::uuid`, [token.id]).catch(() => {});
   await rememberFunctionsUrl(db, env);
 
@@ -41,9 +46,10 @@ Deno.serve(async (req: Request) => {
     actor: members.find((m) => m.id === token.member_id) ?? null,
     tz: url.searchParams.get("tz") ? validTz(url.searchParams.get("tz")) : await householdTz(db),
     tmdb: await tmdbOf(),
+    scopes: ((token.scopes as string[] | null) || []).filter((x): x is Scope => (SCOPES as readonly string[]).includes(x)),
   };
   const server = new McpServer({ name: "hestia", title: "Hestia", version: "1.0.0" }, { instructions: await instructions(c) });
-  for (const t of toolsFor(c)) { // the family's risks only for an adult's token
+  for (const t of toolsFor(c)) { // the sensitive domains only for an adult's token that was given them
     server.registerTool(t.name, {
       title: t.title, description: t.description, inputSchema: t.shape,
       annotations: { readOnlyHint: !t.write, destructiveHint: false, openWorldHint: false },

@@ -2,7 +2,7 @@
 // keep a review; the 10-day kit. Adults only, and never at the kiosk (risksAllowed): the tools are not even offered there
 // (registry.ts). The scores come from the same engine as the screens (risks.ts).
 import { homeTools } from "./tools-home.ts";
-import { type Ctx, type Row, actorId, addDays, adultsHere, fail, fmtDay, isDay, nameOf, norm, people, pick, today, tool, z } from "./tools.ts";
+import { type Ctx, type Row, actorId, addDays, allowed, fail, fmtDay, isDay, nameOf, norm, people, pick, today, tool, z } from "./tools.ts";
 import {
   type MitigationStatus, type RiskData, type RiskNature, type View, I_HINT, I_LABEL, NATURE_HINT, NATURE_LABEL, P_HINT, P_LABEL, STATUS_LABEL, VIEW_LABEL, ZONE_LABEL, byTaxon, gain, mitigationCode, riskCode,
   score, scoreAll, total, totals,
@@ -10,7 +10,7 @@ import {
 import { type RiskModel, DOLLARS_NOTE, contributions, dollarGains, dollarLevels, dollarTotals, dollars, makeDraws, modelFrom, money, pct } from "./risk-var.ts";
 import { changesText, reviewChanges } from "./risk-review.ts";
 
-export const risksAllowed = adultsHere;
+export const risksAllowed = (c: Ctx) => allowed(c, "risques");
 function guard(c: Ctx) {
   if (c.place === "kiosk") fail("Les risques de la famille ne se consultent pas au kiosque : demande-le depuis ton téléphone.");
   if (c.actor?.role !== "adult") fail("Les risques de la famille sont réservés aux adultes.");
@@ -104,7 +104,7 @@ export const riskTools = [
     title: "Risques de la famille",
     description: "Les risques qui pèsent sur la famille (horizon 5 ans), avec leur cote probabilité × impact et leur zone (faible 1-4, modéré 5-9, élevé 10-14, critique 15-25), du plus lourd au plus léger, et l'exposition totale. « vue » : brut, actuel (défaut), cible. « ajuste » : tenir compte des risques qui arrivent ensemble (avec les raisons). « categorie » : une famille (Financier, Immobilier, Revenus, Famille, Juridique, Physique, Société, Numérique)." + FAMILY_TEXT,
     shape: { vue: viewArg, ajuste: adjArg, categorie: z.string().optional() },
-    write: false, adults: true,
+    write: false, adults: true, scope: "risques",
     run: async ({ vue, ajuste, categorie }, c) => {
       guard(c);
       const reg = await load(c), view: View = vue ?? "actuel", only = familyFilter(reg, categorie);
@@ -126,7 +126,7 @@ export const riskTools = [
     title: "Risques en dollars",
     description: "Les risques de la famille en dollars, sur 5 ans, pour une vue : perte attendue (et par an), VaR 95 (dans 95 % des cas on perd moins), CVaR 95 (la perte moyenne dans les 5 % pires cas, le chiffre des coups durs), probabilité de perdre plus que le seuil (100 k$ par défaut), les 8 risques qui pèsent le plus dans les coups durs, et la comparaison brut → actuel → cible. « correlation: false » : comme si les risques étaient indépendants (la différence est la prime de corrélation). Ordres de grandeur, pas des prévisions." + FAMILY_TEXT,
     shape: { vue: viewArg, correlation: z.boolean().optional() },
-    write: false, adults: true,
+    write: false, adults: true, scope: "risques",
     run: async ({ vue, correlation }, c) => {
       guard(c);
       const reg = await load(c), view: View = vue ?? "actuel", model = await modelOf(c), dr = makeDraws(reg, model), corr = correlation ?? true;
@@ -150,7 +150,7 @@ export const riskTools = [
     title: "Fiche d'un risque",
     description: "Tout sur un risque (« R16 », 16, ou des mots du titre) : description, à préciser, cotes brutes, scores des six vues (brut, actuel, cible, ajustées ou non) avec les raisons d'ajustement, mesures liées et leur effet, liens avec d'autres risques." + FAMILY_TEXT,
     shape: { risque: z.string() },
-    write: false, adults: true,
+    write: false, adults: true, scope: "risques",
     run: async ({ risque }, c) => {
       guard(c);
       const reg = await load(c), r = findRisk(reg, risque), all = scoreAll(reg);
@@ -190,7 +190,7 @@ export const riskTools = [
       titre: z.string().min(1), sous_categorie: z.string(), p: z.number().int().min(1).max(5), i: z.number().int().min(1).max(5),
       description: z.string().optional(), a_preciser: z.string().optional(), responsable: z.string().optional(), nature: natureArg.optional(),
     },
-    write: true, adults: true,
+    write: true, adults: true, scope: "risques",
     run: async (a, c) => {
       guard(c);
       const reg = await load(c), sub = findSub(reg, a.sous_categorie), owner = a.responsable ? people(c, [a.responsable])[0] ?? null : null;
@@ -211,7 +211,7 @@ export const riskTools = [
       nature: natureArg.optional(),
       probabilite: z.number().gt(0).lt(100).nullable().optional().describe("probabilité propre sur 5 ans, en %, au niveau brut (une mesure de prévention la réduit) ; null pour revenir à la cote P"),
     },
-    write: true, adults: true,
+    write: true, adults: true, scope: "risques",
     run: async (a, c) => {
       guard(c);
       const reg = await load(c), r = findRisk(reg, a.risque), before = score(reg, "actuel").find((x) => x.id === r.id)!;
@@ -236,7 +236,7 @@ export const riskTools = [
     title: "Plan de mitigation",
     description: "Les mesures qui réduisent les risques, par statut (en cours, à faire, en place, abandonnée) puis par gain : ce que la mesure retirerait si elle passait en place, en dollars (CVaR 95 et perte attendue sur 5 ans, vue actuelle) et en points d'exposition. « tri » : dollars (défaut, par gain en CVaR) ou points. Pour chacune : risques protégés et effet, responsables, échéance, retard. Filtres : « statut », « responsable » (prénom), « en_retard »." + FAMILY_TEXT,
     shape: { statut: statusArg.optional(), responsable: z.string().optional(), en_retard: z.boolean().optional(), tri: z.enum(["dollars", "points"]).optional() },
-    write: false, adults: true,
+    write: false, adults: true, scope: "risques",
     run: async ({ statut, responsable, en_retard, tri }, c) => {
       guard(c);
       const reg = await load(c), who = responsable ? people(c, [responsable])[0] : null, model = await modelOf(c), dr = makeDraws(reg, model);
@@ -270,7 +270,7 @@ export const riskTools = [
       reserve: z.boolean().optional(), cout: z.number().optional(), note: z.string().optional(),
       effets: z.array(z.object({ risque: z.string(), p: delta.optional(), i: delta.optional() })).optional(),
     },
-    write: true, adults: true,
+    write: true, adults: true, scope: "risques",
     run: async (a, c) => {
       guard(c);
       const reg = await load(c);
@@ -292,7 +292,7 @@ export const riskTools = [
       reserve: z.boolean().optional(), cout: z.number().optional(), note: z.string().optional(),
       effets: z.array(z.object({ risque: z.string(), p: delta.optional(), i: delta.optional() })).optional(), retirer_effets: z.array(z.string()).optional(),
     },
-    write: true, adults: true,
+    write: true, adults: true, scope: "risques",
     run: async (a, c) => {
       guard(c);
       const reg = await load(c), m = findMitigation(reg, a.mesure), before = total(score(reg, "actuel"));
@@ -311,7 +311,7 @@ export const riskTools = [
     title: "Changer le statut d'une mesure",
     description: "Raccourci : passe une mesure en place, en cours, à faire ou abandonnée, et dit ce que ça change à l'exposition actuelle.",
     shape: { mesure: z.string(), statut: statusArg },
-    write: true, adults: true,
+    write: true, adults: true, scope: "risques",
     run: async ({ mesure, statut }, c) => {
       guard(c);
       const reg = await load(c), m = findMitigation(reg, mesure), before = total(score(reg, "actuel"));
@@ -328,7 +328,7 @@ export const riskTools = [
       risque_a: z.string(), risque_b: z.string(), type: z.enum(["contagion", "aggravation", "couverture"]),
       force: z.number().int().min(-1).max(3).optional(), raison: z.string().optional(), retirer: z.boolean().optional(),
     },
-    write: true, adults: true,
+    write: true, adults: true, scope: "risques",
     run: async (a, c) => {
       guard(c);
       const reg = await load(c), ra = findRisk(reg, a.risque_a), rb = findRisk(reg, a.risque_b);
@@ -353,7 +353,7 @@ export const riskTools = [
     title: "Faire une revue des risques",
     description: "Enregistre une revue : un instantané des risques, mesures et liens, avec les totaux des six vues, et une note. Dit l'évolution depuis la revue précédente et liste chaque changement. Avec apercu = true, n'enregistre rien : liste les changements depuis la dernière revue, pour écrire la note avant d'enregistrer.",
     shape: { note: z.string().optional(), apercu: z.boolean().optional().describe("true : ne rien enregistrer, seulement lister les changements depuis la dernière revue") },
-    write: true, adults: true,
+    write: true, adults: true, scope: "risques",
     run: async ({ note, apercu }, c) => {
       guard(c);
       const reg = await load(c), all = scoreAll(reg), model = await modelOf(c), t: Record<string, number> = { ...totals(all), ...dollarTotals(reg, model, makeDraws(reg, model)) };
@@ -377,7 +377,7 @@ export const riskTools = [
     title: "Roue des risques (taxonomie)",
     description: "La taxonomie des risques : par famille et par sous-catégorie, le nombre de risques, l'exposition (somme des scores) et le score le plus lourd, dans la vue demandée.",
     shape: { vue: viewArg, ajuste: adjArg },
-    write: false, adults: true,
+    write: false, adults: true, scope: "risques",
     run: async ({ vue, ajuste }, c) => {
       guard(c);
       const reg = await load(c), view: View = vue ?? "actuel", s = score(reg, view, !!ajuste), at = byTaxon(s, reg.risks, reg.subs as never);
@@ -395,7 +395,7 @@ export const riskTools = [
       niveau: z.enum(["famille", "sous_categorie"]), action: z.enum(["ajouter", "renommer", "ordre", "archiver", "retablir"]), cle: z.string().min(1),
       titre: z.string().optional(), titre_court: z.string().optional(), famille: z.string().optional().describe("clé de la famille, pour une nouvelle sous-catégorie"), ordre: z.number().int().optional(),
     },
-    write: true, adults: true,
+    write: true, adults: true, scope: "risques",
     run: async (a, c) => {
       guard(c);
       const reg = await load(c), table = a.niveau === "famille" ? "risk_families" : "risk_subcategories", list = a.niveau === "famille" ? reg.families : reg.subs;
@@ -430,7 +430,7 @@ export const riskTools = [
     title: "Trousse d'autonomie",
     description: "La trousse d'autonomie de 10 jours (panne, pandémie, cyberattaque) : complétion, ce qui manque, ce qui périme dans les 60 jours." + FAMILY_TEXT,
     shape: {},
-    write: false, adults: true,
+    write: false, adults: true, scope: "risques",
     run: async (_a, c) => {
       guard(c);
       const items = await c.db.all(`select * from public.preparedness_items where deleted_at is null order by kind, sort_order, name`);
@@ -453,7 +453,7 @@ export const riskTools = [
       article: z.string(), en_stock: z.number().min(0).optional(), cible: z.number().min(0).optional(), unite: z.string().optional(), peremption: z.string().optional(),
       ajouter: z.boolean().optional(), type: z.enum(["eau", "nourriture", "bebe", "sante", "energie", "outils", "documents", "argent", "autre"]).optional(),
     },
-    write: true, adults: true,
+    write: true, adults: true, scope: "risques",
     run: async (a, c) => {
       guard(c);
       if (a.peremption && !isDay(a.peremption)) fail("Péremption : format AAAA-MM-JJ.");
@@ -479,7 +479,7 @@ export const riskTools = [
     title: "Envoyer les manques de la trousse aux courses",
     description: "Met sur une liste de courses (défaut : Costco) ce qui manque à la trousse d'autonomie, avec la quantité manquante en note. Un article déjà sur la liste n'est pas ajouté deux fois.",
     shape: { liste: z.string().optional() },
-    write: true, adults: true,
+    write: true, adults: true, scope: "risques",
     run: async ({ liste }, c) => {
       guard(c);
       const items = (await c.db.all(`select * from public.preparedness_items where deleted_at is null order by kind, sort_order, name`)).filter((i) => missing(i) > 0);
