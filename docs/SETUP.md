@@ -61,7 +61,7 @@ Supabase › **Authentication** :
 
 1. *Sign In / Providers* : désactiver **Allow new users to sign up** (personne d'autre ne doit pouvoir créer de compte ; même
    ouvert, un compte inconnu ne verrait rien, mais autant fermer). Dans *Email*, activer **Prevent use of leaked
-   passwords** (mots de passe connus des fuites refusés ; plan Pro). La double authentification (TOTP) est active par défaut.
+   passwords** (mots de passe connus des fuites refusés ; plan Pro). Le plan gratuit ne garde **aucune sauvegarde** : en faire une par mois depuis Réglages › Sécurité › Sauvegarde chiffrée, sur un ordinateur de confiance, avec une copie ailleurs. La double authentification (TOTP) est active par défaut.
 2. *Users › Add user › Create new user*, en cochant **Auto Confirm User**, pour :
    - chaque adulte (son courriel, un mot de passe) ;
    - la tablette de la cuisine (une adresse à vous, par exemple un alias `+kiosque`, et un mot de passe long).
