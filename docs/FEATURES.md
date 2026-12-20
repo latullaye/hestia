@@ -336,8 +336,20 @@ dans [RISKS.md](RISKS.md). Rien n'en paraît au kiosque ni dans les notification
 ## Immeuble (en construction)
 
 Comptabilité de l'immeuble locatif et gestion locative, pour les adultes avec la double authentification, hors ligne
-comme le reste. Les règles et l'avancement : [IMMEUBLE.md](IMMEUBLE.md). Pas encore d'écran : la base et les calculs
-existent (écritures vérifiées par la base, exercices fermés, répartition par logement, balance, résultats, bilan).
+comme le reste. Les règles et l'avancement : [IMMEUBLE.md](IMMEUBLE.md). La base et les calculs existent (écritures
+vérifiées par la base, exercices fermés, répartition par logement, balance, résultats, bilan).
+
+- **Écran Immeuble** (Plus › Immeuble, `#/immeuble`, adultes) : sans la double authentification, il renvoie aux
+  réglages. Sinon : l'immeuble, ses écritures (nombre, première et dernière date), ses logements (celui de la famille marqué).
+- **Reprise des données de Brique** : un fichier préparé sur le portable (`scripts/brique-export.py`), choisi dans
+  l'écran, lu dans le navigateur. Avant d'envoyer quoi que ce soit, l'app dit combien de logements, comptes et
+  écritures, ce que l'export signale, et refuse le tout si une écriture ne passe pas les règles (`checkEntry`). Les
+  lignes gardent les identifiants du fichier : reprendre deux fois met à jour, sans doublon (`updated_via = 'import'`).
+- **Comme dans Brique ?** : pour chaque année, revenus, dépenses, résultat, dépenses du logement de la famille, bilan
+  équilibré ou non, et les écarts avec les chiffres de Brique (revenus, dépenses, part de la famille, solde de chaque
+  compte au 31 décembre), les deux montants côte à côte. Rien n'est corrigé en silence (`compareYears`,
+  `_shared/ledger.ts`). « À revoir » : ce que l'export a signalé.
+- La démo (`?demo`) a un petit immeuble fictif, avec un écart pour montrer à quoi il ressemble.
 
 ## Kiosque
 

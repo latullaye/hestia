@@ -1,5 +1,5 @@
 // Everything that is not a daily screen: birthdays, the activity log, settings, the kiosk view.
-import { Bike, Cake, CalendarDays, ChevronRight, Clapperboard, Gift, History, House, Inbox as InboxIcon, KeyRound, ListChecks, MonitorSmartphone, Plane, Settings, ShieldCheck, ShoppingCart, Users, Utensils } from "lucide-react";
+import { Bike, Building2, Cake, CalendarDays, ChevronRight, Clapperboard, Gift, History, House, Inbox as InboxIcon, KeyRound, ListChecks, MonitorSmartphone, Plane, Settings, ShieldCheck, ShoppingCart, Users, Utensils } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Empty, SyncPill } from "../components/ui";
@@ -18,7 +18,7 @@ export function More() {
     { to: "/inbox", icon: <InboxIcon />, label: "Boîte de réception", count: badge },
     { to: "/birthdays", icon: <Cake />, label: "Anniversaires de l'année" },
     { to: "/films", icon: <Clapperboard />, label: "Films et séries" },
-    ...(isAdult ? [{ to: "/leaving", icon: <House />, label: "Je rentre" }, { to: "/trajets", icon: <Bike />, label: "Mes trajets" }, { to: "/gifts", icon: <Gift />, label: "Cadeaux" }, { to: "/risques", icon: <ShieldCheck />, label: "Risques" }] : []), { to: "/journal", icon: <History />, label: "Journal et statistiques" },
+    ...(isAdult ? [{ to: "/leaving", icon: <House />, label: "Je rentre" }, { to: "/trajets", icon: <Bike />, label: "Mes trajets" }, { to: "/gifts", icon: <Gift />, label: "Cadeaux" }, { to: "/risques", icon: <ShieldCheck />, label: "Risques" }, { to: "/immeuble", icon: <Building2 />, label: "Immeuble" }] : []), { to: "/journal", icon: <History />, label: "Journal et statistiques" },
     ...(isAdult ? [{ to: "/acces", icon: <KeyRound />, label: "Journal des accès" }] : []),
     { to: "/kiosk", icon: <MonitorSmartphone />, label: "Vue kiosque" }, { to: "/settings", icon: <Settings />, label: "Réglages" },
   ];

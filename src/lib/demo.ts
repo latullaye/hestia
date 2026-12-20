@@ -2,6 +2,7 @@
 // Nothing here is real, and nothing is sent anywhere.
 import { addDays, instant, partsIn } from "@shared/time.ts";
 import { scoreAll, totals } from "@shared/risks.ts";
+import { allocate, equalShares } from "@shared/ledger.ts";
 import type { Found } from "@shared/tmdb.ts";
 import type { Tables } from "./types";
 import type { Weather } from "./weather";
@@ -236,7 +237,40 @@ export function demoTables(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     season(5, 1, "2021-09-01", { downloaded_at: at(-3, "10:00") }), season(5, 2, "2022-09-01"),
     season(9, 1, "2023-10-02", { seen_at: at(-60, "21:00") }), season(9, 2, "2024-10-07", { seen_at: at(-40, "21:00") }), season(9, 3, addDays(today, 40), { wanted_at: at(-2, "20:00") })];
   return { arrivals, arrival_locations, stays, members, settings, events, event_comments, birthdays, countdowns, dishes, meal_plan, shopping_lists: lists, shopping_sections: sections, shopping_items, chores, chore_occurrences, notifications, gift_people, gifts,
-    risk_families, risk_subcategories, risks, risk_mitigations, risk_mitigation_effects, risk_links, risk_scenarios, risk_scenario_members, risk_reviews, preparedness_items, watch_items, watch_seasons };
+    risk_families, risk_subcategories, risks, risk_mitigations, risk_mitigation_effects, risk_links, risk_scenarios, risk_scenario_members, risk_reviews, preparedness_items, watch_items, watch_seasons, ...demoBooks() };
+}
+
+// A small fictional building: three units, the family in the third; one year of books, and the figures of the former app
+// with one gap, to show what a gap looks like.
+function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
+  const b = "bld-demo", sync = { updated_via: "app" };
+  const units = ["101", "102", "103"].map((code, i) => ({ id: `u-${code}`, building_id: b, code, label: null, owner_occupied: code === "103", sort_order: i, active: true, note: null, ...sync }));
+  const acc = (code: string, name: string, kind: Tables["ledger_accounts"]["kind"], allocatable = false) =>
+    ({ id: `a-${code}`, code, name, kind, parent_id: null, allocatable, active: true, note: null, ...sync });
+  const ledger_accounts = [acc("1110", "Encaisse", "actif"), acc("1310", "Bâtiment", "actif"), acc("2300", "Hypothèque", "passif"),
+    acc("3100", "Mise de fonds", "capitaux"), acc("4100", "Loyers", "revenu", true), acc("5400", "Entretien et réparations", "depense", true), acc("5600", "Taxes municipales", "depense", true)];
+  let k = 0;
+  const entry = (entry_date: string, description: string, lines: Tables["journal_entries"]["lines"]) =>
+    ({ id: `je-${++k}`, building_id: b, entry_date, description, source: "import", source_ref: null, lines, reverses_id: null, note: null, ...sync });
+  const all = units.map((u) => u.id), rented = ["u-101", "u-102"];
+  const journal_entries = [
+    entry("2025-01-01", "Ouverture", [{ account_id: "a-1310", debit: 600_000, credit: 0 }, { account_id: "a-1110", debit: 5_000, credit: 0 },
+      { account_id: "a-2300", debit: 0, credit: 450_000 }, { account_id: "a-3100", debit: 0, credit: 155_000 }]),
+    ...Array.from({ length: 12 }, (_, m) => entry(`2025-${String(m + 1).padStart(2, "0")}-01`, "Loyers du mois",
+      [{ account_id: "a-1110", debit: 2_300, credit: 0 }, { account_id: "a-4100", debit: 0, credit: 2_300, allocation: allocate(2_300, [{ unit_id: "u-101", percent: 52.1739 }, { unit_id: "u-102", percent: 47.8261 }]) }])),
+    entry("2025-03-14", "Réparation du balcon", [{ account_id: "a-5400", debit: 1_250.5, credit: 0, allocation: allocate(1_250.5, equalShares(all)) }, { account_id: "a-1110", debit: 0, credit: 1_250.5 }]),
+    entry("2025-07-02", "Taxes municipales", [{ account_id: "a-5600", debit: 4_800, credit: 0, allocation: allocate(4_800, equalShares(all)) }, { account_id: "a-1110", debit: 0, credit: 4_800 }]),
+    entry("2025-09-20", "Peinture du 102", [{ account_id: "a-5400", debit: 640, credit: 0, allocation: allocate(640, equalShares(rented.slice(1))) }, { account_id: "a-1110", debit: 0, credit: 640 }]),
+  ];
+  const control = { year: 2025, end: "2025-12-31", revenue: 27_600, expenses: 6_690.5, personal_revenue: 0, personal_expenses: 2_016.83,
+    balances: { 1110: 25_909.5, 1310: 600_000, 2300: 450_000, 3100: 155_000, 4100: 27_600, 5400: 1_890.5, 5600: 4_800 } };
+  const buildings = [{ id: b, name: "Immeuble de démonstration", address: null, acquired_on: null, note: null, ...sync, reference_figures: { brique: {
+    exported_at: "2026-12-20T12:00:00Z", imported_at: "2026-12-20T12:05:00Z",
+    // the former app counted the balcony twice in the family's part: the gap the screen shows
+    controls: [{ ...control, personal_expenses: 2_433.66 }],
+    anomalies: [{ kind: "allocation_on_neutral_account", entry: 41, date: "2025-04-01", account: "1310", detail: "Répartition par logement sur le compte 1310, qui ne se répartit pas : retirée à la reprise." }],
+  } } }];
+  return { buildings, building_units: units, ledger_accounts, journal_entries };
 }
 
 // The add sheet's search, in the demo: a few fictional titles that match what is typed

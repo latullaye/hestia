@@ -883,3 +883,18 @@ details.card > summary { cursor: pointer; list-style: revert; }
 /* A QR code stays black on white in both themes: phone cameras read it best that way */
 .qr { align-self: center; background: #fff; padding: 8px; border-radius: 8px; }
 .totp-key { display: block; user-select: all; -webkit-user-select: all; word-break: break-all; font-size: 1.05rem; letter-spacing: 0.02em; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+
+/* ---------- Immeuble : the books, year by year ---------- */
+.books-table table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.books-table th { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 0.82rem; color: var(--muted); }
+.books-table td { text-align: right; padding: 8px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
+.books-table th:first-child, .books-table td:first-child { text-align: left; }
+@media (max-width: 760px) {
+  .books-table thead { display: none; }
+  .books-table table, .books-table tbody, .books-table td { display: block; width: auto; }
+  .books-table tr { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 14px; border-top: 1px solid var(--line); }
+  .books-table tr:first-child { border-top: 0; }
+  .books-table td { border: 0; padding: 0; text-align: left; }
+  .books-table td:first-child { flex-basis: 100%; }
+  .books-table td:not(:first-child)::before { content: attr(data-label) " "; font-size: 0.72rem; color: var(--muted); font-weight: 700; margin-right: 4px; }
+}

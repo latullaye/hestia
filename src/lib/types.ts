@@ -79,7 +79,8 @@ export type WatchItem = Sync & {
 export type WatchSeason = Sync & { item_id: string; number: number; name: string | null; episode_count: number | null; air_date: string | null; seen_at: string | null; downloaded_at: string | null; wanted_at?: string | null };
 
 // The building's books (supabase/functions/_shared/ledger.ts): adults with two factors only; the kiosk gets no row
-export type Building = Sync & { name: string; address: string | null; acquired_on: string | null; note: string | null };
+// reference_figures: the figures another source (the former app, the accountant) gave for each year, by source (src/lib/building.ts)
+export type Building = Sync & { name: string; address: string | null; acquired_on: string | null; note: string | null; reference_figures?: Record<string, unknown> | null };
 export type BuildingUnitRow = Sync & BuildingUnit & { note: string | null };
 export type LedgerAccountRow = Sync & LedgerAccount & { note: string | null };
 export type FiscalPeriodRow = Sync & FiscalPeriod & { note: string | null };

@@ -2,7 +2,7 @@
 // A fictional building: units A and B rented, C where the family lives.
 import { describe, expect, it } from "vitest";
 import {
-  allocate, balanceSheet, checkEntry, equalShares, incomeStatement, trialBalance,
+  allocate, balanceSheet, checkEntry, compareYears, equalShares, incomeStatement, trialBalance,
   type BuildingUnit, type FiscalPeriod, type JournalEntry, type LedgerAccount,
 } from "../supabase/functions/_shared/ledger.ts";
 
@@ -51,6 +51,8 @@ describe("an entry", () => {
     expect(checkEntry(entry("2026-01-05", [{ ...repair(10)[0], allocation: [{ unit_id: "a", percent: 100, amount: 9 }] }, repair(10)[1]]), c)).toBe("Ligne 1 (5400) : la répartition fait 9.00 $, la ligne 10.00 $.");
     expect(checkEntry(entry("2026-01-05", [{ ...repair(10)[0], allocation: [{ unit_id: "a", percent: 90, amount: 10 }] }, repair(10)[1]]), c)).toBe("Ligne 1 (5400) : la répartition fait 90 %, pas 100 %.");
     expect(checkEntry(entry("2026-01-05", [{ ...repair(10)[0], allocation: [{ unit_id: "elsewhere", percent: 100, amount: 10 }] }, repair(10)[1]]), c)).toContain("répartition invalide");
+    // a negative share would make the deductible part larger than the line
+    expect(checkEntry(entry("2026-01-05", [{ ...repair(10)[0], allocation: [{ unit_id: "a", percent: 50, amount: 20 }, { unit_id: "b", percent: 50, amount: -10 }] }, repair(10)[1]]), c)).toContain("répartition invalide");
     expect(checkEntry(entry("2026-01-05", [{ account_id: "cash", debit: 5, credit: 5 }, { account_id: "cash", debit: 0, credit: 0 }]), c)).toBe("Ligne 1 (1110) : soit un débit, soit un crédit.");
     expect(checkEntry(entry("2026-01-05", [{ account_id: "cash", debit: 10.005, credit: 0 }, { account_id: "cash", debit: 0, credit: 10.005 }]), c)).toBe("Ligne 1 (1110) : montant invalide (positif, au cent).");
     expect(checkEntry(entry("2026-01-05", [{ account_id: "nope", debit: 1, credit: 0 }, repair(1)[1]]), c)).toBe("Ligne 1 : compte inconnu.");
@@ -88,5 +90,17 @@ describe("the reports", () => {
     expect([bs.retained, bs.current]).toEqual([1000, 1200]);
     expect(bs.totals).toEqual({ assets: 502_200, liabilities: 400_000, equity: 102_200 });
     expect(bs.balanced).toBe(true);
+  });
+  it("compare each year with another source's figures, every gap kept with both amounts", () => {
+    const control = { year: 2025, end: "2025-12-31", balances: { 1110: 2200, 1310: 500_000, 2300: 400_000, 3100: 100_000, 4100: 2500, 5400: 300 },
+      revenue: 1500, expenses: 300, personal_revenue: 0, personal_expenses: 100 };
+    const same = compareYears(year, accounts, units, [control], "bld");
+    expect(same).toEqual([{ year: 2025, revenue: 1500, expenses: 300, net: 1200, personalExpenses: 100, balanced: true, gaps: [] }]);
+    const other = compareYears(year, accounts, units, [{ ...control, expenses: 300.01, balances: { ...control.balances, 1110: 2199.99, 9999: 5 } }], "bld");
+    expect(other[0].gaps).toEqual([
+      { what: "Dépenses de l'année", books: 300, other: 300.01 },
+      { what: "Solde du 1110 1110 au 2025-12-31", books: 2200, other: 2199.99 },
+      { what: "Solde du 9999 au 2025-12-31", books: 0, other: 5 },
+    ]);
   });
 });

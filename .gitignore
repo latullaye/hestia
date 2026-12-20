@@ -10,3 +10,7 @@ dev-dist/
 supabase/seed/*.private.sql
 supabase/.temp/
 supabase/.branches/
+
+# The building's books exported from the former app: private, never in the repository
+brique-export*.json
+*.db
