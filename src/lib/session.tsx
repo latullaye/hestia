@@ -82,7 +82,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [actingId, isKiosk]);
 
   const value: Session = {
-    loading: loading || (!!userId && !status.ready),
+    // (an account waiting for its code has no local copy yet: the store is not ready, and must not hold the screen)
+    loading: loading || (!!userId && !needsCode && !status.ready),
     signedIn: !!userId, demo: demo !== null, me, isKiosk, isAdult: me?.role === "adult", needsCode, acting,
     setActing: (m) => setActingId(m?.id ?? null), email,
     signOut: async () => { await supabase.auth.signOut(); await store.clear(); setUserId(null); setNeedsCode(false); },
