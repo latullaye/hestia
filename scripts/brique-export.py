@@ -8,7 +8,8 @@ key, and the data never enters this repository.
 Standard library only. Every row gets a stable id (uuid5 of Brique's table and id): importing twice updates, never
 duplicates. The file also carries Brique's own figures, computed here straight from its tables (balances at each year
 end, income statement per year), so that Hestia can check, after the import, that its reports say the same.
-Format brique-export/5: the books, the bank, renting, bills and works, the mortgage rates, the TAL.
+Format brique-export/6: the books, the bank, renting, bills and works, the mortgage rates, the TAL, the building's
+valuations and the economic rent of the family's own unit.
 Anything that does not fit Hestia's rules is reported in `anomalies`, never silently changed.
 """
 import json, math, sqlite3, sys, uuid
@@ -277,6 +278,19 @@ def main(db_path, out_path):
     if files:
         anomalies.append({"kind": "tal_files", "detail": f"{files} documents du TAL ont leur fichier dans Brique (sur le portable) : pas repris. Hestia garde un lien : à mettre dans un dossier partagé, puis coller le lien."})
 
+    # The analysis: the building's valuations, and the economic rent of the family's own unit
+    valuations = [{"id": sid("valuation", r["id"]), "building_id": building_id, "kind": pick(r["kind"], ("externe", "municipale"), "autre"),
+                   "valued_on": r["valuation_date"], "value": cents(r["value"]) / 100, "source_date": r["source_date"], "appraiser": r["appraiser"], "note": r["notes"]}
+                  for r in q("select * from property_valuations order by valuation_date") if r["value"] > 0]
+    owner_rents = []
+    for r in q("select * from owner_economic_rents order by start_date"):
+        if r["unit"] not in unit_ids:
+            anomalies.append({"kind": "owner_rent_without_unit", "detail": f"Loyer économique du {r['start_date']} sur un logement inconnu : laissé de côté."})
+            continue
+        owner_rents.append({"id": sid("owner_rent", r["id"]), "building_id": building_id, "unit_id": unit_ids[r["unit"]], "start_date": r["start_date"],
+                            "end_date": r["end_date"] if r["end_date"] and r["end_date"] >= r["start_date"] else None,
+                            "monthly_rent": cents(r["monthly_rent"]) / 100, "note": r["notes"]})
+
     # Brique's figures, from its own tables: balances at each year end, and each year's income statement
     years = [int(y[0]) for y in q("select distinct substr(date, 1, 4) from journal_entries order by 1")]
     controls = []
@@ -300,17 +314,19 @@ def main(db_path, out_path):
             else: er["personal_expenses"] = cents(r["s"]) / 100
         controls.append({"year": y, "end": end, "balances": bal, **er})
 
-    out = {"format": "brique-export/5", "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    out = {"format": "brique-export/6", "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "building": building, "units": units, "accounts": accounts, "entries": entries,
            "bank_accounts": banks, "bank_transactions": transactions, "bank_rules": rules, "tenants": tenants, "leases": leases,
            "suppliers": suppliers, "capital_projects": projects, "bills": bills, "bill_payments": payments, "cca_classes": cca, "mortgage_rates": rates,
            "tal_cases": cases, "tal_parties": parties, "tal_documents": documents, "tal_reminders": reminders,
+           "property_valuations": valuations, "owner_rents": owner_rents,
            "controls": controls, "anomalies": anomalies,
            "counts": {"units": len(units), "accounts": len(accounts), "entries": len(entries), "bank_accounts": len(banks),
                       "bank_transactions": len(transactions), "bank_rules": len(rules), "tenants": len(tenants), "leases": len(leases),
                       "suppliers": len(suppliers), "capital_projects": len(projects), "bills": len(bills), "bill_payments": len(payments),
                       "cca_classes": len(cca), "mortgage_rates": len(rates),
-                      "tal_cases": len(cases), "tal_parties": len(parties), "tal_documents": len(documents), "tal_reminders": len(reminders)}}
+                      "tal_cases": len(cases), "tal_parties": len(parties), "tal_documents": len(documents), "tal_reminders": len(reminders),
+                      "property_valuations": len(valuations), "owner_rents": len(owner_rents)}}
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     print(json.dumps({"counts": out["counts"], "years": years, "anomalies": len(anomalies)}))

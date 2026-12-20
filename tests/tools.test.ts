@@ -585,3 +585,25 @@ describe("gifts, back to ideas and ages", () => {
     expect(await ok(c, "cadeaux", { personne: "Sam" })).toMatch(/\*\*Idées\*\* : [\s\S]*Envie de Sam · souhait de Sam/);
   });
 });
+
+describe("the building", () => {
+  const atKiosk = () => ({ ...kiosk, actor: c.actor, place: "kiosk" as const });
+  it("is for an adult, never at the kiosk, and through Claude only with its domain", async () => {
+    expect(toolsFor(c).some((t) => t.name === "immeuble")).toBe(true);
+    expect(toolsFor({ ...c, scopes: ["risques"] }).some((t) => t.name.startsWith("immeuble"))).toBe(false);
+    expect(toolsFor({ ...c, scopes: ["immeuble"] }).some((t) => t.name === "immeuble_rapport")).toBe(true);
+    expect((await run(atKiosk(), "immeuble")).error).toBe(true);
+    expect(await instructions({ ...c, scopes: [] })).not.toContain("immeuble locatif");
+  });
+  it("says what is waiting, and reports a year from the books", async () => {
+    const o = await ok(c, "immeuble");
+    expect(o).toContain("# Immeuble fictif");
+    expect(o).toMatch(/## Factures[\s\S]*Aucune facture à payer/);
+    const r = await ok(c, "immeuble_rapport", { annee: 2025 });
+    expect(r).toContain("5400 Entretien : 100,01 $ (famille 50,00 $, déductible 50,01 $)");
+    expect(r).toMatch(/Équilibré|DÉSÉQUILIBRÉ/);
+    const e = await ok(c, "immeuble_ecritures", { compte: "5400", texte: "Réparation" });
+    expect(e, e).toMatch(/débit .* \[A 50,01 \$, B 50,00 \$\]/);
+    expect((await run(c, "immeuble_ecritures", { compte: "9999" })).text).toContain("Compte inconnu");
+  });
+});

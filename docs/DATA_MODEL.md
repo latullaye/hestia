@@ -64,6 +64,8 @@ débuts ; les quelques emoji encore présents dans les données sont traduits à
 | `tal_parties` | Parties d'un dossier. | `case_id`, `role` (`demandeur`, `defendeur`), `name`, `tenant_id`, `contact`. |
 | `tal_documents` | Documents d'un dossier (un lien, pas le fichier). | `case_id`, `category`, `direction` (`envoye`, `recu`), `party_id`, `title`, `doc_date`, `signed` (`na`, `signe`, `non`), `signed_on`, `signatory`, `tal_status` (`na`, `transmis`, `accepte`, `rejete`), `transmitted_on`, `tal_url`, `document_url`. |
 | `tal_reminders` | Rappels d'un dossier. | `case_id`, `due_on`, `description`, `done_on`. |
+| `property_valuations` | Valeur de l'immeuble à une date. | `kind` (externe, municipale, autre), `valued_on`, `value`, `source_date` (référence du rôle), `appraiser`. |
+| `owner_rents` | Loyer économique du logement de la famille. | `unit_id`, `start_date`, `end_date`, `monthly_rent`. |
 | `journal_entries` | Écritures en partie double, **une ligne par écriture**. | `building_id`, `entry_date`, `description`, `source` (`manual`, `bank`, `rent`, `bill`, `adjustment`, `opening`, `import`), `source_ref`, `lines` (JSON : `account_id`, `debit`, `credit`, `memo`, `allocation` : `unit_id`, `percent`, `amount`), `reverses_id` (correction d'une écriture fermée). Vérifiées par `private.v_journal_entry` (équilibre, au cent, répartition, exercice fermé). Vues `ledger_lines` et `ledger_allocations` (montant signé : + débit, − crédit) pour le SQL. |
 | `shopping_items` | Articles. | Un article reste dans sa liste ; `needed` dit s'il est à acheter. Cocher = `needed = false` + `purchased_at`. `purchase_count` tenu par déclencheur. |
 | `chores` | Règles des tâches régulières. | `schedule` (JSON, ci-dessous), `assignment` : `fixed` ou `rotate`. |

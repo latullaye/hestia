@@ -385,11 +385,18 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   chaque défendeur, audience, rappels), les plus proches d'abord, « Bientôt » à 21 jours et « En retard » ; un calendrier
   `.ics` à télécharger. Chaque dossier : ses parties, ses documents (genre, signature, transmis au TAL le…, lien vers le
   fichier), ses rappels (`_shared/tal.ts`, `tests/tal.test.ts`).
+- **Rapports** (Immeuble › Rapports) : pour une année, les revenus de location comme la déclaration les veut (T776 : le
+  logement de la famille à part, la DPA dans sa limite), par logement, le bilan ; l'analyse (valeur, hypothèque, avoir,
+  rendement, coût du logement de la famille face à son loyer économique) avec les évaluations et le loyer économique à
+  saisir ; les archives à télécharger : grand livre (CSV) et archive complète (JSON), notées au journal des accès
+  (`_shared/reports.ts`, `tests/reports.test.ts`).
+- **Avec Claude** (MCP et interphone, adultes avec le domaine *Immeuble* ou la double authentification, jamais au
+  kiosque) : `immeuble`, `immeuble_rapport`, `immeuble_ecritures`, en lecture seule (docs/IMMEUBLE.md).
 - **Journal** (Immeuble › Journal) : toutes les écritures, les plus récentes d'abord, ou celles d'un compte avec leur
   montant sur ce compte ; une écriture ouverte montre ses lignes et leur répartition par logement.
 - La démo (`?demo`) a un petit immeuble fictif, avec un écart pour montrer à quoi il ressemble, et quelques lignes de
   banque à classer, deux locataires et leurs baux, deux fournisseurs (une facture payée depuis le relevé, une à payer
-  dont le retrait attend dans Banque), des travaux, une catégorie de DPA, deux taux et un dossier au TAL.
+  dont le retrait attend dans Banque), des travaux, une catégorie de DPA, deux taux, un dossier au TAL, une évaluation municipale et un loyer économique.
 
 ## Kiosque
 

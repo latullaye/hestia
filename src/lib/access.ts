@@ -64,7 +64,7 @@ export function describeAccess(rows: AccessRow[], member: (id: string) => string
       switch (r.kind) {
         case "signin": return r.via === "kiosk" ? "a ouvert une session au kiosque" : "a ouvert une session avec son mot de passe";
         case "second_factor": return "a donné le code de son application d'authentification";
-        case "view": if (r.area === "sauvegarde") return "a téléchargé une sauvegarde chiffrée de toutes les données";
+        case "view": if (r.area === "sauvegarde") return r.what ? `a téléchargé ${r.what}` : "a téléchargé une sauvegarde chiffrée de toutes les données";
           return `a ouvert ${area ?? "un écran"}${r.what ? ` (${r.what})` : ""}`;
         case "tool": return `a utilisé l'outil « ${tool} » ${VIA[r.via] ?? r.via}${r.ok ? "" : " (en erreur)"}`;
         case "refused": return "a essayé une adresse de connecteur Claude inconnue, expirée ou révoquée";

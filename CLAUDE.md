@@ -60,6 +60,8 @@ supabase/
     bank.ts               la banque de l'immeuble : CSV Desjardins, PDF lu par Claude et chaîne des soldes, règles, brouillon d'écriture
     rent.ts               l'immeuble : baux, ce que doit chaque logement (lu dans les livres), constatation, avances
     tal.ts                l'immeuble : dossiers du TAL et leurs échéances (RN, notifications), calendrier .ics
+    reports.ts            l'immeuble : revenus de location (T776, DPA dans sa limite), analyse, grand livre en CSV
+    tools-building.ts     l'immeuble pour Claude (lecture seule, domaine « immeuble », deux facteurs à l'interphone)
     bills.ts              l'immeuble : factures (TPS/TVQ, écritures au comptant ou aux fournisseurs), travaux et DPA, hypothèque
     ledger.ts             l'immeuble : règles d'une écriture (comme private.v_journal_entry), répartition au cent, rapports
     risks.ts, tools-risks.ts  le moteur des risques de la famille et ses outils (adultes seulement, docs/RISKS.md)

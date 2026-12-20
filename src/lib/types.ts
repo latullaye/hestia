@@ -5,6 +5,7 @@ import type { BankAccount, BankRule, BankTransaction } from "@shared/bank.ts";
 import type { Lease, Tenant } from "@shared/rent.ts";
 import type { Bill, BillPayment, CapitalProject, CcaClass, MortgageRate, Supplier } from "@shared/bills.ts";
 import type { TalCase, TalDocument, TalParty, TalReminder } from "@shared/tal.ts";
+import type { OwnerRent, PropertyValuation } from "@shared/reports.ts";
 import type { Schedule } from "@shared/schedule.ts";
 
 export type Sync = { id: string; created_at?: string; updated_at?: string; updated_by?: string | null; updated_via?: string; deleted_at?: string | null };
@@ -105,6 +106,8 @@ export type TalCaseRow = Sync & TalCase;
 export type TalPartyRow = Sync & TalParty;
 export type TalDocumentRow = Sync & TalDocument;
 export type TalReminderRow = Sync & TalReminder;
+export type PropertyValuationRow = Sync & PropertyValuation;
+export type OwnerRentRow = Sync & OwnerRent;
 
 export type Tables = {
   members: Member; settings: Setting; events: CalEvent; event_comments: EventComment; birthdays: Birthday; countdowns: Countdown; dishes: Dish;
@@ -117,6 +120,7 @@ export type Tables = {
   bank_accounts: BankAccountRow; bank_transactions: BankTransactionRow; bank_rules: BankRuleRow; tenants: TenantRow; leases: LeaseRow;
   suppliers: SupplierRow; capital_projects: CapitalProjectRow; bills: BillRow; bill_payments: BillPaymentRow; cca_classes: CcaClassRow; mortgage_rates: MortgageRateRow;
   tal_cases: TalCaseRow; tal_parties: TalPartyRow; tal_documents: TalDocumentRow; tal_reminders: TalReminderRow;
+  property_valuations: PropertyValuationRow; owner_rents: OwnerRentRow;
 };
 export type TableName = keyof Tables;
 export const TABLES: TableName[] = ["members", "settings", "events", "event_comments", "birthdays", "countdowns", "dishes", "meal_plan", "shopping_lists",
@@ -125,4 +129,4 @@ export const TABLES: TableName[] = ["members", "settings", "events", "event_comm
   "risk_reviews", "preparedness_items", "watch_items", "watch_seasons",
   "buildings", "building_units", "ledger_accounts", "fiscal_periods", "journal_entries", "bank_accounts", "bank_transactions", "bank_rules", "tenants", "leases",
   "suppliers", "capital_projects", "bills", "bill_payments", "cca_classes", "mortgage_rates",
-  "tal_cases", "tal_parties", "tal_documents", "tal_reminders"];
+  "tal_cases", "tal_parties", "tal_documents", "tal_reminders", "property_valuations", "owner_rents"];

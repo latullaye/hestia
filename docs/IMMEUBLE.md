@@ -41,12 +41,12 @@ document dit ce qui existe, les règles, et ce qui vient.
 | 4 | Gestion locative : locataires, baux, loyers, rapprochement des virements | Fait |
 | 5 | Fournisseurs, factures (TPS/TVQ), travaux et DPA, hypothèque | Fait |
 | 6 | Dossiers du TAL et leurs échéances (calendrier, notifications) | Fait (calendrier téléchargé ; pas encore de notifications) |
-| 7 | Rapports, analyse, archives téléchargeables, outils de Claude | À venir |
+| 7 | Rapports, analyse, archives téléchargeables, outils de Claude | Fait (outils en lecture seule) |
 | 8 | Écarts des années passées, fermeture des exercices | À venir |
 
 ## Reprendre les données de Brique
 
-1. Sur le portable, avec Python 3 (format `brique-export/5` : avec la banque, les baux, les factures, les travaux, les taux, le TAL) (aucune bibliothèque à installer) :
+1. Sur le portable, avec Python 3 (format `brique-export/6` : avec la banque, les baux, les factures, les travaux, les taux, le TAL, les évaluations et le loyer économique) (aucune bibliothèque à installer) :
    `python scripts/brique-export.py <chemin de brique.db> brique-export.json`. Le script ouvre la base en lecture seule
    et écrit un fichier : immeuble, logements (celui de la famille compris, pris dans les réglages de Brique), plan
    comptable, écritures (lignes au cent, répartitions), et les chiffres de Brique pour chaque année, calculés de ses
@@ -173,3 +173,28 @@ Le fichier contient toute la comptabilité : il reste sur un appareil de confian
   partagé de la famille, que le kiosque affiche.
 - Reprise de Brique (format `brique-export/5`) : 5 dossiers, 16 parties, 33 documents (avec leurs liens), 2 rappels. Les
   fichiers que Brique gardait (18 documents) restent sur le portable : à déposer dans un dossier partagé, puis lier.
+
+## Rapports, analyse, archives
+
+- **Revenus de location** (`rentalYear`, `_shared/reports.ts`), dans l'ordre du formulaire T776 : revenus, dépenses par
+  compte, avec la part du logement de la famille à part (non déductible) ; le résultat avant DPA ; la DPA de chaque
+  catégorie, limitée au résultat (la DPA ne peut pas créer ni augmenter une perte locative), avec un avertissement si la
+  DPA demandée dépasse cette limite ; le résultat après DPA. Puis par logement et le bilan au 31 décembre (équilibré ou non).
+- **Analyse** (`analysis`) : la dernière évaluation connue à la fin de l'année (rôle municipal, évaluation externe :
+  `property_valuations`), l'hypothèque au 31 décembre (lue dans les livres, `mortgageYears`), l'avoir, le rendement avant
+  DPA sur la valeur ; pour le logement de la famille, ce qu'il coûte dans les livres face à son loyer économique
+  (`owner_rents`, loyer par mois sur une période).
+- **Archives** (sur un appareil de confiance, notées au journal des accès comme une sauvegarde) : le grand livre de
+  l'année en CSV (`journalCsv` : point-virgule, virgule décimale, répartition par logement) et l'archive complète en JSON
+  (`hestia-immeuble/1` : les écritures, lignes de relevés, factures et paiements de l'année, le reste en entier).
+- Reprise de Brique (format `brique-export/6`) : 8 évaluations (rôle et externes) et 5 périodes de loyer économique, qui
+  se suivent sans trou jusqu'à juin 2026 (à prolonger).
+
+## Claude et l'immeuble
+
+Trois outils en lecture seule (`_shared/tools-building.ts`), pour un adulte, jamais au kiosque : par le connecteur,
+seulement avec une adresse qui a le domaine *Immeuble* (créée avec la double authentification) ; par l'interphone,
+seulement depuis une session ouverte avec les deux facteurs. `immeuble` : ce qui attend (lignes à classer, factures à
+payer, ce que doit chaque logement, échéances du TAL, résultat de l'an passé) ; `immeuble_rapport` : les revenus de
+location, le bilan et l'analyse d'une année ; `immeuble_ecritures` : les écritures, par compte, période ou mots. Une
+écriture se fait dans l'app, où ses règles sont vérifiées avant de partir.

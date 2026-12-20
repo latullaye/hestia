@@ -322,7 +322,9 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     ({ id, building_id: b, loan: "PR1", start_date, prime_rate, discount, rate: Math.round((prime_rate - discount) * 1000) / 1000, payment: 2_450, frequency: "mensuel" as const, note: null, ...sync });
   const mortgage_rates = [rate("mr-1", "2025-01-01", 7.2, 2), rate("mr-2", "2025-07-01", 6.95, 2.1)];
   return { buildings, building_units: units, ledger_accounts, journal_entries, bank_accounts, bank_transactions, bank_rules, tenants, leases,
-    suppliers, bills, bill_payments, capital_projects, cca_classes, mortgage_rates, ...demoTal(b) };
+    suppliers, bills, bill_payments, capital_projects, cca_classes, mortgage_rates, ...demoTal(b),
+    property_valuations: [{ id: "pv-1", building_id: b, kind: "municipale" as const, valued_on: "2025-01-01", value: 640_000, source_date: "2023-07-01", appraiser: null, note: null, ...sync }],
+    owner_rents: [{ id: "or-1", building_id: b, unit_id: "u-103", start_date: "2025-01-01", end_date: null, monthly_rent: 1_350, note: null, ...sync }] };
 }
 
 // A rent fixing before the TAL for the 102: the application sent, its proof of notice still to send

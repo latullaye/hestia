@@ -895,6 +895,21 @@ do $$ begin
   end;
   assert (select count(*) from public.activity_log where entity_type = 'tal_documents') = 1, 'TAL documents in the journal';
 end $$;
+-- The analysis (20261220230000): a value is positive; an economic rent ends after it starts
+insert into public.property_valuations (building_id, kind, valued_on, value) values ('b0000000-0000-0000-0000-000000000001', 'municipale', '2025-01-01', 500000);
+insert into public.owner_rents (building_id, unit_id, start_date, monthly_rent) values ('b0000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000002', '2025-01-01', 1500);
+do $$ begin
+  begin
+    insert into public.property_valuations (building_id, kind, valued_on, value) values ('b0000000-0000-0000-0000-000000000001', 'externe', '2025-01-01', 0);
+    assert false, 'a value is positive';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.owner_rents (building_id, unit_id, start_date, end_date, monthly_rent) values ('b0000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000002', '2025-01-01', '2024-12-31', 1);
+    assert false, 'an economic rent ends after it starts';
+  exception when check_violation then null;
+  end;
+end $$;
 -- Closing 2025: its entries no longer move; nothing goes in; reopening is allowed
 insert into public.fiscal_periods (id, start_date, end_date, closed_at) values ('b4000000-0000-0000-0000-000000002025', '2025-01-01', '2025-12-31', now());
 do $$ begin
@@ -938,6 +953,7 @@ do $$ begin
   assert not exists (select 1 from public.activity_log where entity_type = 'tenants'), 'nor their journal lines';
   assert (select count(*) from public.bills) = 0 and (select count(*) from public.suppliers) = 0 and (select count(*) from public.mortgage_rates) = 0, 'nor the bills';
   assert (select count(*) from public.tal_cases) = 0 and (select count(*) from public.tal_documents) = 0, 'nor the TAL';
+  assert (select count(*) from public.property_valuations) = 0 and (select count(*) from public.owner_rents) = 0, 'nor the analysis';
   assert not exists (select 1 from public.activity_log where entity_type = 'bank_transactions'), 'nor its journal lines';
   assert not exists (select 1 from public.activity_log where entity_type = 'journal_entries'), 'nor their journal';
 end $$;
