@@ -1,4 +1,4 @@
-// Immeuble › Aperçu › the documents kept in Hestia: how many, how much room they take (the free plan holds 1 Go), and
+// Immeuble › Configuration › the documents kept in Hestia: how many, how much room they take (the free plan holds 1 Go), and
 // those taken over from Brique that wait for their file. Choosing the folder the export script filled sends each file
 // whose content matches a waiting row, and only those.
 import { FileUp } from "lucide-react";

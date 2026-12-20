@@ -3,6 +3,7 @@
 // an open year, correcting one of a closed year (its reversal and the right entry, both dated today), copying one, and
 // the entry of a bank line shared between several accounts. Checked as it is typed, by the same rules as the database
 // (checkEntry); saved offline like everything else.
+import { AccountPicker } from "../components/AccountPicker";
 import { Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -125,8 +126,7 @@ function Editor({ mode, initial, base, tx, buildingId, ctx, locked }: {
             return (
               <div key={i} className="entry-line-wrap">
                 <div className="entry-line">
-                  <select className="input" aria-label={`Compte, ligne ${i + 1}`} value={l.account} disabled={lock} onChange={(e) => setLine(i, { account: e.target.value })}>
-                    <option value="">Choisir le compte</option>{choices.map((a) => <option key={a.id} value={a.code}>{a.code} {a.name}</option>)}</select>
+                  <AccountPicker aria-label={`Compte, ligne ${i + 1}`} accounts={choices} value={l.account} disabled={lock} onChange={(v) => setLine(i, { account: v })} />
                   <input className="input" aria-label={`Mémo, ligne ${i + 1}`} value={l.memo} placeholder="Mémo" onChange={(e) => setLine(i, { memo: e.target.value })} />
                   <input className="input num r" aria-label={`Débit, ligne ${i + 1}`} inputMode="decimal" value={l.debit} disabled={lock} placeholder="Débit"
                     onChange={(e) => setLine(i, { debit: e.target.value, ...(e.target.value.trim() ? { credit: "" } : {}) })} />

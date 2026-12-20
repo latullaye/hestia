@@ -75,7 +75,7 @@ export async function fileOf(d: BooksDocument): Promise<Blob> {
     const hit = await (await caches.open(CACHE)).match(keyOf(d.storage_path));
     if (hit) return await hit.blob();
   } catch { /* no Cache API */ }
-  if (!d.uploaded_at) throw new Error("Le fichier n'est pas encore dans Hestia : il attend d'être envoyé (Immeuble › Aperçu › Pièces).");
+  if (!d.uploaded_at) throw new Error("Le fichier n'est pas encore dans Hestia : il attend d'être envoyé (Immeuble › Configuration › Pièces).");
   if (!navigator.onLine) throw new Error("Hors ligne : cette pièce n'a pas encore été ouverte sur cet appareil.");
   const { data, error } = await supabase.storage.from(BUCKET).download(d.storage_path);
   if (error || !data) throw new Error("La pièce n'a pas pu être téléchargée.");

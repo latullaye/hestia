@@ -55,12 +55,13 @@ document dit ce qui existe, les règles, et ce qui vient.
    comptable, écritures (lignes au cent, répartitions), et les chiffres de Brique pour chaque année, calculés de ses
    propres tables. Ce qui ne passe pas les règles de Hestia est listé dans `anomalies`, jamais changé en silence (la
    seule transformation : une répartition sur un compte qui ne se répartit pas est retirée, et signalée).
-2. Dans Hestia, connecté avec les deux facteurs : Plus › Immeuble, choisir le fichier. L'app le vérifie
+2. Dans Hestia, connecté avec les deux facteurs : Plus › Immeuble, choisir le fichier (la première fois ; ensuite
+   Immeuble › Configuration › Reprise de Brique › « Nouvel export de Brique »). L'app le vérifie
    (`refusals`, `src/lib/building.ts`), puis l'envoie par paquets de 200 directement à la base, qui revérifie chaque
    écriture. Les identifiants viennent du fichier (uuid5 de la table et de l'identifiant de Brique) : reprendre deux
    fois met à jour. Une écriture reprise puis corrigée dans Hestia serait remplacée par la version de Brique : on
    reprend de nouveau seulement tant que Brique reste la référence.
-3. Les pièces : Aperçu › Pièces › « Choisir les fichiers », tout le dossier d'un coup. Chaque fichier est reconnu à son
+3. Les pièces : Configuration › Pièces › « Choisir les fichiers », tout le dossier d'un coup. Chaque fichier est reconnu à son
    contenu (sha256), vérifié, puis envoyé ; un fichier inconnu est ignoré. On peut s'y prendre en plusieurs fois.
 4. Les chiffres de Brique restent sur l'immeuble (`buildings.reference_figures.brique`) : l'écran compare, année par
    année, les livres de Hestia avec eux (`compareYears`). Un écart s'affiche avec les deux montants.
@@ -223,9 +224,23 @@ ce qui le compose (`Drill`, `src/lib/books-nav.tsx`). Chaque détail a son adres
 | `#/immeuble/rapports?annee=2025` | les rapports d'une année |
 | `#/immeuble/saisie` (`?de=`, `?corrige=`, `?copie=`, `?ligne=`) | saisir une écriture ; en modifier, corriger, copier une ; partager une ligne de relevé |
 | `#/immeuble/piece/<id>?page=2` | une pièce, ouverte à sa page, et les lignes de relevé qu'elle porte |
+| `#/immeuble/baux?logement=<code>` | un logement et son bail (un clic dans le dessin de l'immeuble) |
+| `#/immeuble/hypotheque` | l'hypothèque : soldes, taux, livres à côté des relevés du prêt |
+| `#/immeuble/configuration?vue=logements` | la configuration (`logements`, `comptes`, `regles`, `exercices`, `cles`, `banques`, `pieces`, `brique`) |
+| `…&tri=montant&ordre=desc&f_montant=>100` | une colonne triée et filtrée (Journal, Banque : `src/lib/table.tsx`) |
 
 Un clic ouvre le détail dans un nouvel onglet (`bookTabs`, gardés dans le navigateur de l'appareil) ; la barre latérale
 change l'onglet actif. Le téléphone garde les écrans simples : un lien y va à sa page.
+
+Ce qui vient de l'ergonomie de Brique : le menu en sections (Comptabilité, Fournisseurs, Gestion locative, Rapports),
+le tableau de bord qui s'ouvre sur le dessin de l'immeuble, la recherche d'un compte en tapant (`AccountPicker`), les
+colonnes triables et filtrables, le classement en lot des lignes de banque, et une Configuration qui réunit logements,
+plan comptable, règles, exercices et comptes bancaires. L'hypothèque est un écran de la comptabilité, pas des travaux.
+
+**Le dessin de l'immeuble** (`BuildingPlan`) : chaque logement a sa place, `plan_floor` (1 = rez-de-chaussée),
+`plan_col` et `plan_span` (combien de colonnes il couvre), réglée dans Configuration › Logements. Sans place donnée,
+l'app met deux logements par étage depuis le haut dans leur ordre, le dernier seul au rez-de-chaussée sur toute la
+largeur (`planOf`) ; « Garder ces places » les enregistre pour les ajuster. Deux logements au même endroit sont signalés.
 
 ## Répartir entre les logements : les clés
 
@@ -254,5 +269,5 @@ dit sa sorte (relevé, facture, TAL, bail, autre), ses dates (période d'un rele
 page elle est imprimée (`bank_transactions.document_id`, `page`).
 
 Le plan gratuit permet 1 Go et 50 Mo par fichier : des années de relevés et de papiers en prennent une petite part
-(Aperçu › Pièces dit la place prise). Une fiche peut exister avant son fichier (`uploaded_at` vide) : c'est le cas après la reprise, jusqu'à ce que
+(Configuration › Pièces dit la place prise). Une fiche peut exister avant son fichier (`uploaded_at` vide) : c'est le cas après la reprise, jusqu'à ce que
 les fichiers soient choisis.

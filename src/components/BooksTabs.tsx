@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { BOOKS_TABS, bookTabs, useBookTabs } from "../lib/books-nav";
 import { useTable } from "../lib/hooks";
+import { configLabel } from "../pages/BooksConfig";
 
 function useTitle() {
   const accounts = useTable("ledger_accounts"), entries = useTable("journal_entries"), transactions = useTable("bank_transactions");
@@ -40,6 +41,7 @@ function useTitle() {
       const b = bills.find((x) => x.id === q.get("facture"));
       return b ? `Facture · ${suppliers.find((s) => s.id === b.supplier_id)?.name ?? ""}` : "Factures";
     }
+    if (section === "configuration") return ["Configuration", configLabel(q.get("vue"))].filter(Boolean).join(" · ");
     const base = BOOKS_TABS.find((t) => t.to === `/immeuble${section ? `/${section}` : ""}`)?.label ?? "Immeuble";
     const year = q.get("annee");
     return [base, year ?? period].filter(Boolean).join(" · ");

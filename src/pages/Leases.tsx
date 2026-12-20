@@ -2,9 +2,11 @@
 // the months due by the leases, paid by the rent the bank received for the unit, oldest first. From here: accrue the
 // month's rents (receivable against revenue) and apply a credit held for a unit to whole months.
 import { Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { type BuildingUnit, checkEntry, type JournalEntry } from "@shared/ledger.ts";
 import { type Lease, type LeaseKind, type Tenant, RENT_ACCOUNTS, accrualEntry, accrualsToMake, leaseEnd, leaseState, monthOf, prepaidToApply, tenantLedger } from "@shared/rent.ts";
+import { BuildingPlan } from "../components/BuildingPlan";
 import { Empty, Field, Segmented, Sheet, confirmDialog, toast } from "../components/ui";
 import { Drill, booksPath } from "../lib/books-nav";
 import { money } from "../lib/building";
@@ -33,6 +35,9 @@ export function LeasesView({ buildingId }: { buildingId: string }) {
   const [year, setYear] = useState(today.slice(0, 4));
   const [lease, setLease] = useState<Partial<Lease> | null>(null), [tenant, setTenant] = useState<Partial<Tenant> | null>(null);
   const rented = r.units.filter((u) => !u.owner_occupied);
+  // Come from the drawing: the unit's card, in view
+  const focus = useSearchParams()[0].get("logement");
+  useEffect(() => { if (focus) document.getElementById(`logement-${focus}`)?.scrollIntoView({ behavior: "smooth", block: "center" }); }, [focus]);
   const ledgers = useMemo(() => new Map(rented.map((u) => [u.id, tenantLedger(u.id, r.leases, r.entries, r.accounts, now, undefined, r.from)])), [rented, r.leases, r.entries, r.accounts, now, r.from]);
   const years = [...new Set([...ledgers.values()].flatMap((l) => l.months.map((m) => m.month.slice(0, 4))))].sort().slice(-6);
   const ctx = { accounts: new Map(r.accounts.map((a) => [a.id, a])), units: r.units, periods: r.periods };
@@ -72,10 +77,11 @@ export function LeasesView({ buildingId }: { buildingId: string }) {
         <button className="btn" disabled={!writable.length} onClick={() => void accrue()}>Constater les loyers{writable.length ? ` (${writable.length})` : ""}</button>
         {!!credits.length && <button className="btn" onClick={() => void apply()}>Appliquer les avances ({credits.length})</button>}
       </div>
+      <BuildingPlan buildingId={buildingId} compact />
       <TrackingFrom buildingId={buildingId} from={r.from} bankUntil={r.bankUntil} />
       {accruals.filter((a) => a.why).slice(0, 3).map((a, i) => <span key={i} className="small" style={{ color: "var(--danger)" }}>{a.unit.code} · {a.m.month} : {a.why}</span>)}
       <div className="days-grid">
-        {rented.map((u) => <UnitCard key={u.id} unit={u} r={r} ledger={ledgers.get(u.id)!} year={year} today={today}
+        {rented.map((u) => <UnitCard key={u.id} focus={u.code === focus} unit={u} r={r} ledger={ledgers.get(u.id)!} year={year} today={today}
           onLease={(l) => setLease(l)} />)}
       </div>
       <div className="card col" style={{ gap: 6 }}>
@@ -100,7 +106,7 @@ export function LeasesView({ buildingId }: { buildingId: string }) {
   );
 }
 
-function UnitCard({ unit, r, ledger, year, today, onLease }: { unit: BuildingUnit; r: ReturnType<typeof useRenting>; ledger: ReturnType<typeof tenantLedger>;
+function UnitCard({ unit, focus, r, ledger, year, today, onLease }: { unit: BuildingUnit; focus: boolean; r: ReturnType<typeof useRenting>; ledger: ReturnType<typeof tenantLedger>;
   year: string; today: string; onLease: (l: Partial<Lease>) => void }) {
   const mine = r.leases.filter((l) => l.unit_id === unit.id).sort((a, b) => b.start_date.localeCompare(a.start_date));
   const current = mine.find((l) => leaseState(l, today) === "actif") ?? null, next = mine.find((l) => leaseState(l, today) === "futur") ?? null;
@@ -109,7 +115,7 @@ function UnitCard({ unit, r, ledger, year, today, onLease }: { unit: BuildingUni
   const elsewhere = ledger.months.filter((m) => m.state !== "paye" && !m.month.startsWith(year)); // the chips show the year
   const [open, setOpen] = useState(false);
   return (
-    <div className="card col" style={{ gap: 8 }}>
+    <div id={`logement-${unit.code}`} className={`card col${focus ? " accent" : ""}`} style={{ gap: 8 }}>
       <div className="row"><b className="grow">Logement {unit.code}</b>
         {ledger.balance > 0.004 ? <span style={{ color: "var(--danger)" }}>Doit <b className="num">{money(ledger.balance)}</b></span>
           : ledger.balance < -0.004 ? <span>Crédit <b className="num">{money(-ledger.balance)}</b></span>

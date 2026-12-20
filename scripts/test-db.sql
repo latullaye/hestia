@@ -947,6 +947,22 @@ begin
   end;
   assert (select count(*) from public.activity_log where entity_type = 'allocation_keys') = 3, 'keys in the journal';
 end $$;
+-- Where a unit is in the drawing (20261221110000): a floor and a column together, inside eight columns
+update public.building_units set plan_floor = 2, plan_col = 1 where id = 'b1000000-0000-0000-0000-000000000001';
+update public.building_units set plan_floor = 1, plan_col = 1, plan_span = 2 where id = 'b1000000-0000-0000-0000-000000000002';
+do $$ begin
+  begin
+    update public.building_units set plan_floor = 3 , plan_col = null where id = 'b1000000-0000-0000-0000-000000000001';
+    assert false, 'a floor without a column is refused';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.building_units set plan_col = 7, plan_span = 3 where id = 'b1000000-0000-0000-0000-000000000002';
+    assert false, 'a unit stays within eight columns';
+  exception when check_violation then null;
+  end;
+  assert (select plan_span from public.building_units where id = 'b1000000-0000-0000-0000-000000000002') = 2, 'the ground floor takes two columns';
+end $$;
 -- Documents (20261221100000): named after their content, in a private bucket read and added to with both factors only
 insert into public.documents (id, building_id, kind, title, file_name, size, sha256, storage_path, period_start, period_end, uploaded_at) values
   ('b6000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'releve', 'Relevé de juin 2025', 'releve.pdf', 1000, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
