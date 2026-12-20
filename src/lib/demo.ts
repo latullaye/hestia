@@ -6,6 +6,7 @@ import type { Found } from "@shared/tmdb.ts";
 import type { Tables } from "./types";
 import type { Weather } from "./weather";
 import type { LogRow } from "./journal";
+import type { AccessRow } from "./access";
 
 const TZ = "America/Toronto";
 let n = 0;
@@ -269,6 +270,29 @@ export function demoJournal(): LogRow[] {
     row(at(-1, "19:02"), null, "gcal", "create", "events", "Souper chez les voisins", { starts_at: at(3, "18:00"), title: "Souper chez les voisins" }),
     row(at(-1, "18:40"), sam, "app", "approved", "events", "5 à 7 avec les collègues", { status: ["pending", "confirmed"] }),
     row(at(-1, "10:15"), alex, "app", "update", "risk_mitigation_effects", "re-3-8", { delta_i: [0, -1] }, "re-3-8"),
+  ];
+}
+
+// A few made-up lines for the access log: an ordinary week, and one night sign-in from a device never seen
+export function demoAccess(): AccessRow[] {
+  const today = partsIn(Date.now(), TZ).day, at = (k: number, time: string) => instant(addDays(today, k), time, TZ).toISOString();
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1";
+  const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/131.0.0.0 Safari/537.36";
+  const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/133.0";
+  let k = 100;
+  const row = (when: string, member_id: string | null, kind: string, more: Partial<AccessRow> = {}): AccessRow =>
+    ({ id: --k, at: when, member_id, kind, via: "app", area: null, what: null, device: null, ip: "203.0.113.20", ok: true, ...more });
+  return [
+    row(at(0, "12:31"), "m-alex", "view", { area: "risques", device: MAC }),
+    row(at(0, "09:02"), "m-alex", "tool", { via: "mcp", area: "risques", what: "risques · Ordinateur", device: "Claude-User" }),
+    row(at(0, "03:12"), "m-sam", "second_factor", { device: WINDOWS, ip: "198.51.100.77" }),
+    row(at(0, "03:11"), "m-sam", "signin", { device: WINDOWS, ip: "198.51.100.77" }),
+    row(at(-1, "21:40"), "m-sam", "view", { area: "cadeaux", device: IPHONE }),
+    row(at(-1, "18:05"), null, "refused", { via: "mcp", ok: false, ip: "192.0.2.5", device: "python-httpx/0.27" }),
+    row(at(-1, "08:15"), "m-sam", "signin", { device: IPHONE }),
+    row(at(-2, "19:30"), "m-alex", "token_created", { area: "risques", what: "Ordinateur", device: MAC }),
+    row(at(-2, "19:20"), "m-alex", "factor_on", { device: MAC }),
+    row(at(-2, "19:18"), "m-alex", "signin", { device: MAC }),
   ];
 }
 

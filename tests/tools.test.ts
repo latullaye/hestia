@@ -411,6 +411,16 @@ describe("the family's risks", () => {
     expect(await instructions(token([]))).not.toContain("cadeaux");
     expect(toolsFor(token([])).some((t) => t.name === "courses")).toBe(true); // the rest of the house stays
   });
+  it("leave a line in the access log, read or written, refused or not", async () => {
+    const withSource = { ...c, via: "mcp" as const, scopes: ["risques" as const], source: { label: "Ordi", device: "Claude-User", ip: "192.0.2.9" } };
+    await ok(withSource, "risques");
+    await run({ ...withSource, scopes: [] }, "risques");
+    const rows = await db.all(`select kind, via, area, what, device, ip, ok, member_id from private.access_log where kind = 'tool' and ip = '192.0.2.9' order by id`);
+    expect(rows).toEqual([{ kind: "tool", via: "mcp", area: "risques", what: "risques · Ordi", device: "Claude-User", ip: "192.0.2.9", ok: true, member_id: c.actor!.id }]);
+    await ok(kiosk, "courses");
+    expect(await db.one(`select via, device, member_id from private.access_log where kind = 'tool' and what = 'courses' order by id desc limit 1`))
+      .toEqual({ via: "intercom", device: null, member_id: null });
+  });
   it("list, add and detail risks with the shared engine", async () => {
     expect(await ok(c, "risques")).toContain("R1 · Panne prolongée en hiver");
     expect(await ok(c, "risque_ajouter", { titre: "Hameçonnage", sous_categorie: "num.fraude", p: 3, i: 2 })).toContain("R3 · Hameçonnage");

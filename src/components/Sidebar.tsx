@@ -1,7 +1,7 @@
 // On a computer, the navigation is a column on the left, as in a desktop app: the daily screens, then everything
 // "Plus" holds on a phone, open at once; the risk screens show under "Risques" when one is in them. The tab bar at the
 // bottom is the phone's.
-import { Bike, Cake, CalendarDays, Clapperboard, CookingPot, Gift, History, House, Inbox as InboxIcon, ListChecks, MonitorSmartphone, Settings, ShieldCheck, ShoppingCart } from "lucide-react";
+import { Bike, Cake, CalendarDays, Clapperboard, CookingPot, Gift, History, House, Inbox as InboxIcon, KeyRound, ListChecks, MonitorSmartphone, Settings, ShieldCheck, ShoppingCart } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { RISK_TABS } from "../lib/risks";
@@ -26,6 +26,7 @@ export function Sidebar({ badge }: { badge: number }) {
   ];
   const tools: Item[] = [
     { to: "/journal", icon: <History />, label: "Journal" },
+    ...(isAdult ? [{ to: "/acces", icon: <KeyRound />, label: "Journal des accès" }] : []),
     ...(isKiosk ? [] : [{ to: "/kiosk", icon: <MonitorSmartphone />, label: "Vue kiosque" }]),
     { to: "/settings", icon: <Settings />, label: "Réglages" },
   ];

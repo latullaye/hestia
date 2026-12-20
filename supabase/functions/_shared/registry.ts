@@ -93,13 +93,26 @@ export async function runTool(name: string, args: unknown, c: Ctx): Promise<{ te
   if (!parsed.success) {
     return { text: `Arguments invalides : ${parsed.error.issues.map((i) => `${i.path.join(".") || "?"} : ${i.message}`).join(" ; ")}`, error: true, write: t.write };
   }
+  let out: { text: string; error: boolean; write: boolean };
   try {
-    return { text: await t.run(parsed.data, c), error: false, write: t.write };
+    out = { text: await t.run(parsed.data, c), error: false, write: t.write };
   } catch (e) {
-    if (e instanceof ToolError) return { text: e.message, error: true, write: t.write };
-    console.error(`tool ${name}`, e);
-    return { text: "Erreur interne en exécutant l'outil.", error: true, write: t.write };
+    if (!(e instanceof ToolError)) console.error(`tool ${name}`, e);
+    out = { text: e instanceof ToolError ? e.message : "Erreur interne en exécutant l'outil.", error: true, write: t.write };
   }
+  await logToolUse(c, t, !out.error);
+  return out;
+}
+
+// Every tool Claude runs leaves a line in the access log (Réglages › Sécurité): what was read counts, not only what changed.
+// A failure to write it never fails the tool.
+async function logToolUse(c: Ctx, t: Tool, ok: boolean) {
+  await c.db.exec(
+    `insert into private.access_log (member_id, kind, via, area, what, device, ip, ok)
+     values ($1::uuid, 'tool', $2, $3, $4, $5, $6, $7)`,
+    [c.actor?.id ?? null, c.via, t.scope ?? (t.adults ? "adultes" : null), [t.name, c.source?.label].filter(Boolean).join(" · "),
+     c.source?.device?.slice(0, 300) ?? (c.place === "kiosk" ? "kiosque" : null), c.source?.ip ?? null, ok],
+  ).catch((e) => console.error("access log", e));
 }
 
 // The tools as the Messages API wants them
