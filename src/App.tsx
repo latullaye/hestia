@@ -27,6 +27,7 @@ import { TripSharer } from "./components/TripSharer";
 import { Login, NotLinked, SecondFactor } from "./pages/Login";
 import { Meals } from "./pages/Meals";
 import { Journal, More } from "./pages/More";
+import { Access } from "./pages/Access";
 import { Settings } from "./pages/Settings";
 import { Shopping } from "./pages/Shopping";
 import { Today } from "./pages/Today";
@@ -94,6 +95,7 @@ function Routed() {
         <Route path="/risques" element={<Risks />} />
         <Route path="/risques/:tab" element={<Risks />} />
         <Route path="/journal" element={<Journal />} />
+        <Route path="/acces" element={<Access />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/more" element={<More />} />
         <Route path="*" element={<Navigate to={demo && isKiosk ? "/kiosk" : "/"} replace />} />

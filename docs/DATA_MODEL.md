@@ -109,6 +109,7 @@ select at::date, actor from public.purchases where name_key = 'oeufs' order by a
 | Objet | Rôle |
 |---|---|
 | `config (key, value)` | `internal_secret`, `functions_url`, `vapid_public`, `vapid_private`, `gcal_last_sync`, et valeurs de repli des secrets (`anthropic_api_key`, `google_calendar_id`, `google_service_account_json`, `google_oauth_*`) ; pour l'affiche de la télé : `poster_key_sha256`, `photos_refresh_token`, `photos_album_tv`, `photos_album_trash`, `poster_items`, `poster_hash`, `poster_at`. |
+| `access_log` | Journal des accès (qui a consulté quoi, quand, d'où) : `at`, `member_id`, `kind` (`signin`, `second_factor`, `view`, `tool`, `refused`, `factor_on`, `factor_off`, `token_created`, `token_revoked`), `via`, `area`, `what`, `device` (navigateur), `ip`, `ok`. Écrit par le serveur seulement : déclencheurs sur `auth.sessions`, `auth.mfa_factors` et `mcp_tokens` (un échec n'empêche jamais une connexion), `runTool`, `public.log_access(écran)`. Lu par les adultes par `public.access_log(jours)`. |
 | `mcp_tokens` | Empreintes des jetons du connecteur Claude, leurs domaines sensibles (`scopes` : `risques`, `cadeaux`, `immeuble`) et leur fin (`expires_at`). |
 | `sent` | Rappels déjà envoyés (pas de doublon). |
 | `is_family()`, `is_adult()`, `current_member_id()` | Utilisées par les règles d'accès. |
