@@ -1,0 +1,75 @@
+// Réglages › Sécurité: an authenticator app as a second factor (TOTP, Supabase Auth). Once it is on, the password alone
+// opens nothing, here or through the database (private.mfa_ok); the building's books ask for it (private.is_adult_2fa).
+import { ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { supabase } from "../lib/supabase";
+import { Field, Sheet, toast } from "./ui";
+
+type Factor = { id: string; friendly_name?: string; created_at: string };
+type Enrolling = { id: string; qr: string; secret: string };
+
+export function TwoFactorCard() {
+  const [factor, setFactor] = useState<Factor | null | undefined>(undefined); // undefined: not known yet
+  const [enrolling, setEnrolling] = useState<Enrolling | null>(null);
+  const load = async () => {
+    const { data, error } = await supabase.auth.mfa.listFactors();
+    setFactor(error ? undefined : ((data?.totp[0] as Factor | undefined) ?? null));
+  };
+  useEffect(() => { void load(); }, []);
+
+  const start = async () => {
+    // A setup left halfway would block a new one with the same name
+    const { data: list } = await supabase.auth.mfa.listFactors();
+    for (const f of list?.all ?? []) if (f.status !== "verified") await supabase.auth.mfa.unenroll({ factorId: f.id });
+    const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "Hestia" });
+    if (error || !data) return toast(`Impossible : ${error?.message ?? "réponse vide"}`);
+    setEnrolling({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
+  };
+  const stop = async () => {
+    if (!factor || !confirm("Désactiver la double authentification ? Le mot de passe seul suffira de nouveau, et la comptabilité de l'immeuble se fermera.")) return;
+    const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
+    if (error) return toast(`Impossible : ${error.message}`);
+    await supabase.auth.refreshSession();
+    toast("Double authentification désactivée");
+    void load();
+  };
+
+  return (
+    <div className="card col">
+      <div className="row"><ShieldCheck /><span className="grow"><b>Double authentification</b><div className="small muted">
+        {factor === undefined ? "État inconnu (hors ligne ?)."
+          : factor ? `Activée le ${new Date(factor.created_at).toLocaleDateString("fr-CA", { dateStyle: "long" })} : un code de ton application est demandé à chaque connexion.`
+          : "Désactivée : le mot de passe seul ouvre ton compte."}</div></span>
+        {factor === null && <button className="btn small primary" onClick={start}>Activer</button>}
+        {factor && <button className="btn small" onClick={stop}>Désactiver</button>}
+      </div>
+      {factor === null && <span className="small muted">Avec une application d'authentification (Google Authenticator, 1Password, Authy…). Elle sera exigée pour la comptabilité de l'immeuble.</span>}
+      {enrolling && <EnrollSheet enrolling={enrolling} onClose={(done) => { setEnrolling(null); if (!done) void supabase.auth.mfa.unenroll({ factorId: enrolling.id }); void load(); }} />}
+    </div>
+  );
+}
+
+function EnrollSheet({ enrolling, onClose }: { enrolling: Enrolling; onClose: (done: boolean) => void }) {
+  const [code, setCode] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const verify = async () => {
+    setBusy(true); setError("");
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: enrolling.id, code: code.replace(/\s/g, "") });
+    setBusy(false);
+    if (error) return setError("Code incorrect ou expiré. Prends le code affiché maintenant.");
+    toast("Double authentification activée");
+    onClose(true);
+  };
+  return (
+    <Sheet title="Activer la double authentification" onClose={() => onClose(false)}
+      footer={<button className="btn primary" disabled={busy || code.replace(/\s/g, "").length !== 6} onClick={verify}>{busy ? "Vérification…" : "Activer"}</button>}>
+      <p>1. Dans ton application d'authentification, ajoute un compte en lisant ce code.</p>
+      <img src={enrolling.qr} alt="Code QR à lire avec l'application d'authentification" width={200} height={200} className="qr" />
+      <p className="small muted">Sans appareil photo, saisis cette clé : <code style={{ wordBreak: "break-all" }}>{enrolling.secret}</code></p>
+      <Field label="2. Le code à six chiffres affiché par l'application">
+        <input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={7} placeholder="123 456" value={code} onChange={(e) => setCode(e.target.value)} />
+      </Field>
+      {error && <p style={{ color: "var(--danger)" }}>{error}</p>}
+      <p className="small muted">Tes autres appareils demanderont le code dans l'heure. Garde l'application sur un deuxième appareil, ou note la clé en lieu sûr : sans elle, il faudra désactiver la double authentification depuis Supabase.</p>
+    </Sheet>
+  );
+}

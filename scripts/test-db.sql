@@ -199,6 +199,64 @@ exception when insufficient_privilege then null;
 end $$;
 reset role;
 
+-- ---------- Two factors; tokens by domain and with an end date (20261220100000) ----------
+-- Sam enrolls an authenticator app: with the password alone, Sam is a stranger; with both factors, family again
+insert into auth.mfa_factors (user_id, status) values ('00000000-0000-0000-0000-0000000000a2', 'verified');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+select set_config('request.jwt.claims', '{"aal": "aal1"}', false);
+do $$ begin
+  assert (select count(*) from public.members) = 0, 'an enrolled account with the password alone sees nothing';
+  assert not private.is_adult() and private.current_member_id() is null, 'and is nobody';
+  perform public.create_mcp_token('sans second facteur');
+  assert false, 'nor makes tokens';
+exception when insufficient_privilege then null;
+end $$;
+select set_config('request.jwt.claims', '{"aal": "aal2"}', false);
+do $$
+declare t text;
+begin
+  assert (select count(*) from public.members) = 4, 'with both factors, the family again';
+  assert private.is_adult_2fa(), 'and the building''s books open';
+  t := public.create_mcp_token('immeuble', array['immeuble'], 30);
+  assert (select scopes = array['immeuble'] and expires_at > now() + interval '29 days' from public.list_mcp_tokens() where label = 'immeuble'), 'domain and end date kept';
+end $$;
+reset role;
+-- Alex, not enrolled: unchanged with the password alone, but the building's books want two factors
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select set_config('request.jwt.claims', '{"aal": "aal1"}', false);
+do $$
+declare t text;
+begin
+  assert private.is_adult() and not private.is_adult_2fa(), 'not enrolled: an adult, not for the books';
+  t := public.create_mcp_token('courant', array['risques'], null);
+  assert (select scopes = array['risques'] and expires_at is null from public.list_mcp_tokens() where label = 'courant'), 'a token with risks, no end';
+  begin
+    perform public.create_mcp_token('immeuble', array['immeuble'], null);
+    assert false, 'the building through Claude needs a session with two factors';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.create_mcp_token('inconnu', array['banque'], null);
+    assert false, 'an unknown domain is refused';
+  exception when check_violation then null;
+  end;
+end $$;
+reset role;
+do $$ begin
+  assert (select scopes = '{}' from private.mcp_tokens where label = 'test'), 'a new token has no sensitive domain unless asked';
+end $$;
+-- An expired token is no longer listed
+update private.mcp_tokens set expires_at = now() - interval '1 minute' where label = 'courant';
+set role authenticated;
+do $$ begin
+  assert not exists (select 1 from public.list_mcp_tokens() where label = 'courant'), 'an expired token is not listed';
+end $$;
+reset role;
+delete from auth.mfa_factors;
+select set_config('request.jwt.claims', '', false);
+
 -- ---------- Dishes: what they are served as ----------
 begin;
 insert into public.dishes (name, courses, source) values ('Crêpes', '{breakfast,dessert}', 'Carnet de famille');
