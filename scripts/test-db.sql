@@ -777,6 +777,18 @@ do $$ begin
   assert (select sum(debit) - sum(credit) from public.ledger_lines where entry_id = 'b3000000-0000-0000-0000-000000000001') = 0, 'lines balance';
   assert (select via from public.activity_log where entity_type = 'journal_entries' order by id desc limit 1) = 'app', 'entries are in the journal';
 end $$;
+-- The takeover of the former app (20261220160000): its writes say so, its figures stay beside the building
+update public.journal_entries set updated_via = 'import', note = 'Repris' where id = 'b3000000-0000-0000-0000-000000000001';
+update public.buildings set reference_figures = '{"brique": {"controls": [{"year": 2025, "revenue": 0, "expenses": 100.01}]}}' where id = 'b0000000-0000-0000-0000-000000000001';
+do $$ begin
+  assert (select via from public.activity_log where entity_type = 'journal_entries' order by id desc limit 1) = 'import', 'an import says so in the journal';
+  assert (select (reference_figures #>> '{brique,controls,0,expenses}')::numeric from public.buildings where id = 'b0000000-0000-0000-0000-000000000001') = 100.01, 'figures kept';
+  begin
+    update public.buildings set reference_figures = '[1, 2]' where id = 'b0000000-0000-0000-0000-000000000001';
+    assert false, 'reference figures are an object, by source';
+  exception when check_violation then null;
+  end;
+end $$;
 -- Closing 2025: its entries no longer move; nothing goes in; reopening is allowed
 insert into public.fiscal_periods (id, start_date, end_date, closed_at) values ('b4000000-0000-0000-0000-000000002025', '2025-01-01', '2025-12-31', now());
 do $$ begin
