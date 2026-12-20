@@ -270,7 +270,21 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     controls: [{ ...control, personal_expenses: 2_433.66 }],
     anomalies: [{ kind: "allocation_on_neutral_account", entry: 41, date: "2025-04-01", account: "1310", detail: "Répartition par logement sur le compte 1310, qui ne se répartit pas : retirée à la reprise." }],
   } } }];
-  return { buildings, building_units: units, ledger_accounts, journal_entries };
+  // The bank: the current account, a few lines already recorded, three waiting (one with a rule, one without, one refund)
+  const bank_accounts = [{ id: "bk-eop", building_id: b, code: "EOP", label: "Compte courant", kind: "courant" as const, ledger_account_id: "a-1110", active: true, note: null, ...sync }];
+  let s = 0;
+  const line = (posted_on: string, description: string, amount: number, entry_id: string | null = null): Tables["bank_transactions"] =>
+    ({ id: `bt-${++s}`, bank_account_id: "bk-eop", posted_on, seq: s, description, amount, balance: null, interest: null, capital: null, entry_id, ignored_at: null, file: "demo.csv", note: null, ...sync });
+  const bank_transactions = [
+    line("2025-03-14", "Paiement facture Balcons inc.", -1_250.5, "je-14"), line("2025-07-02", "Taxes municipales", -4_800, "je-15"),
+    line("2025-12-01", "Dépôt des loyers de décembre", 2_300, "je-13"),
+    line("2026-01-05", "Quincaillerie du coin", -86.23), line("2026-01-06", "Virement Interac loyer 101", 1_200), line("2026-01-09", "Frais de service", -6.95),
+  ];
+  const bank_rules = [
+    { id: "br-1", building_id: b, name: "Loyer 101", pattern: "LOYER 101", match: "contains" as const, template: { account: "4100", allocation: [{ unit: "101", percent: 100 }] }, priority: 10, active: true, note: null, ...sync },
+    { id: "br-2", building_id: b, name: "Quincaillerie", pattern: "QUINCAILLERIE", match: "contains" as const, template: { account: "5400", allocation: "rented" as const }, priority: 30, active: true, note: null, ...sync },
+  ];
+  return { buildings, building_units: units, ledger_accounts, journal_entries, bank_accounts, bank_transactions, bank_rules };
 }
 
 // The add sheet's search, in the demo: a few fictional titles that match what is typed

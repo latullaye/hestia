@@ -798,6 +798,32 @@ do $$ begin
   exception when check_violation then null;
   end;
 end $$;
+-- The bank (20261220190000): a statement imported twice adds nothing; its lines point at their entry
+insert into public.bank_accounts (id, building_id, code, label, ledger_account_id) values
+  ('b5000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'EOP', 'Compte courant', 'b2000000-0000-0000-0000-000000001110');
+insert into public.bank_transactions (bank_account_id, posted_on, seq, description, amount, entry_id) values
+  ('b5000000-0000-0000-0000-000000000001', '2025-06-10', 3, 'Réparation', -100.01, 'b3000000-0000-0000-0000-000000000001');
+insert into public.bank_rules (building_id, name, pattern, template) values
+  ('b0000000-0000-0000-0000-000000000001', 'Quincaillerie', 'QUINC', '{"account": "5400", "allocation": "all"}');
+do $$ begin
+  begin
+    insert into public.bank_transactions (bank_account_id, posted_on, seq, description, amount) values
+      ('b5000000-0000-0000-0000-000000000001', '2025-06-10', 3, 'Réparation', -100.01);
+    assert false, 'the same line twice';
+  exception when unique_violation then null;
+  end;
+  begin
+    update public.bank_transactions set ignored_at = now() where seq = 3;
+    assert false, 'a line is recorded or set aside, not both';
+  exception when check_violation then null;
+  end;
+  begin
+    delete from public.bank_rules;
+    assert false, 'no hard delete of a rule either';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select count(*) from public.activity_log where entity_type = 'bank_transactions') = 1, 'bank lines in the journal';
+end $$;
 -- Closing 2025: its entries no longer move; nothing goes in; reopening is allowed
 insert into public.fiscal_periods (id, start_date, end_date, closed_at) values ('b4000000-0000-0000-0000-000000002025', '2025-01-01', '2025-12-31', now());
 do $$ begin
@@ -836,6 +862,8 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1
 select set_config('request.jwt.claims', '{"aal": "aal1"}', false);
 do $$ begin
   assert (select count(*) from public.journal_entries) = 0 and (select count(*) from public.ledger_lines) = 0, 'no books without two factors';
+  assert (select count(*) from public.bank_transactions) = 0 and (select count(*) from public.bank_rules) = 0, 'nor the bank';
+  assert not exists (select 1 from public.activity_log where entity_type = 'bank_transactions'), 'nor its journal lines';
   assert not exists (select 1 from public.activity_log where entity_type = 'journal_entries'), 'nor their journal';
 end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a9', false);
