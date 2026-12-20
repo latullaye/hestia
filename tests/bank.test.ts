@@ -1,6 +1,6 @@
 // The bank: Desjardins' CSV read as the statement shows it, rules by priority, entries drafted to the cent (a fictional building).
 import { describe, expect, it } from "vitest";
-import { type BankAccount, type BankRule, type BankTransaction, draftEntry, matchRule, parseDesjardinsCsv } from "../supabase/functions/_shared/bank.ts";
+import { type BankAccount, type BankRule, type BankTransaction, type PdfLine, type PdfStatement, PDF_STATEMENT_SCHEMA, checkStatement, draftEntry, matchRule, newLines, parseDesjardinsCsv } from "../supabase/functions/_shared/bank.ts";
 import { type BuildingUnit, type LedgerAccount, checkEntry } from "../supabase/functions/_shared/ledger.ts";
 
 const acc = (code: string, kind: LedgerAccount["kind"], allocatable = false): LedgerAccount => ({ id: `a${code}`, code, name: code, kind, parent_id: null, allocatable, active: true });
@@ -66,5 +66,70 @@ describe("the rules", () => {
     expect(check(d.entry)).toBeNull();
     expect(d.links).toEqual(["t4", "t5"]);
     expect(draftEntry(pay, template, ctx([pay]))).toHaveProperty("error");
+  });
+});
+
+describe("a PDF statement, as Claude copied it", () => {
+  const pl = (date: string, description: string, cols: Partial<PdfLine>): PdfLine =>
+    ({ date, description, withdrawal: null, deposit: null, interest: null, capital: null, advance: null, balance: null, ...cols });
+  const statement = (sections: PdfStatement["sections"]): PdfStatement => ({ period_start: "2025-07-01", period_end: "2025-07-31", sections, notes: [] });
+
+  it("walks from the carried-forward balance to every printed one and to the closing one", () => {
+    const [c] = checkStatement(statement([{ code: "EOP", kind: "courant", title: "Opérations", opening_balance: 1000, closing_balance: 1049.5, lines: [
+      pl("2025-07-02", "Loyer", { deposit: 1100, balance: 2100 }),
+      pl("2025-07-03", "Frais", { withdrawal: 0.5 }), // no balance printed on this line: checked at the next one
+      pl("2025-07-16", "Hypothèque", { withdrawal: 1050, balance: 1049.5 }),
+    ] }]));
+    expect(c.ok).toBe(true);
+    expect(c.lines.map((l) => [l.amount, l.balance, l.seq])).toEqual([[1100, 2100, null], [-0.5, null, null], [-1050, 1049.5, null]]);
+  });
+  it("shows where a line was misread, and a closing balance that is not reached", () => {
+    const [c] = checkStatement(statement([{ code: "EOP", kind: "courant", title: "", opening_balance: 1000, closing_balance: 900, lines: [
+      pl("2025-07-02", "Retrait lu comme un dépôt", { deposit: 50, balance: 950 }),
+      pl("2025-07-03", "Frais", { withdrawal: 1, balance: 949 }),
+      pl("2025-08-03", "Hors période", { withdrawal: 0 , balance: 949 }),
+    ] }]));
+    expect(c.ok).toBe(false);
+    expect(c.breaks).toEqual([{ index: 0, expected: 1050, printed: 950 }]); // the walk then starts again from the printed balance
+    expect(c.closing).toEqual({ index: 3, expected: 949, printed: 900 });
+    expect(c.outside).toEqual([2]);
+  });
+  it("reads a loan as the CSV does: − the capital paid, the interest beside it", () => {
+    const [c] = checkStatement(statement([{ code: "PR1", kind: "pret", title: "Prêt", opening_balance: 200_000, closing_balance: 199_249.75, lines: [
+      pl("2025-07-16", "Remboursement", { interest: 450.25, capital: 750.25, balance: 199_249.75 }),
+    ] }]));
+    expect(c.ok).toBe(true);
+    expect(c.lines[0]).toMatchObject({ account: "PR1", amount: -750.25, interest: 450.25, capital: 750.25 });
+  });
+  it("without a carried-forward balance, starts at the first printed one", () => {
+    const [c] = checkStatement(statement([{ code: "EOP", kind: "courant", title: "", opening_balance: null, closing_balance: null, lines: [
+      pl("2025-07-02", "a", { deposit: 10, balance: 110 }), pl("2025-07-03", "b", { withdrawal: 20, balance: 90 })] }]));
+    expect(c).toMatchObject({ ok: true, unchecked: true });
+  });
+  it("asks Claude for a closed shape (every field required, nothing else allowed)", () => {
+    const walk = (s: any): void => {
+      if (s.type === "object") { expect(s.additionalProperties).toBe(false); expect(Object.keys(s.properties).sort()).toEqual([...s.required].sort()); Object.values(s.properties).forEach(walk); }
+      if (s.type === "array") walk(s.items);
+    };
+    walk(PDF_STATEMENT_SCHEMA);
+  });
+});
+
+describe("lines already in the books", () => {
+  const have = [tx("t1", { posted_on: "2025-07-02", seq: 3, amount: 1100, balance: 2100 }), tx("t2", { posted_on: "2025-07-03", seq: null, amount: -0.5, balance: null, description: "Frais" })];
+  it("are known by line number, or by date, amount and balance: a CSV after a PDF of the same days adds nothing", () => {
+    const csv = [{ account: "EOP", posted_on: "2025-07-02", seq: 7, description: "Loyer", amount: 1100, balance: 2100, interest: null, capital: null }];
+    expect(newLines(csv, "eop", have)).toEqual({ fresh: [], known: 1 });
+    const again = [{ ...csv[0], seq: 3, balance: null }];
+    expect(newLines(again, "eop", have).known).toBe(1);
+  });
+  it("without either, by date, amount and words", () => {
+    const pdf = [{ account: "EOP", posted_on: "2025-07-03", seq: null, description: "FRAIS ", amount: -0.5, balance: null, interest: null, capital: null },
+      { account: "EOP", posted_on: "2025-07-04", seq: null, description: "Frais", amount: -0.5, balance: null, interest: null, capital: null }];
+    const r = newLines(pdf, "eop", have);
+    expect([r.known, r.fresh.map((l) => l.posted_on)]).toEqual([1, ["2025-07-04"]]);
+  });
+  it("of another account do not count", () => {
+    expect(newLines([{ account: "PR1", posted_on: "2025-07-02", seq: 3, description: "x", amount: 1100, balance: 2100, interest: null, capital: null }], "pr1", have).known).toBe(0);
   });
 });

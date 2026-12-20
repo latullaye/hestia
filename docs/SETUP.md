@@ -88,6 +88,9 @@ d'une journée entière devient une ligne ; s'il existe déjà au même jour ave
 2. Supabase › **Edge Functions › Secrets** › ajouter `ANTHROPIC_API_KEY` avec cette clé.
 3. Facultatif : `HESTIA_MODEL` pour un autre modèle que `claude-opus-5-5`.
 
+La même clé sert à lire les relevés PDF de l'immeuble (fonction `bank-pdf`, déployée avec les autres ; `HESTIA_PDF_MODEL`
+pour un autre modèle).
+
 Une clé qui a été copiée ailleurs (courriel, conversation) se remplace : en créer une nouvelle, la mettre dans le secret,
 supprimer l'ancienne dans la console.
 
