@@ -68,7 +68,7 @@ export function checkEntry(
     const al = l.allocation || [];
     if (acc.allocatable) {
       if (!al.length) return `Ligne ${i} (${acc.code}) : dire comment elle se répartit entre les logements.`;
-      if (al.some((a) => !units.has(a.unit_id) || !(a.percent > 0) || !isCents(a.amount))) {
+      if (al.some((a) => !units.has(a.unit_id) || !(a.percent > 0) || !(a.amount >= 0) || !isCents(a.amount))) {
         return `Ligne ${i} (${acc.code}) : répartition invalide (logement de cet immeuble, part positive, au cent).`;
       }
       if (new Set(al.map((a) => a.unit_id)).size !== al.length) return `Ligne ${i} (${acc.code}) : un logement apparaît deux fois dans la répartition.`;

@@ -18,7 +18,7 @@ document dit ce qui existe, les règles, et ce qui vient.
   peut jamais arriver à moitié. La base la vérifie à l'arrivée (`private.v_journal_entry`) ; refusée, l'app reprend la
   version du serveur et affiche pourquoi. L'app applique les mêmes règles avant (`checkEntry`, `_shared/ledger.ts`).
 - **Répartition par logement.** Les comptes `allocatable` (revenus, dépenses, loyers à recevoir, loyers payés d'avance)
-  disent pour chaque ligne la part de chaque logement : pourcentages qui font 100, montants au cent qui font la ligne
+  disent pour chaque ligne la part de chaque logement : pourcentages qui font 100, montants au cent, positifs ou nuls, qui font la ligne
   (`allocate` : arrondi, puis les cents restants aux plus grands restes). Les autres comptes (encaisse, hypothèque,
   immobilisations, capitaux) ne se répartissent pas.
 - **Déductible** n'est jamais stocké : c'est ce qui est réparti aux logements qui ne sont pas `owner_occupied`.
@@ -27,7 +27,8 @@ document dit ce qui existe, les règles, et ce qui vient.
 - **Résultats dérivés.** Les revenus et dépenses ne sont jamais virés aux capitaux par une écriture : le bilan calcule
   les bénéfices non répartis (années précédentes) et le résultat de l'année en cours (`balanceSheet`), et dit s'il
   s'équilibre (`balanced`).
-- Rien n'est supprimé pour de bon (`deleted_at`), tout est au journal avec son auteur.
+- Rien n'est supprimé pour de bon (`deleted_at`), tout est au journal avec son auteur. La base refuse un `DELETE`,
+  même par l'API.
 
 ## Étapes
 

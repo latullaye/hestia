@@ -51,6 +51,8 @@ describe("an entry", () => {
     expect(checkEntry(entry("2026-01-05", [{ ...repair(10)[0], allocation: [{ unit_id: "a", percent: 100, amount: 9 }] }, repair(10)[1]]), c)).toBe("Ligne 1 (5400) : la répartition fait 9.00 $, la ligne 10.00 $.");
     expect(checkEntry(entry("2026-01-05", [{ ...repair(10)[0], allocation: [{ unit_id: "a", percent: 90, amount: 10 }] }, repair(10)[1]]), c)).toBe("Ligne 1 (5400) : la répartition fait 90 %, pas 100 %.");
     expect(checkEntry(entry("2026-01-05", [{ ...repair(10)[0], allocation: [{ unit_id: "elsewhere", percent: 100, amount: 10 }] }, repair(10)[1]]), c)).toContain("répartition invalide");
+    // a negative share would make the deductible part larger than the line
+    expect(checkEntry(entry("2026-01-05", [{ ...repair(10)[0], allocation: [{ unit_id: "a", percent: 50, amount: 20 }, { unit_id: "b", percent: 50, amount: -10 }] }, repair(10)[1]]), c)).toContain("répartition invalide");
     expect(checkEntry(entry("2026-01-05", [{ account_id: "cash", debit: 5, credit: 5 }, { account_id: "cash", debit: 0, credit: 0 }]), c)).toBe("Ligne 1 (1110) : soit un débit, soit un crédit.");
     expect(checkEntry(entry("2026-01-05", [{ account_id: "cash", debit: 10.005, credit: 0 }, { account_id: "cash", debit: 0, credit: 10.005 }]), c)).toBe("Ligne 1 (1110) : montant invalide (positif, au cent).");
     expect(checkEntry(entry("2026-01-05", [{ account_id: "nope", debit: 1, credit: 0 }, repair(1)[1]]), c)).toBe("Ligne 1 : compte inconnu.");
