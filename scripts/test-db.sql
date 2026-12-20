@@ -702,6 +702,14 @@ end $$;
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
 
+-- ---------- The last episode out of a series (20261219190000): the server's, not in the journal ----------
+update public.watch_items set last_episode = '{"season": 2, "episode": 4, "name": null, "air_date": "2026-12-01"}', updated_via = 'system'
+  where id = '70000000-0000-0000-0000-000000000002';
+do $$ begin
+  assert (select (last_episode->>'episode')::int from public.watch_items where id = '70000000-0000-0000-0000-000000000002') = 4, 'the last episode is kept';
+  assert not exists (select 1 from public.activity_log where entity_type = 'watch_items' and action = 'update' and data ? 'last_episode'), 'and not logged';
+end $$;
+
 -- ---------- A member removed for good: nothing blocks, their name leaves the rows ----------
 -- (rolled back: the tool tests that follow use the same family)
 begin;

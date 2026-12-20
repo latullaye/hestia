@@ -72,6 +72,7 @@ export type WatchItem = Sync & {
   kind: "movie" | "tv"; tmdb_id: number | null; title: string; year: number | null; poster_path: string | null;
   original_title?: string | null; overview?: string | null; runtime?: number | null; genres?: string[]; credits?: string | null; rating?: number | null;
   tmdb_status?: string | null; providers?: { flatrate: string[]; rent: string[]; buy: string[]; link: string | null } | null; services?: string[]; checked_at?: string | null; letterboxd_slug?: string | null;
+  last_episode?: { season: number; episode: number; name: string | null; air_date: string | null } | null;
   status: "a_voir" | "en_cours" | "vu" | "abandonne"; proposed_by: string | null; note: string | null; downloaded_at: string | null; watched_on: string | null;
 };
 export type WatchSeason = Sync & { item_id: string; number: number; name: string | null; episode_count: number | null; air_date: string | null; seen_at: string | null; downloaded_at: string | null; wanted_at?: string | null };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type Fetch, posterUrl, tmdbClient } from "../supabase/functions/_shared/tmdb.ts";
 import { hasNextPage, letterboxdClient, letterboxdUser, parseDiary, parseFilmPage, parseWatchlist } from "../supabase/functions/_shared/letterboxd.ts";
-import { aired, awaited, coming, letterboxdUrl, nextSeason, runtimeLabel, seriesStatus, servicesOf, titleOf, titles, whereLabel, whereToWatch } from "../supabase/functions/_shared/watch.ts";
+import { aired, awaited, coming, newEpisodes, letterboxdUrl, nextSeason, runtimeLabel, seriesStatus, servicesOf, titleOf, titles, whereLabel, whereToWatch } from "../supabase/functions/_shared/watch.ts";
 
 // TMDB's answers, as it gives them (trimmed), for a fictional film and series
 const FILM = {
@@ -17,6 +17,7 @@ const FILM = {
 const SERIES = {
   id: 202, name: "Night Shift", original_name: "Night Shift", first_air_date: "2022-01-10", episode_run_time: [45], status: "Returning Series",
   created_by: [{ name: "Créateur" }], credits: { cast: [] }, genres: [], vote_count: 0,
+  last_episode_to_air: { season_number: 1, episode_number: 8, name: "La relève", air_date: "2022-02-28" },
   seasons: [{ season_number: 0, name: "Spéciaux" }, { season_number: 1, name: "Saison 1", episode_count: 8, air_date: "2022-01-10" }, { season_number: 2, name: "Saison 2", episode_count: 8, air_date: "2099-01-01" }],
   "watch/providers": { results: { US: { flatrate: [{ provider_name: "Netflix" }] } } },
 };
@@ -53,6 +54,7 @@ describe("TMDB", () => {
     expect(d.seasons.map((s) => s.number)).toEqual([1, 2]);
     expect(d).toMatchObject({ runtime: 45, tmdb_status: "Returning Series", rating: null, credits: "De Créateur", providers: { flatrate: [], link: null } });
     expect(servicesOf(d.providers)).toEqual([]);
+    expect(d.last_episode).toEqual({ season: 1, episode: 8, name: "La relève", air_date: "2022-02-28" });
   });
   it("says when the key is refused", async () => {
     const no: Fetch = async () => ({ ok: false, status: 401, json: async () => ({}) });
@@ -143,5 +145,19 @@ describe("Letterboxd", () => {
     expect(await lb.watchlist("alex")).toEqual(["a", "b"]);
     expect(asked).toEqual(["https://letterboxd.com/alex/watchlist/", "https://letterboxd.com/alex/watchlist/page/2/"]);
     await expect(lb.diary("nobody")).rejects.toThrow("n'existe pas");
+  });
+});
+
+describe("a new episode", () => {
+  const ep = (season: number, episode: number, name: string | null = null) => ({ season, episode, name });
+  it("says what came out since the last look, never on the first one", () => {
+    expect(newEpisodes(null, ep(1, 3))).toBeNull();
+    expect(newEpisodes(ep(1, 3), ep(1, 3))).toBeNull();
+    expect(newEpisodes(ep(1, 3), ep(1, 4, "Le retour"))).toBe("Saison 1, épisode 4 : Le retour");
+    expect(newEpisodes(ep(1, 3), ep(1, 4, "Épisode 4"))).toBe("Saison 1, épisode 4"); // a name that says nothing more
+    expect(newEpisodes(ep(1, 8), ep(2, 1))).toBe("Saison 2, épisode 1");
+    expect(newEpisodes(ep(1, 8), ep(2, 10))).toBe("Saison 2, épisodes 1 à 10"); // a whole season at once
+    expect(newEpisodes(ep(2, 3), ep(2, 6))).toBe("Saison 2, épisodes 4 à 6");
+    expect(newEpisodes(ep(2, 3), ep(1, 9))).toBeNull(); // TMDB going back is not news
   });
 });
