@@ -2,7 +2,7 @@
 // Claude's tools, the tests. A bill is one row with its lines (like an entry); its taxes are computed here, line by line.
 // The building is not registered for GST/QST: the taxes stay in the cost, on the line's own account.
 import { type RuleAllocation, sharesFor } from "./bank.ts";
-import { type Allocation, type AllocationKey, type BuildingUnit, type EntryLine, type JournalEntry, type LedgerAccount, allocate, cents, dollars } from "./ledger.ts";
+import { type Allocation, type AllocationKey, type BuildingUnit, type EntryLine, type JournalEntry, type LedgerAccount, allocate, cents, dollars, equalShares } from "./ledger.ts";
 
 export const GST_RATE = 0.05;
 export const QST_RATE = 0.09975;
@@ -153,22 +153,35 @@ export function projectCost(p: CapitalProject, bills: Bill[]): number {
   return dollars(live(bills).filter((b) => b.project_id === p.id).reduce((s, b) => s + cents(b.total), 0));
 }
 
-export type CcaYear = { year: number; opening: number; additions: number; base: number; max: number; claimed: number | null; closing: number };
-// A class's schedule, year by year: additions are the capital projects of the class put in that year; the year's
-// maximum is the rate on the opening balance plus half the additions (the half-year rule). The claim is the family's
-// (their tax return): it lowers the balance; a year not claimed keeps it. The accelerated investment incentive, when
-// it applies, allows more in the first year: the claim written down is what counts.
-export function ccaSchedule(cls: CcaClass, projects: CapitalProject[], bills: Bill[], upTo: number): CcaYear[] {
-  const adds = new Map<number, number>();
+// The part of the building that is rented, as a fraction: only that part of a cost is depreciable, the units where the
+// family lives being personal. The same split as an expense shared "between all the units" (equal shares, the active
+// units), so the DPA and the deductible expenses agree: 4 units rented out of 5 = 0.8.
+export function rentalShare(units: BuildingUnit[], building_id: string): number {
+  const mine = units.filter((u) => u.building_id === building_id && u.active).sort((a, b) => a.sort_order - b.sort_order);
+  if (!mine.length) return 1;
+  const shares = equalShares(mine.map((u) => u.id)), rented = new Set(mine.filter((u) => !u.owner_occupied).map((u) => u.id));
+  return Math.round(shares.filter((s) => rented.has(s.unit_id)).reduce((s, x) => s + x.percent, 0) * 10_000) / 1_000_000;
+}
+
+// cost: what the year's works cost in all; additions: the rented part of it, what enters the class
+export type CcaYear = { year: number; opening: number; cost: number; additions: number; base: number; max: number; claimed: number | null; closing: number };
+// A class's schedule, year by year: additions are the rented part (`share`, rentalShare) of the capital projects of the
+// class put in that year; the year's maximum is the rate on the opening balance plus half the additions (the half-year
+// rule). The opening balance is already the rented part (the family's figure). The claim is the family's (their tax
+// return): it lowers the balance; a year not claimed keeps it. The accelerated investment incentive, when it applies,
+// allows more in the first year: the claim written down is what counts.
+export function ccaSchedule(cls: CcaClass, projects: CapitalProject[], bills: Bill[], upTo: number, share = 1): CcaYear[] {
+  const costs = new Map<number, number>();
   for (const p of live(projects)) if (p.classification === "capital" && p.status !== "annule" && p.cca_class === cls.code && p.fiscal_year)
-    adds.set(p.fiscal_year, (adds.get(p.fiscal_year) ?? 0) + cents(projectCost(p, bills)));
+    costs.set(p.fiscal_year, (costs.get(p.fiscal_year) ?? 0) + cents(projectCost(p, bills)));
   const out: CcaYear[] = [];
   let opening = cents(cls.opening_ucc);
   for (let y = cls.start_year; y <= upTo; y++) {
-    const add = adds.get(y) ?? 0, base = opening + Math.round(add / 2), max = Math.max(0, Math.round(base * cls.rate));
+    const cost = costs.get(y) ?? 0, add = Math.round(cost * share), base = opening + Math.round(add / 2), max = Math.max(0, Math.round(base * cls.rate));
     const c = cls.claims[String(y)], claimed = c == null ? null : cents(c);
     const closing = opening + add - (claimed ?? 0);
-    out.push({ year: y, opening: dollars(opening), additions: dollars(add), base: dollars(base), max: dollars(max), claimed: claimed == null ? null : dollars(claimed), closing: dollars(closing) });
+    out.push({ year: y, opening: dollars(opening), cost: dollars(cost), additions: dollars(add), base: dollars(base), max: dollars(max),
+      claimed: claimed == null ? null : dollars(claimed), closing: dollars(closing) });
     opening = closing;
   }
   return out;
