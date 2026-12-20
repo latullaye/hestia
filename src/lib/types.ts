@@ -1,5 +1,6 @@
 // The rows of the database, as the app sees them (see docs/DATA_MODEL.md and supabase/migrations).
 import type { NotifyPrefs } from "@shared/notify-prefs.ts";
+import type { BuildingUnit, FiscalPeriod, JournalEntry, LedgerAccount } from "@shared/ledger.ts";
 import type { Schedule } from "@shared/schedule.ts";
 
 export type Sync = { id: string; created_at?: string; updated_at?: string; updated_by?: string | null; updated_via?: string; deleted_at?: string | null };
@@ -72,9 +73,17 @@ export type WatchItem = Sync & {
   kind: "movie" | "tv"; tmdb_id: number | null; title: string; year: number | null; poster_path: string | null;
   original_title?: string | null; overview?: string | null; runtime?: number | null; genres?: string[]; credits?: string | null; rating?: number | null;
   tmdb_status?: string | null; providers?: { flatrate: string[]; rent: string[]; buy: string[]; link: string | null } | null; services?: string[]; checked_at?: string | null; letterboxd_slug?: string | null;
+  last_episode?: { season: number; episode: number; name: string | null; air_date: string | null } | null;
   status: "a_voir" | "en_cours" | "vu" | "abandonne"; proposed_by: string | null; note: string | null; downloaded_at: string | null; watched_on: string | null;
 };
 export type WatchSeason = Sync & { item_id: string; number: number; name: string | null; episode_count: number | null; air_date: string | null; seen_at: string | null; downloaded_at: string | null; wanted_at?: string | null };
+
+// The building's books (supabase/functions/_shared/ledger.ts): adults with two factors only; the kiosk gets no row
+export type Building = Sync & { name: string; address: string | null; acquired_on: string | null; note: string | null };
+export type BuildingUnitRow = Sync & BuildingUnit & { note: string | null };
+export type LedgerAccountRow = Sync & LedgerAccount & { note: string | null };
+export type FiscalPeriodRow = Sync & FiscalPeriod & { note: string | null };
+export type JournalEntryRow = Sync & JournalEntry;
 
 export type Tables = {
   members: Member; settings: Setting; events: CalEvent; event_comments: EventComment; birthdays: Birthday; countdowns: Countdown; dishes: Dish;
@@ -83,9 +92,11 @@ export type Tables = {
   risk_families: RiskFamily; risk_subcategories: RiskSubcategory; risks: Risk; risk_mitigations: RiskMitigation; risk_mitigation_effects: RiskEffect;
   risk_links: RiskLink; risk_scenarios: RiskScenario; risk_scenario_members: RiskScenarioMember; risk_reviews: RiskReview; preparedness_items: PreparednessItem;
   watch_items: WatchItem; watch_seasons: WatchSeason;
+  buildings: Building; building_units: BuildingUnitRow; ledger_accounts: LedgerAccountRow; fiscal_periods: FiscalPeriodRow; journal_entries: JournalEntryRow;
 };
 export type TableName = keyof Tables;
 export const TABLES: TableName[] = ["members", "settings", "events", "event_comments", "birthdays", "countdowns", "dishes", "meal_plan", "shopping_lists",
   "shopping_sections", "shopping_items", "chores", "chore_occurrences", "notifications", "gift_people", "gifts", "arrivals", "stays", "arrival_locations",
   "risk_families", "risk_subcategories", "risks", "risk_mitigations", "risk_mitigation_effects", "risk_links", "risk_scenarios", "risk_scenario_members",
-  "risk_reviews", "preparedness_items", "watch_items", "watch_seasons"];
+  "risk_reviews", "preparedness_items", "watch_items", "watch_seasons",
+  "buildings", "building_units", "ledger_accounts", "fiscal_periods", "journal_entries"];

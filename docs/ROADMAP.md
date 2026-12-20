@@ -15,7 +15,7 @@ Détail : [FEATURES.md](FEATURES.md).
 
 | Idée | Notes pour qui s'y met |
 |---|---|
-| **Immeuble** : comptabilité immobilière et gestion locative (reprise d'une app locale) | En cours, par étapes : sécurité d'abord (double authentification, jetons par domaine : fait), puis grand livre en partie double vérifié par la base, banque et règles de catégorisation, baux et loyers, factures, travaux, TAL, rapports. Adultes seulement, avec les deux facteurs (`private.is_adult_2fa`), en ligne seulement (pas dans la copie locale). |
+| **Immeuble** : comptabilité immobilière et gestion locative (reprise d'une app locale) | En cours, par étapes ([IMMEUBLE.md](IMMEUBLE.md)) : sécurité (fait), fondations du grand livre (fait), reprise des données, banque et règles, baux et loyers, factures, travaux, TAL, rapports. |
 | **Rappel « Je rentre »** | Une notification au partant vers 17 h les jours de semaine (« Tu pars bientôt ? »), avec le bouton d'envoi. Il faudrait l'heure habituelle par personne. |
 | **Cadeaux pour Claude** (MCP, interphone) | Pas d'outil encore : chaque outil devra filtrer selon `c.actor` comme `private.gift_visible` (le serveur des outils lit tout), et rien côté kiosque, où l'on ne sait pas qui parle. |
 | **Vue mois** dans l'agenda et sur le kiosque | `eventsOn` par jour existe ; il manque la grille. |

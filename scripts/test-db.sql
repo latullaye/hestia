@@ -702,6 +702,138 @@ end $$;
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
 
+-- ---------- The building's books (20261220120000): adults with two factors, entries checked by the database ----------
+insert into auth.mfa_factors (user_id, status) values ('00000000-0000-0000-0000-0000000000a2', 'verified');
+set role authenticated;
+-- Alex, an adult without a second factor: the books stay shut
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select set_config('request.jwt.claims', '{"aal": "aal1"}', false);
+do $$ begin
+  insert into public.buildings (id, name) values ('b0000000-0000-0000-0000-000000000001', 'Immeuble fictif');
+  assert false, 'the books need two factors';
+exception when insufficient_privilege then null;
+end $$;
+-- Sam, with both factors
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+select set_config('request.jwt.claims', '{"aal": "aal2"}', false);
+insert into public.buildings (id, name) values ('b0000000-0000-0000-0000-000000000001', 'Immeuble fictif'), ('b0000000-0000-0000-0000-000000000002', 'Autre immeuble');
+insert into public.building_units (id, building_id, code, owner_occupied) values
+  ('b1000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'A', false),
+  ('b1000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000001', 'B', true),
+  ('b1000000-0000-0000-0000-000000000009', 'b0000000-0000-0000-0000-000000000002', 'Z', false);
+insert into public.ledger_accounts (id, code, name, kind, allocatable) values
+  ('b2000000-0000-0000-0000-000000001110', '1110', 'Encaisse', 'actif', false),
+  ('b2000000-0000-0000-0000-000000004100', '4100', 'Loyers', 'revenu', true),
+  ('b2000000-0000-0000-0000-000000005400', '5400', 'Entretien', 'depense', true);
+-- A repair of 100,01 $ paid from the bank, split 50/50 (the odd cent to the first unit)
+insert into public.journal_entries (id, building_id, entry_date, description, lines) values
+  ('b3000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', '2025-06-10', 'Réparation', '[
+    {"account_id": "b2000000-0000-0000-0000-000000005400", "debit": 100.01, "credit": 0, "allocation": [
+      {"unit_id": "b1000000-0000-0000-0000-000000000001", "percent": 50, "amount": 50.01},
+      {"unit_id": "b1000000-0000-0000-0000-000000000002", "percent": 50, "amount": 50.00}]},
+    {"account_id": "b2000000-0000-0000-0000-000000001110", "debit": 0, "credit": 100.01}]');
+do $$
+declare
+  ok_lines constant jsonb := '[{"account_id": "b2000000-0000-0000-0000-000000005400", "debit": 10, "credit": 0, "allocation": [{"unit_id": "b1000000-0000-0000-0000-000000000001", "percent": 100, "amount": 10}]},
+                                {"account_id": "b2000000-0000-0000-0000-000000001110", "debit": 0, "credit": 10}]';
+  bad jsonb[] := array[
+    -- unbalanced
+    '[{"account_id": "b2000000-0000-0000-0000-000000005400", "debit": 10, "credit": 0, "allocation": [{"unit_id": "b1000000-0000-0000-0000-000000000001", "percent": 100, "amount": 10}]},
+      {"account_id": "b2000000-0000-0000-0000-000000001110", "debit": 0, "credit": 9.99}]',
+    -- an expense without its allocation
+    '[{"account_id": "b2000000-0000-0000-0000-000000005400", "debit": 10, "credit": 0}, {"account_id": "b2000000-0000-0000-0000-000000001110", "debit": 0, "credit": 10}]',
+    -- the bank account allocated
+    '[{"account_id": "b2000000-0000-0000-0000-000000005400", "debit": 10, "credit": 0, "allocation": [{"unit_id": "b1000000-0000-0000-0000-000000000001", "percent": 100, "amount": 10}]},
+      {"account_id": "b2000000-0000-0000-0000-000000001110", "debit": 0, "credit": 10, "allocation": [{"unit_id": "b1000000-0000-0000-0000-000000000001", "percent": 100, "amount": 10}]}]',
+    -- amounts that do not make the line
+    '[{"account_id": "b2000000-0000-0000-0000-000000005400", "debit": 10, "credit": 0, "allocation": [{"unit_id": "b1000000-0000-0000-0000-000000000001", "percent": 100, "amount": 9}]},
+      {"account_id": "b2000000-0000-0000-0000-000000001110", "debit": 0, "credit": 10}]',
+    -- percents that do not make 100
+    '[{"account_id": "b2000000-0000-0000-0000-000000005400", "debit": 10, "credit": 0, "allocation": [{"unit_id": "b1000000-0000-0000-0000-000000000001", "percent": 90, "amount": 10}]},
+      {"account_id": "b2000000-0000-0000-0000-000000001110", "debit": 0, "credit": 10}]',
+    -- a unit of another building
+    '[{"account_id": "b2000000-0000-0000-0000-000000005400", "debit": 10, "credit": 0, "allocation": [{"unit_id": "b1000000-0000-0000-0000-000000000009", "percent": 100, "amount": 10}]},
+      {"account_id": "b2000000-0000-0000-0000-000000001110", "debit": 0, "credit": 10}]',
+    -- a line both debit and credit; fractions of a cent; one line only
+    '[{"account_id": "b2000000-0000-0000-0000-000000001110", "debit": 5, "credit": 5}, {"account_id": "b2000000-0000-0000-0000-000000001110", "debit": 0, "credit": 0}]',
+    '[{"account_id": "b2000000-0000-0000-0000-000000001110", "debit": 10.005, "credit": 0}, {"account_id": "b2000000-0000-0000-0000-000000001110", "debit": 0, "credit": 10.005}]',
+    '[{"account_id": "b2000000-0000-0000-0000-000000001110", "debit": 0, "credit": 0}]'];
+  b jsonb; n int := 0;
+begin
+  insert into public.journal_entries (building_id, entry_date, description, lines) values ('b0000000-0000-0000-0000-000000000001', '2026-01-05', 'Correcte', ok_lines);
+  foreach b in array bad loop
+    n := n + 1;
+    begin
+      insert into public.journal_entries (building_id, entry_date, description, lines) values ('b0000000-0000-0000-0000-000000000001', '2026-01-05', 'Refusée', b);
+      assert false, format('bad entry %s must be refused', n);
+    exception when check_violation then null;
+    end;
+  end loop;
+end $$;
+-- What is allocated to the unit where the family lives is not deductible; the views follow the rights of the table
+do $$ begin
+  assert (select sum(amount) from public.ledger_allocations a join public.building_units u on u.id = a.unit_id
+          where a.entry_id = 'b3000000-0000-0000-0000-000000000001' and not u.owner_occupied) = 50.01, 'deductible part';
+  assert (select sum(debit) - sum(credit) from public.ledger_lines where entry_id = 'b3000000-0000-0000-0000-000000000001') = 0, 'lines balance';
+  assert (select via from public.activity_log where entity_type = 'journal_entries' order by id desc limit 1) = 'app', 'entries are in the journal';
+end $$;
+-- Closing 2025: its entries no longer move; nothing goes in; reopening is allowed
+insert into public.fiscal_periods (id, start_date, end_date, closed_at) values ('b4000000-0000-0000-0000-000000002025', '2025-01-01', '2025-12-31', now());
+do $$ begin
+  update public.journal_entries set description = description where id = 'b3000000-0000-0000-0000-000000000001'; -- a replay: fine
+  begin
+    update public.journal_entries set description = 'Autre' where id = 'b3000000-0000-0000-0000-000000000001';
+    assert false, 'a closed entry does not change';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.journal_entries set deleted_at = now() where id = 'b3000000-0000-0000-0000-000000000001';
+    assert false, 'nor goes away';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.journal_entries set entry_date = '2025-12-31' where description = 'Correcte';
+    assert false, 'nothing moves into a closed period';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.fiscal_periods (start_date, end_date) values ('2025-07-01', '2026-06-30');
+    assert false, 'periods do not overlap';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.ledger_accounts set allocatable = false where code = '5400';
+    assert false, 'a used account keeps its splitting';
+  exception when check_violation then null;
+  end;
+  update public.fiscal_periods set closed_at = null where id = 'b4000000-0000-0000-0000-000000002025';
+  update public.journal_entries set description = 'Réparation du balcon' where id = 'b3000000-0000-0000-0000-000000000001';
+  update public.fiscal_periods set closed_at = now() where id = 'b4000000-0000-0000-0000-000000002025';
+end $$;
+-- Alex without a second factor sees neither the books nor their lines in the journal; the kiosk neither
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select set_config('request.jwt.claims', '{"aal": "aal1"}', false);
+do $$ begin
+  assert (select count(*) from public.journal_entries) = 0 and (select count(*) from public.ledger_lines) = 0, 'no books without two factors';
+  assert not exists (select 1 from public.activity_log where entity_type = 'journal_entries'), 'nor their journal';
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a9', false);
+do $$ begin
+  assert (select count(*) from public.buildings) = 0, 'the kiosk never sees the books';
+end $$;
+reset role;
+delete from auth.mfa_factors;
+select set_config('request.jwt.claims', '', false);
+select set_config('request.jwt.claim.sub', '', false);
+
+-- ---------- The last episode out of a series (20261219190000): the server's, not in the journal ----------
+update public.watch_items set last_episode = '{"season": 2, "episode": 4, "name": null, "air_date": "2026-12-01"}', updated_via = 'system'
+  where id = '70000000-0000-0000-0000-000000000002';
+do $$ begin
+  assert (select (last_episode->>'episode')::int from public.watch_items where id = '70000000-0000-0000-0000-000000000002') = 4, 'the last episode is kept';
+  assert not exists (select 1 from public.activity_log where entity_type = 'watch_items' and action = 'update' and data ? 'last_episode'), 'and not logged';
+end $$;
+
 -- ---------- The access log (20261220140000) ----------
 -- What happened above: Sam's second factor switched on then off, Claude addresses made
 do $$ begin
