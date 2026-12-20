@@ -1,0 +1,246 @@
+// Immeuble › Banque and Immeuble › Journal. The bank: a statement's lines (Desjardins' CSV, read in the browser), each
+// waiting for the entry that records it; the first rule that matches drafts it, the adult accepts, changes or sets it
+// aside. Everything goes through the store: it works offline and is sent when the network comes back.
+import { FileUp } from "lucide-react";
+import { useMemo, useState } from "react";
+import { type BankRule, type BankTransaction, type RuleAllocation, type RuleTemplate, describeTemplate, draftEntry, matchRule, parseDesjardinsCsv } from "@shared/bank.ts";
+import { checkEntry, type JournalEntry } from "@shared/ledger.ts";
+import { Empty, Field, Segmented, Sheet, toast } from "../components/ui";
+import { money } from "../lib/building";
+import { plural } from "../lib/domain";
+import { useTable } from "../lib/hooks";
+import { store } from "../lib/store";
+
+type Filter = "todo" | "done" | "aside";
+
+function useBooks(buildingId: string) {
+  const banks = useTable("bank_accounts").filter((b) => b.building_id === buildingId && !b.deleted_at);
+  const accounts = useTable("ledger_accounts"), units = useTable("building_units"), periods = useTable("fiscal_periods");
+  const transactions = useTable("bank_transactions"), rules = useTable("bank_rules").filter((r) => r.building_id === buildingId);
+  const entries = useTable("journal_entries");
+  return { banks, accounts, units, periods, transactions, rules, entries };
+}
+
+// The draft a line gets: from its rule, or from a template given by hand; with why it would be refused, if it would
+function draftFor(tx: BankTransaction, template: RuleTemplate | null, books: ReturnType<typeof useBooks>) {
+  const bank = books.banks.find((b) => b.id === tx.bank_account_id);
+  if (!bank || !template) return null;
+  const d = draftEntry(tx, template, { bank, banks: books.banks, accounts: books.accounts, units: books.units, transactions: books.transactions });
+  if ("error" in d) return { error: d.error };
+  const why = checkEntry(d.entry, { accounts: new Map(books.accounts.map((a) => [a.id, a])), units: books.units, periods: books.periods });
+  return why ? { error: why } : d;
+}
+
+function record(d: { entry: Omit<JournalEntry, "id">; links: string[] }) {
+  const e = store.put("journal_entries", d.entry as JournalEntry);
+  for (const id of d.links) store.put("bank_transactions", { id, entry_id: e.id, ignored_at: null });
+}
+
+export function BankView({ buildingId }: { buildingId: string }) {
+  const books = useBooks(buildingId);
+  const current = books.banks.filter((b) => b.kind === "courant");
+  const [bankId, setBankId] = useState<string | null>(null);
+  const bank = books.banks.find((b) => b.id === bankId) ?? current[0] ?? books.banks[0];
+  const [filter, setFilter] = useState<Filter>("todo");
+  const [open, setOpen] = useState<BankTransaction | null>(null);
+  const mine = useMemo(() => books.transactions.filter((t) => t.bank_account_id === bank?.id).sort((a, b) => b.posted_on.localeCompare(a.posted_on) || (b.seq ?? 0) - (a.seq ?? 0)), [books.transactions, bank?.id]);
+  const todo = mine.filter((t) => !t.entry_id && !t.ignored_at), done = mine.filter((t) => t.entry_id), aside = mine.filter((t) => t.ignored_at);
+  const shown = filter === "todo" ? todo : filter === "done" ? done : aside;
+  const [limit, setLimit] = useState(60);
+
+  if (!books.banks.length) return <><Empty>Aucun compte bancaire. Ils arrivent avec la reprise des données de Brique.</Empty><ImportStatement buildingId={buildingId} /></>;
+  return (
+    <>
+      {books.banks.length > 1 && <Segmented value={bank.id} onChange={setBankId} options={books.banks.map((b) => ({ value: b.id, label: b.code }))} />}
+      <div className="row"><span className="grow small muted">{bank.label}</span>
+        {mine[0]?.balance != null && <span className="small">Solde au {mine[0].posted_on} : <b className="num">{money(mine[0].balance)}</b></span>}</div>
+      <Segmented value={filter} onChange={(f) => { setFilter(f); setLimit(60); }} options={[
+        { value: "todo", label: `À classer (${todo.length})` }, { value: "done", label: `Classées (${done.length})` }, { value: "aside", label: `De côté (${aside.length})` }]} />
+      <div className="card flush list">
+        {shown.slice(0, limit).map((t) => <Line key={t.id} tx={t} books={books} onOpen={() => setOpen(t)} />)}
+        {!shown.length && <Empty>{filter === "todo" ? "Tout est classé." : "Rien ici."}</Empty>}
+      </div>
+      {shown.length > limit && <button className="btn" onClick={() => setLimit((n) => n + 120)}>Voir plus ({shown.length - limit})</button>}
+      <ImportStatement buildingId={buildingId} />
+      {open && <ClassifySheet tx={open} books={books} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
+function Line({ tx, books, onOpen }: { tx: BankTransaction; books: ReturnType<typeof useBooks>; onOpen: () => void }) {
+  const rule = !tx.entry_id && !tx.ignored_at ? matchRule(tx.description, books.rules) : null;
+  const draft = draftFor(tx, rule?.template ?? null, books);
+  const entry = tx.entry_id ? books.entries.find((e) => e.id === tx.entry_id) : undefined;
+  const accountsOf = (e: JournalEntry) => [...new Set(e.lines.map((l) => books.accounts.find((a) => a.id === l.account_id)?.code ?? "?"))].join(", ");
+  return (
+    <div className="col" style={{ alignItems: "stretch", gap: 4 }}>
+      <div className="row" style={{ gap: 10 }}>
+        <span className="small muted num" style={{ minWidth: 86 }}>{tx.posted_on}</span>
+        <span className="grow">{tx.description}</span>
+        <b className="num" style={{ color: tx.amount < 0 ? undefined : "var(--accent)" }}>{money(tx.amount)}</b>
+      </div>
+      <div className="row wrap" style={{ gap: 8 }}>
+        {entry && <span className="grow small muted">Écriture : {accountsOf(entry)}</span>}
+        {tx.entry_id && !entry && <span className="grow small muted">Écriture absente de cet appareil</span>}
+        {tx.ignored_at && <span className="grow small muted">Mise de côté{tx.note ? ` : ${tx.note}` : ""}</span>}
+        {!tx.entry_id && !tx.ignored_at && (
+          <span className="grow small" style={{ color: draft && "error" in draft ? "var(--danger)" : undefined }}>
+            {!rule ? <span className="muted">Aucune règle</span> : draft && "error" in draft ? draft.error : `${rule.name} : ${describeTemplate(rule.template, books.accounts)}`}
+          </span>
+        )}
+        {!tx.entry_id && !tx.ignored_at && draft && !("error" in draft) && <button className="btn small primary" onClick={() => { record(draft); toast("Classée"); }}>Classer</button>}
+        <button className="btn small" onClick={onOpen}>{tx.entry_id || tx.ignored_at ? "Détails" : "Autrement"}</button>
+      </div>
+    </div>
+  );
+}
+
+type Hand = { account: string; allocation: "all" | "rented" | string }; // a unit's code for one unit
+
+function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: ReturnType<typeof useBooks>; onClose: () => void }) {
+  const bank = books.banks.find((b) => b.id === tx.bank_account_id)!;
+  const choices = books.accounts.filter((a) => a.active && a.id !== bank.ledger_account_id).sort((a, b) => a.code.localeCompare(b.code));
+  const units = books.units.filter((u) => u.building_id === bank.building_id && u.active).sort((a, b) => a.sort_order - b.sort_order);
+  const [hand, setHand] = useState<Hand>({ account: choices.find((a) => a.kind === (tx.amount < 0 ? "depense" : "revenu"))?.code ?? choices[0]?.code ?? "", allocation: "all" });
+  const [rule, setRule] = useState<{ on: boolean; pattern: string }>({ on: false, pattern: tx.description });
+  const [note, setNote] = useState(tx.note ?? "");
+  const acc = books.accounts.find((a) => a.code === hand.account);
+  const allocation: RuleAllocation = hand.allocation === "all" || hand.allocation === "rented" ? hand.allocation : [{ unit: hand.allocation, percent: 100 }];
+  const template: RuleTemplate = acc?.allocatable ? { account: hand.account, allocation } : { account: hand.account };
+  const draft = draftFor(tx, template, books);
+  const entry = tx.entry_id ? books.entries.find((e) => e.id === tx.entry_id) : undefined;
+  const name = (id: string) => { const a = books.accounts.find((x) => x.id === id); return a ? `${a.code} ${a.name}` : "?"; };
+  const unitCode = (id: string) => units.find((u) => u.id === id)?.code ?? "?";
+
+  const save = () => {
+    if (!draft || "error" in draft) return;
+    record(draft);
+    if (rule.on && rule.pattern.trim()) {
+      store.put("bank_rules", { building_id: bank.building_id, name: rule.pattern.trim().slice(0, 60), pattern: rule.pattern.trim(), match: "contains",
+        template, priority: 100, active: true, note: null } as BankRule & { note: null });
+    }
+    toast("Classée"); onClose();
+  };
+  const unrecord = () => {
+    if (!entry) return;
+    store.remove("journal_entries", entry.id);
+    for (const t of books.transactions.filter((x) => x.entry_id === entry.id)) store.put("bank_transactions", { id: t.id, entry_id: null });
+    toast("Classement annulé"); onClose();
+  };
+
+  return (
+    <Sheet title={tx.description} onClose={onClose} footer={entry ? <button className="btn danger grow" onClick={unrecord}>Annuler le classement</button>
+      : tx.ignored_at ? <button className="btn grow" onClick={() => { store.put("bank_transactions", { id: tx.id, ignored_at: null }); onClose(); }}>Remettre à classer</button>
+      : <>
+          <button className="btn grow" onClick={() => { store.put("bank_transactions", { id: tx.id, ignored_at: new Date().toISOString(), note: note.trim() || null }); toast("Mise de côté"); onClose(); }}>Mettre de côté</button>
+          <button className="btn primary grow" disabled={!draft || "error" in draft} onClick={save}>Classer</button>
+        </>}>
+      <p className="small muted">{tx.posted_on} · {bank.code} · <b className="num">{money(tx.amount)}</b>{tx.balance != null ? ` · solde ${money(tx.balance)}` : ""}</p>
+      {entry ? (
+        <div className="card flush list">
+          {entry.lines.map((l, k) => (
+            <div key={k} className="col" style={{ alignItems: "stretch", gap: 2 }}>
+              <div className="row"><span className="grow">{name(l.account_id)}</span><span className="num">{l.debit ? `Débit ${money(l.debit)}` : `Crédit ${money(l.credit)}`}</span></div>
+              {!!l.allocation?.length && <span className="small muted">{l.allocation.map((a) => `${unitCode(a.unit_id)} ${money(a.amount)}`).join(" · ")}</span>}
+            </div>
+          ))}
+        </div>
+      ) : !tx.ignored_at && <>
+        <Field label="Compte"><select className="input" value={hand.account} onChange={(e) => setHand({ ...hand, account: e.target.value })}>
+          {choices.map((a) => <option key={a.id} value={a.code}>{a.code} {a.name}</option>)}</select></Field>
+        {acc?.allocatable && <Field label="Répartition"><select className="input" value={hand.allocation} onChange={(e) => setHand({ ...hand, allocation: e.target.value })}>
+          <option value="all">Entre tous les logements</option><option value="rented">Entre les logements loués</option>
+          {units.map((u) => <option key={u.id} value={u.code}>Seulement {u.code}{u.owner_occupied ? " (la famille)" : ""}</option>)}</select></Field>}
+        {draft && "error" in draft && <p className="small" style={{ color: "var(--danger)" }}>{draft.error}</p>}
+        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={rule.on} onChange={(e) => setRule({ ...rule, on: e.target.checked })} /><span>Faire de même la prochaine fois</span></label>
+        {rule.on && <Field label="Quand la description contient" hint="Les majuscules ne comptent pas. Une règle plus précise passe avant."><input className="input" value={rule.pattern} onChange={(e) => setRule({ ...rule, pattern: e.target.value })} /></Field>}
+        <Field label="Note (si mise de côté)"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex. virement entre mes comptes" /></Field>
+      </>}
+    </Sheet>
+  );
+}
+
+// A statement from Desjardins (AccèsD › Relevés › CSV): new lines added, those already there left alone
+function ImportStatement({ buildingId }: { buildingId: string }) {
+  const banks = useTable("bank_accounts").filter((b) => b.building_id === buildingId), transactions = useTable("bank_transactions");
+  const [read, setRead] = useState<{ file: string; fresh: Omit<BankTransaction, "id">[]; known: number; unknown: Map<string, number>; skipped: number } | null>(null);
+  const pick = async (f: File | undefined) => {
+    if (!f) return setRead(null);
+    const { lines, skipped } = parseDesjardinsCsv(await f.text());
+    const byCode = new Map(banks.map((b) => [b.code.toLowerCase(), b]));
+    const have = new Set(transactions.filter((t) => !t.deleted_at).map((t) => `${t.bank_account_id}|${t.posted_on}|${t.seq}`));
+    const fresh: Omit<BankTransaction, "id">[] = [], unknown = new Map<string, number>();
+    let known = 0;
+    for (const l of lines) {
+      const b = byCode.get(l.account.toLowerCase());
+      if (!b) { unknown.set(l.account, (unknown.get(l.account) ?? 0) + 1); continue; }
+      const key = `${b.id}|${l.posted_on}|${l.seq}`;
+      if (have.has(key)) { known++; continue; }
+      have.add(key);
+      fresh.push({ bank_account_id: b.id, posted_on: l.posted_on, seq: l.seq, description: l.description, amount: l.amount, balance: l.balance,
+        interest: l.interest, capital: l.capital, entry_id: null, ignored_at: null, file: f.name, note: null });
+    }
+    setRead({ file: f.name, fresh, known, unknown, skipped });
+  };
+  const add = () => {
+    if (!read) return;
+    for (const t of read.fresh) store.put("bank_transactions", t as BankTransaction);
+    toast(`${plural(read.fresh.length, "ligne ajoutée", "lignes ajoutées")}`); setRead(null);
+  };
+  return (
+    <div className="card col" style={{ gap: 8 }}>
+      <div className="row"><FileUp /><b className="grow">Importer un relevé</b></div>
+      <p className="small muted">Le fichier CSV de Desjardins (AccèsD, relevé du compte), lu ici, dans le navigateur. Les lignes déjà là ne sont pas ajoutées deux fois.</p>
+      <Field label="Fichier CSV"><input type="file" accept=".csv,text/csv" className="input" onChange={(e) => void pick(e.target.files?.[0])} /></Field>
+      {read && <>
+        <span className="small">{plural(read.fresh.length, "nouvelle ligne", "nouvelles lignes")} · {plural(read.known, "déjà là", "déjà là")}{read.skipped ? ` · ${plural(read.skipped, "ligne illisible", "lignes illisibles")}` : ""}</span>
+        {[...read.unknown].map(([code, n]) => <span key={code} className="small" style={{ color: "var(--warn)" }}>Compte {code} inconnu : {plural(n, "ligne laissée", "lignes laissées")} de côté.</span>)}
+        <button className="btn primary" disabled={!read.fresh.length} onClick={add}>Ajouter {plural(read.fresh.length, "ligne")}</button>
+      </>}
+    </div>
+  );
+}
+
+// Immeuble › Journal: every entry, newest first, by account if one is chosen
+export function JournalView({ buildingId }: { buildingId: string }) {
+  const entries = useTable("journal_entries"), accounts = useTable("ledger_accounts"), units = useTable("building_units");
+  const [account, setAccount] = useState(""), [limit, setLimit] = useState(80), [open, setOpen] = useState<JournalEntry | null>(null);
+  const acc = accounts.find((a) => a.id === account);
+  const list = useMemo(() => entries.filter((e) => e.building_id === buildingId && (!account || e.lines.some((l) => l.account_id === account)))
+    .sort((a, b) => b.entry_date.localeCompare(a.entry_date)), [entries, buildingId, account]);
+  const total = (e: JournalEntry) => e.lines.reduce((s, l) => s + Math.round((l.debit || 0) * 100), 0) / 100;
+  const onAccount = (e: JournalEntry) => e.lines.filter((l) => l.account_id === account).reduce((s, l) => s + Math.round(((l.debit || 0) - (l.credit || 0)) * 100), 0) / 100;
+  const name = (id: string) => { const a = accounts.find((x) => x.id === id); return a ? `${a.code} ${a.name}` : "?"; };
+  return (
+    <>
+      <Field label="Compte"><select className="input" value={account} onChange={(e) => { setAccount(e.target.value); setLimit(80); }}>
+        <option value="">Toutes les écritures</option>
+        {[...accounts].sort((a, b) => a.code.localeCompare(b.code)).map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select></Field>
+      <div className="card flush list">
+        {list.slice(0, limit).map((e) => (
+          <button key={e.id} onClick={() => setOpen(e)}>
+            <span className="small muted num" style={{ minWidth: 86 }}>{e.entry_date}</span>
+            <span className="grow">{e.description}</span>
+            <span className="num">{money(acc ? onAccount(e) : total(e))}</span>
+          </button>
+        ))}
+        {!list.length && <Empty>Aucune écriture.</Empty>}
+      </div>
+      {list.length > limit && <button className="btn" onClick={() => setLimit((n) => n + 200)}>Voir plus ({list.length - limit})</button>}
+      {open && (
+        <Sheet title={open.description} onClose={() => setOpen(null)}>
+          <p className="small muted">{open.entry_date} · {open.source}{open.note ? ` · ${open.note}` : ""}</p>
+          <div className="card flush list">
+            {open.lines.map((l, k) => (
+              <div key={k} className="col" style={{ alignItems: "stretch", gap: 2 }}>
+                <div className="row"><span className="grow">{name(l.account_id)}</span><span className="num">{l.debit ? `Débit ${money(l.debit)}` : `Crédit ${money(l.credit)}`}</span></div>
+                {l.memo && <span className="small muted">{l.memo}</span>}
+                {!!l.allocation?.length && <span className="small muted">{l.allocation.map((a) => `${units.find((u) => u.id === a.unit_id)?.code ?? "?"} ${money(a.amount)}`).join(" · ")}</span>}
+              </div>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}

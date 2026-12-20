@@ -2,8 +2,9 @@
 // it said. Adults signed in with both factors only; the rest of the module comes step by step (docs/IMMEUBLE.md).
 import { FileUp, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { Empty, Field, SyncPill, confirmDialog, toast } from "../components/ui";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Empty, Field, Segmented, SyncPill, confirmDialog, toast } from "../components/ui";
+import { BankView, JournalView } from "./Bank";
 import { type BriqueExport, type References, compareYears, importExport, money, readExport, refusals, useTwoFactors } from "../lib/building";
 import { plural } from "../lib/domain";
 import { useSyncStatus, useTable } from "../lib/hooks";
@@ -12,7 +13,8 @@ import { useSession } from "../lib/session";
 
 export function Building() {
   const { isAdult } = useSession(), twoFactors = useTwoFactors();
-  useLogAccess("immeuble");
+  const tab = (useParams().tab ?? "apercu") as "apercu" | "banque" | "journal", navigate = useNavigate();
+  useLogAccess("immeuble", tab === "apercu" ? null : tab);
   const buildings = [...useTable("buildings")].sort((a, b) => a.name.localeCompare(b.name));
   if (!isAdult) return <div className="page"><Empty>Réservé aux adultes.</Empty></div>;
   return (
@@ -26,7 +28,11 @@ export function Building() {
           <Link className="btn primary" to="/settings">Ouvrir les réglages</Link>
         </div>
       ) : twoFactors === null ? null : buildings.length ? (
-        buildings.map((b) => <Overview key={b.id} id={b.id} />)
+        <>
+          <Segmented value={tab} onChange={(t) => navigate(t === "apercu" ? "/immeuble" : `/immeuble/${t}`)}
+            options={[{ value: "apercu", label: "Aperçu" }, { value: "banque", label: "Banque" }, { value: "journal", label: "Journal" }]} />
+          {buildings.map((b) => tab === "banque" ? <BankView key={b.id} buildingId={b.id} /> : tab === "journal" ? <JournalView key={b.id} buildingId={b.id} /> : <Overview key={b.id} id={b.id} />)}
+        </>
       ) : (
         <ImportCard />
       )}
@@ -139,6 +145,7 @@ function ImportCard({ again }: { again?: boolean }) {
       changes: [
         { label: "Logements", to: String(data.units.length) }, { label: "Comptes", to: String(data.accounts.length) },
         { label: "Écritures", to: `${data.entries.length}, du ${dates[0]} au ${dates[dates.length - 1]}` },
+        ...(data.bank_transactions ? [{ label: "Lignes de relevés", to: String(data.bank_transactions.length) }, { label: "Règles", to: String(data.bank_rules?.length ?? 0) }] : []),
       ],
       note: again ? "Les écritures déjà reprises reprennent la version de Brique : une correction faite depuis dans Hestia serait remplacée." : undefined,
     });
@@ -163,7 +170,8 @@ function ImportCard({ again }: { again?: boolean }) {
       {file && "error" in file && <p className="small" style={{ color: "var(--danger)" }}>{file.error}</p>}
       {data && (
         <>
-          <span className="small">{plural(data.units.length, "logement")} · {plural(data.accounts.length, "compte")} · {plural(data.entries.length, "écriture")} · exporté le {data.exported_at.slice(0, 10)}</span>
+          <span className="small">{plural(data.units.length, "logement")} · {plural(data.accounts.length, "compte")} · {plural(data.entries.length, "écriture")}
+            {data.bank_transactions ? ` · ${plural(data.bank_transactions.length, "ligne de relevé", "lignes de relevés")} · ${plural(data.bank_rules?.length ?? 0, "règle")}` : ""} · exporté le {data.exported_at.slice(0, 10)}</span>
           {!!data.anomalies.length && <span className="small muted">{plural(data.anomalies.length, "point")} à revoir, signalé{data.anomalies.length > 1 ? "s" : ""} par l'export : {data.anomalies.map((a) => a.detail).join(" ")}</span>}
           {!!gone && <span className="small muted">{plural(gone, "écriture reprise", "écritures reprises")} plus tôt ne {gone > 1 ? "sont" : "est"} plus dans ce fichier : elle{gone > 1 ? "s restent" : " reste"} dans Hestia.</span>}
           {refused.length > 0 ? (

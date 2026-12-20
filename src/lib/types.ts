@@ -1,6 +1,7 @@
 // The rows of the database, as the app sees them (see docs/DATA_MODEL.md and supabase/migrations).
 import type { NotifyPrefs } from "@shared/notify-prefs.ts";
 import type { BuildingUnit, FiscalPeriod, JournalEntry, LedgerAccount } from "@shared/ledger.ts";
+import type { BankAccount, BankRule, BankTransaction } from "@shared/bank.ts";
 import type { Schedule } from "@shared/schedule.ts";
 
 export type Sync = { id: string; created_at?: string; updated_at?: string; updated_by?: string | null; updated_via?: string; deleted_at?: string | null };
@@ -85,6 +86,9 @@ export type BuildingUnitRow = Sync & BuildingUnit & { note: string | null };
 export type LedgerAccountRow = Sync & LedgerAccount & { note: string | null };
 export type FiscalPeriodRow = Sync & FiscalPeriod & { note: string | null };
 export type JournalEntryRow = Sync & JournalEntry;
+export type BankAccountRow = Sync & BankAccount & { note: string | null };
+export type BankTransactionRow = Sync & BankTransaction;
+export type BankRuleRow = Sync & BankRule & { note: string | null };
 
 export type Tables = {
   members: Member; settings: Setting; events: CalEvent; event_comments: EventComment; birthdays: Birthday; countdowns: Countdown; dishes: Dish;
@@ -94,10 +98,11 @@ export type Tables = {
   risk_links: RiskLink; risk_scenarios: RiskScenario; risk_scenario_members: RiskScenarioMember; risk_reviews: RiskReview; preparedness_items: PreparednessItem;
   watch_items: WatchItem; watch_seasons: WatchSeason;
   buildings: Building; building_units: BuildingUnitRow; ledger_accounts: LedgerAccountRow; fiscal_periods: FiscalPeriodRow; journal_entries: JournalEntryRow;
+  bank_accounts: BankAccountRow; bank_transactions: BankTransactionRow; bank_rules: BankRuleRow;
 };
 export type TableName = keyof Tables;
 export const TABLES: TableName[] = ["members", "settings", "events", "event_comments", "birthdays", "countdowns", "dishes", "meal_plan", "shopping_lists",
   "shopping_sections", "shopping_items", "chores", "chore_occurrences", "notifications", "gift_people", "gifts", "arrivals", "stays", "arrival_locations",
   "risk_families", "risk_subcategories", "risks", "risk_mitigations", "risk_mitigation_effects", "risk_links", "risk_scenarios", "risk_scenario_members",
   "risk_reviews", "preparedness_items", "watch_items", "watch_seasons",
-  "buildings", "building_units", "ledger_accounts", "fiscal_periods", "journal_entries"];
+  "buildings", "building_units", "ledger_accounts", "fiscal_periods", "journal_entries", "bank_accounts", "bank_transactions", "bank_rules"];
