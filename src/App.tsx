@@ -12,6 +12,7 @@ import { Confirmer, Toaster } from "./components/ui";
 import { useTable } from "./lib/hooks";
 import { SessionProvider, useSession } from "./lib/session";
 import { Birthdays } from "./pages/Birthdays";
+import { Building } from "./pages/Building";
 import { Calendar } from "./pages/Calendar";
 import { Chores } from "./pages/Chores";
 import { Gifts } from "./pages/Gifts";
@@ -94,6 +95,7 @@ function Routed() {
         <Route path="/trajets" element={<Trips />} />
         <Route path="/risques" element={<Risks />} />
         <Route path="/risques/:tab" element={<Risks />} />
+        <Route path="/immeuble" element={<Building />} />
         <Route path="/journal" element={<Journal />} />
         <Route path="/acces" element={<Access />} />
         <Route path="/settings" element={<Settings />} />

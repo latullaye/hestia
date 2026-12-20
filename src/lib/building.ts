@@ -1,0 +1,100 @@
+// The building: taking over the former accounting app (the file `scripts/brique-export.py` writes on the laptop), and
+// the comparison, year by year, of the books with the figures another source gave for them. A gap is shown with both
+// figures, never corrected here: deciding what is right is a conversation, then an entry.
+import { useEffect, useState } from "react";
+import { type BuildingUnit, type Control, type FiscalPeriod, type JournalEntry, type LedgerAccount, checkEntry } from "@shared/ledger.ts";
+import { useSession } from "./session";
+import { store } from "./store";
+import { supabase } from "./supabase";
+import type { Building } from "./types";
+
+export type { Control };
+export { compareYears } from "@shared/ledger.ts";
+export type Anomaly = { kind: string; entry?: number; date?: string; account?: string; detail: string };
+export type Reference = { exported_at?: string; imported_at?: string; controls: Control[]; anomalies?: Anomaly[] };
+export type References = Record<string, Reference>;
+
+type Row<T> = T & { note: string | null };
+export type BriqueExport = {
+  format: "brique-export/1"; exported_at: string;
+  building: { id: string; name: string; address: string | null; acquired_on: string | null; note: string | null };
+  units: Row<BuildingUnit>[]; accounts: Row<LedgerAccount>[]; entries: JournalEntry[];
+  controls: Control[]; anomalies: Anomaly[];
+};
+
+const MONEY = new Intl.NumberFormat("fr-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const money = (x: number) => `${MONEY.format(x)} $`;
+
+// The file, read and checked for its shape: what it is, or why it is not one
+export function readExport(text: string): { data: BriqueExport } | { error: string } {
+  let x: any;
+  try { x = JSON.parse(text); } catch { return { error: "Ce fichier n'est pas du JSON." }; }
+  if (x?.format !== "brique-export/1") return { error: "Ce n'est pas un export de Brique (format attendu : brique-export/1)." };
+  for (const k of ["units", "accounts", "entries", "controls", "anomalies"]) if (!Array.isArray(x[k])) return { error: `Export incomplet : « ${k} » manque.` };
+  if (!x.building?.id || !x.building?.name) return { error: "Export incomplet : l'immeuble manque." };
+  return { data: x as BriqueExport };
+}
+
+// What the database would refuse, said before sending anything (the same rules, the same words)
+export function refusals(x: BriqueExport, periods: FiscalPeriod[]): { entry: JournalEntry; why: string }[] {
+  const ctx = { accounts: new Map(x.accounts.map((a) => [a.id, a])), units: x.units, periods };
+  const out: { entry: JournalEntry; why: string }[] = [];
+  for (const e of x.entries) {
+    const why = checkEntry(e, ctx);
+    if (why) out.push({ entry: e, why });
+  }
+  return out;
+}
+
+// Parents before their children: an account refers to its parent
+function parentsFirst<T extends { id: string; parent_id: string | null }>(rows: T[]): T[] {
+  const byId = new Map(rows.map((r) => [r.id, r])), done = new Set<string>(), out: T[] = [];
+  const visit = (r: T, depth = 0) => {
+    if (done.has(r.id) || depth > rows.length) return;
+    const p = r.parent_id ? byId.get(r.parent_id) : undefined;
+    if (p) visit(p, depth + 1);
+    done.add(r.id); out.push(r);
+  };
+  rows.forEach((r) => visit(r));
+  return out;
+}
+
+const BATCH = 200;
+
+// Writes the export, straight to the server (it is big, and wants the network anyway), then brings the device up to date.
+// Rows keep the ids the file gives them: importing again updates, never duplicates. Every row says it came from the import.
+export async function importExport(x: BriqueExport, onStep: (text: string) => void): Promise<void> {
+  const tag = <T extends object>(r: T) => ({ ...r, updated_via: "import", updated_by: store.actorId });
+  const send = async (table: string, rows: object[], what: string) => {
+    for (let i = 0; i < rows.length; i += BATCH) {
+      onStep(`${what} : ${Math.min(i + BATCH, rows.length)} sur ${rows.length}`);
+      const { error } = await supabase.from(table).upsert(rows.slice(i, i + BATCH).map(tag));
+      if (error) throw new Error(`${what} : ${error.message}`);
+    }
+  };
+  // A building already there keeps what the family has written on it since; its figures from Brique are replaced
+  const was = store.byId("buildings", x.building.id) as Building | undefined;
+  const reference: Reference = { exported_at: x.exported_at, imported_at: new Date().toISOString(), controls: x.controls, anomalies: x.anomalies };
+  const building = was
+    ? { id: was.id, name: was.name, address: was.address, acquired_on: was.acquired_on, note: was.note }
+    : x.building;
+  await send("buildings", [{ ...building, reference_figures: { ...(was?.reference_figures ?? {}), brique: reference } }], "Immeuble");
+  await send("building_units", x.units, "Logements");
+  await send("ledger_accounts", parentsFirst(x.accounts), "Plan comptable");
+  await send("journal_entries", x.entries, "Écritures");
+  onStep("Mise à jour de l'appareil");
+  await store.sync();
+}
+
+// The books want two factors (private.is_adult_2fa): true once this session gave its code. The demo has no second factor.
+export function useTwoFactors(): boolean | null {
+  const { demo } = useSession();
+  const [ok, setOk] = useState<boolean | null>(demo ? true : null);
+  useEffect(() => {
+    if (demo) return;
+    let stop = false;
+    void supabase.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => { if (!stop) setOk(data?.currentLevel === "aal2"); }, () => { if (!stop) setOk(false); });
+    return () => { stop = true; };
+  }, [demo]);
+  return ok;
+}
