@@ -361,8 +361,11 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   solde. Pour chaque ligne à classer, la règle qui s'applique et ce qu'elle ferait (« 5500 Entretien, entre tous les
   logements »), ou pourquoi elle ne peut pas ; « Classer » écrit l'écriture, « Autrement » choisit le compte et la
   répartition à la main (et en fait une règle si on veut), ou met la ligne de côté avec une note. Une ligne classée montre
-  son écriture, et on peut annuler le classement. « Importer un relevé » : le CSV de Desjardins, sans doublon. Tout
-  marche hors ligne (`_shared/bank.ts`, `tests/bank.test.ts`).
+  son écriture, et on peut annuler le classement. « Importer un relevé » : le CSV de Desjardins (lu dans le
+  navigateur), ou le PDF (lu par Claude, puis vérifié : les soldes doivent se suivre du solde reporté au solde final,
+  sinon la section est montrée avec ses ruptures et n'est pas ajoutée), sans doublon, chaque compte du relevé vers le
+  compte choisi. Tout marche hors ligne, sauf la lecture d'un PDF (`_shared/bank.ts`, `tests/bank.test.ts`,
+  docs/IMMEUBLE.md).
 - **Journal** (Immeuble › Journal) : toutes les écritures, les plus récentes d'abord, ou celles d'un compte avec leur
   montant sur ce compte ; une écriture ouverte montre ses lignes et leur répartition par logement.
 - La démo (`?demo`) a un petit immeuble fictif, avec un écart pour montrer à quoi il ressemble, et quelques lignes de

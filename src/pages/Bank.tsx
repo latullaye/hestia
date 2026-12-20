@@ -1,11 +1,12 @@
-// Immeuble › Banque and Immeuble › Journal. The bank: a statement's lines (Desjardins' CSV, read in the browser), each
+// Immeuble › Banque and Immeuble › Journal. The bank: a statement's lines (Desjardins' CSV read in the browser, or a PDF read by Claude), each
 // waiting for the entry that records it; the first rule that matches drafts it, the adult accepts, changes or sets it
 // aside. Everything goes through the store: it works offline and is sent when the network comes back.
 import { FileUp } from "lucide-react";
 import { useMemo, useState } from "react";
-import { type BankRule, type BankTransaction, type RuleAllocation, type RuleTemplate, describeTemplate, draftEntry, matchRule, parseDesjardinsCsv } from "@shared/bank.ts";
+import { type BankRule, type BankTransaction, type RuleAllocation, type RuleTemplate, type SectionCheck, type StatementLine, checkStatement, describeTemplate, draftEntry, matchRule, newLines, parseDesjardinsCsv } from "@shared/bank.ts";
 import { checkEntry, type JournalEntry } from "@shared/ledger.ts";
 import { Empty, Field, Segmented, Sheet, toast } from "../components/ui";
+import { readPdf } from "../lib/bank-pdf";
 import { money } from "../lib/building";
 import { plural } from "../lib/domain";
 import { useTable } from "../lib/hooks";
@@ -161,41 +162,80 @@ function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: Ret
 }
 
 // A statement from Desjardins (AccèsD › Relevés › CSV): new lines added, those already there left alone
+type Group = { key: string; code: string; title: string; lines: StatementLine[]; check: SectionCheck | null };
+type Read = { file: string; groups: Group[]; skipped: number; notes: string[] };
+const norm = (code: string) => code.replace(/\s/g, "").toUpperCase();
+
+// A statement, CSV (read here, offline) or PDF (read by Claude, then checked here): one group per account, each added
+// to the account chosen for it. A PDF section whose balances do not follow cannot be added.
 function ImportStatement({ buildingId }: { buildingId: string }) {
-  const banks = useTable("bank_accounts").filter((b) => b.building_id === buildingId), transactions = useTable("bank_transactions");
-  const [read, setRead] = useState<{ file: string; fresh: Omit<BankTransaction, "id">[]; known: number; unknown: Map<string, number>; skipped: number } | null>(null);
+  const banks = useTable("bank_accounts").filter((b) => b.building_id === buildingId && !b.deleted_at), transactions = useTable("bank_transactions");
+  const [read, setRead] = useState<Read | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [chosen, setChosen] = useState<Record<string, string>>({});
   const pick = async (f: File | undefined) => {
-    if (!f) return setRead(null);
-    const { lines, skipped } = parseDesjardinsCsv(await f.text());
-    const byCode = new Map(banks.map((b) => [b.code.toLowerCase(), b]));
-    const have = new Set(transactions.filter((t) => !t.deleted_at).map((t) => `${t.bank_account_id}|${t.posted_on}|${t.seq}`));
-    const fresh: Omit<BankTransaction, "id">[] = [], unknown = new Map<string, number>();
-    let known = 0;
-    for (const l of lines) {
-      const b = byCode.get(l.account.toLowerCase());
-      if (!b) { unknown.set(l.account, (unknown.get(l.account) ?? 0) + 1); continue; }
-      const key = `${b.id}|${l.posted_on}|${l.seq}`;
-      if (have.has(key)) { known++; continue; }
-      have.add(key);
-      fresh.push({ bank_account_id: b.id, posted_on: l.posted_on, seq: l.seq, description: l.description, amount: l.amount, balance: l.balance,
-        interest: l.interest, capital: l.capital, entry_id: null, ignored_at: null, file: f.name, note: null });
-    }
-    setRead({ file: f.name, fresh, known, unknown, skipped });
+    setRead(null); setError("");
+    if (!f) return;
+    let r: Read;
+    try {
+      if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {
+        setBusy(true);
+        const st = await readPdf(f);
+        r = { file: f.name, skipped: 0, notes: st.notes ?? [],
+          groups: checkStatement(st).map((c, i) => ({ key: `${i}`, code: c.section.code, title: c.section.title, lines: c.lines, check: c })) };
+      } else {
+        const { lines, skipped } = parseDesjardinsCsv(await f.text());
+        const codes = [...new Set(lines.map((l) => l.account))];
+        r = { file: f.name, skipped, notes: [], groups: codes.map((code) => ({ key: code, code, title: "", lines: lines.filter((l) => l.account === code), check: null })) };
+      }
+    } catch (e) { setError((e as Error).message); return; } finally { setBusy(false); }
+    const byCode = new Map(banks.map((b) => [norm(b.code), b.id]));
+    setChosen(Object.fromEntries(r.groups.map((g) => [g.key, byCode.get(norm(g.code)) ?? ""])));
+    setRead(r);
   };
+  const plan = (read?.groups ?? []).map((g) => {
+    const bankId = chosen[g.key] ?? "", { fresh, known } = bankId ? newLines(g.lines, bankId, transactions) : { fresh: [], known: 0 };
+    return { g, bankId, fresh, known, blocked: !!g.check && !g.check.ok };
+  });
+  const adding = plan.filter((p) => p.bankId && !p.blocked).reduce((n, p) => n + p.fresh.length, 0);
   const add = () => {
     if (!read) return;
-    for (const t of read.fresh) store.put("bank_transactions", t as BankTransaction);
-    toast(`${plural(read.fresh.length, "ligne ajoutée", "lignes ajoutées")}`); setRead(null);
+    for (const p of plan) if (p.bankId && !p.blocked) for (const l of p.fresh)
+      store.put("bank_transactions", { bank_account_id: p.bankId, posted_on: l.posted_on, seq: l.seq, description: l.description, amount: l.amount, balance: l.balance,
+        interest: l.interest, capital: l.capital, entry_id: null, ignored_at: null, file: read.file, note: null } as BankTransaction);
+    toast(plural(adding, "ligne ajoutée", "lignes ajoutées")); setRead(null);
   };
+  const where = (g: Group, i: number) => { const l = g.check!.section.lines[i]; return l ? `Le ${l.date}, « ${l.description} »` : "Au solde final"; };
   return (
     <div className="card col" style={{ gap: 8 }}>
       <div className="row"><FileUp /><b className="grow">Importer un relevé</b></div>
-      <p className="small muted">Le fichier CSV de Desjardins (AccèsD, relevé du compte), lu ici, dans le navigateur. Les lignes déjà là ne sont pas ajoutées deux fois.</p>
-      <Field label="Fichier CSV"><input type="file" accept=".csv,text/csv" className="input" onChange={(e) => void pick(e.target.files?.[0])} /></Field>
+      <p className="small muted">Le CSV de Desjardins est lu ici, dans le navigateur, même hors ligne. Un PDF est lu par Claude (le fichier passe par
+        l'API d'Anthropic et n'est pas gardé), puis l'app vérifie que les soldes se suivent du solde reporté au solde final avant de proposer quoi que ce soit.
+        Les lignes déjà là ne sont pas ajoutées deux fois.</p>
+      <Field label="Relevé (CSV ou PDF)"><input type="file" accept=".csv,text/csv,.pdf,application/pdf" className="input" disabled={busy} onChange={(e) => void pick(e.target.files?.[0])} /></Field>
+      {busy && <span className="small muted" role="status">Claude lit le relevé… (une minute environ)</span>}
+      {error && <span className="small" style={{ color: "var(--danger)" }}>{error}</span>}
       {read && <>
-        <span className="small">{plural(read.fresh.length, "nouvelle ligne", "nouvelles lignes")} · {plural(read.known, "déjà là", "déjà là")}{read.skipped ? ` · ${plural(read.skipped, "ligne illisible", "lignes illisibles")}` : ""}</span>
-        {[...read.unknown].map(([code, n]) => <span key={code} className="small" style={{ color: "var(--warn)" }}>Compte {code} inconnu : {plural(n, "ligne laissée", "lignes laissées")} de côté.</span>)}
-        <button className="btn primary" disabled={!read.fresh.length} onClick={add}>Ajouter {plural(read.fresh.length, "ligne")}</button>
+        {!read.groups.length && <span className="small">Aucune ligne trouvée dans ce relevé.</span>}
+        {plan.map(({ g, bankId, fresh, known, blocked }) => (
+          <div key={g.key} className="col" style={{ gap: 4, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
+            <Field label={`Compte ${g.code}${g.title ? ` · ${g.title}` : ""}`}>
+              <select className="input" value={bankId} onChange={(e) => setChosen({ ...chosen, [g.key]: e.target.value })}>
+                <option value="">Ne pas importer</option>
+                {banks.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.label}</option>)}
+              </select>
+            </Field>
+            <span className="small">{plural(g.lines.length, "ligne")}{bankId ? ` · ${plural(fresh.length, "nouvelle", "nouvelles")} · ${known} déjà là` : ""}</span>
+            {g.check?.ok && <span className="small muted">{g.check.unchecked ? "Pas de solde reporté : les soldes se suivent à partir de la première ligne, jusqu'au solde final." : "Les soldes se suivent, du solde reporté au solde final."}</span>}
+            {g.check && [...g.check.breaks, ...(g.check.closing ? [g.check.closing] : [])].slice(0, 6).map((b) => (
+              <span key={b.index} className="small" style={{ color: "var(--danger)" }}>{where(g, b.index)} : solde attendu {money(b.expected)}, imprimé {money(b.printed)}.</span>
+            ))}
+            {g.check && g.check.outside.slice(0, 4).map((i) => <span key={`o${i}`} className="small" style={{ color: "var(--danger)" }}>{where(g, i)} : date hors de la période du relevé.</span>)}
+            {blocked && <span className="small" style={{ color: "var(--warn)" }}>Cette section ne sera pas ajoutée : une ligne a été mal lue, ou manque. Réessaie, ou importe le CSV de ces jours.</span>}
+          </div>
+        ))}
+        {read.notes.map((n, i) => <span key={i} className="small" style={{ color: "var(--warn)" }}>Claude : {n}</span>)}
+        {!!read.skipped && <span className="small">{plural(read.skipped, "ligne illisible", "lignes illisibles")}</span>}
+        <button className="btn primary" disabled={!adding} onClick={add}>Ajouter {plural(adding, "ligne")}</button>
       </>}
     </div>
   );

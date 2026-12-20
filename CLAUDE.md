@@ -57,7 +57,7 @@ supabase/
     tools*.ts, registry.ts  les outils de Claude (MCP + interphone)
     trips.ts              les chiffres des trajets (écran « Mes trajets » et outil trajets)
     backup.ts             la sauvegarde chiffrée (app) ; scripts/backup-open.mjs l'ouvre sur un ordinateur
-    bank.ts               la banque de l'immeuble : CSV Desjardins, règles, brouillon d'écriture
+    bank.ts               la banque de l'immeuble : CSV Desjardins, PDF lu par Claude et chaîne des soldes, règles, brouillon d'écriture
     ledger.ts             l'immeuble : règles d'une écriture (comme private.v_journal_entry), répartition au cent, rapports
     risks.ts, tools-risks.ts  le moteur des risques de la famille et ses outils (adultes seulement, docs/RISKS.md)
     risk-var.ts           les risques en dollars (perte attendue, VaR, CVaR) : app (Web Worker) et outils
@@ -66,7 +66,7 @@ supabase/
     schedule.ts           rythmes des tâches (même règle que private.chore_matches en SQL)
     tmdb.ts, watch*.ts, tools-watch.ts  films et séries (fiches TMDB, où les voir, saisons)
     letterboxd.ts         lecture d'un profil Letterboxd public (journal RSS, liste à voir), sans API
-  functions/mcp|intercom|gcal-sync|notify|location|poster|watch/   les sept points d'entrée
+  functions/mcp|intercom|gcal-sync|notify|location|poster|watch|bank-pdf/   les huit points d'entrée
   seed/family.example.sql le modèle des données de la famille
 scripts/                  tests de base, vérification des fonctions, icônes
 tests/                    tests (vitest)
@@ -88,7 +88,7 @@ docs/                     la documentation
   Postgres donne `execute` à tout le monde par défaut.
 - Une colonne dont la valeur par défaut appelle une fonction de `private` (ex. `chores.start_date`) exige que
   `authenticated` puisse exécuter cette fonction.
-- Les sept `deno.json` des fonctions sont identiques : les garder en phase, et en phase avec les versions de `package.json`.
+- Les huit `deno.json` des fonctions sont identiques : les garder en phase, et en phase avec les versions de `package.json`.
 - Les fonctions sont déployées avec `verify_jwt = false` et vérifient elles-mêmes l'appelant (`_shared/http.ts`).
 - Créer un formateur `Intl` (ou appeler `toLocaleDateString`/`toLocaleTimeString` avec des options) est lent : le kiosque
   en faisait des milliers par rendu, ce qui figeait les balayages sur tablette. Pour les dates et heures affichées en

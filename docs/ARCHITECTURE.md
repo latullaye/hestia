@@ -17,9 +17,10 @@
                               │   location   position d'OwnTracks pendant « Je rentre »
                               │   poster     l'affiche de la télé dans Google Photos
                               │   watch      films et séries : recherche et fiches TMDB, où les voir
+                              │   bank-pdf   un relevé PDF de l'immeuble → Claude le recopie (l'app vérifie les soldes)
                               └ pg_cron + pg_net (horaires, appels base → fonctions)
                                          │
-                                         └──► API Anthropic (interphone) · TMDB (films) · services push · Open-Meteo, itinéraires
+                                         └──► API Anthropic (interphone, relevés PDF) · TMDB (films) · services push · Open-Meteo, itinéraires
                                               OpenStreetMap et ses tuiles (depuis l'app)
 ```
 
