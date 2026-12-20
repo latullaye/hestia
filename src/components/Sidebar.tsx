@@ -63,5 +63,5 @@ export function Sidebar({ badge }: { badge: number }) {
 // The screen of the books an address belongs to (an entry belongs to the journal)
 const booksSection = (pathname: string) => {
   const s = pathname.split("/")[2];
-  return !s ? "/immeuble" : s === "ecriture" ? "/immeuble/journal" : `/immeuble/${s}`;
+  return !s ? "/immeuble" : s === "ecriture" || s === "saisie" ? "/immeuble/journal" : `/immeuble/${s}`;
 };

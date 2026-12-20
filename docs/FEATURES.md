@@ -405,11 +405,26 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   `_shared/ledger.ts`).
 - **Balance** (Immeuble › Balance) : les soldes au 31 décembre (les résultats des années passées calculés) ou les
   mouvements de l'année, équilibrée ou non ; chaque montant mène au grand livre.
-- **Une écriture** (`#/immeuble/ecriture/…`) : ses lignes, une colonne par logement pour la répartition, et ce qui s'y
-  rattache (lignes de relevé, factures, paiements, corrections).
+- **Une écriture** (`#/immeuble/ecriture/…`) : ses lignes, une colonne par logement pour la répartition (et la clé dont
+  elle vient), et ce qui s'y rattache (lignes de relevé, factures, paiements, corrections). Boutons : Modifier (exercice
+  ouvert), Corriger ou Contrepasser (exercice fermé), Copier, Supprimer (une saisie sans relevé ni facture). Une écriture
+  de facture se modifie avec la facture.
+- **Saisir une écriture** (Journal › Nouvelle écriture, `#/immeuble/saisie`) : autant de lignes qu'il faut, débit ou
+  crédit, un mémo ; chaque ligne de revenu ou de dépense se répartit entre les logements : tous, les loués, une clé, un
+  seul logement, ou à la main en pourcentages ou en montants (au cent, `allocate`). L'écart s'affiche et une nouvelle
+  ligne le reprend ; les règles de la base sont vérifiées pendant la saisie (`checkEntry`). Corriger une écriture d'un
+  exercice fermé passe deux écritures datées du jour : sa contrepassation et la bonne, qui renvoient à l'originale
+  (`src/lib/entry-form.ts`).
+- **Partager une ligne de banque** (Banque › Autrement › « Partager entre plusieurs comptes ») : l'éditeur s'ouvre avec la
+  ligne du compte bancaire telle que le relevé la donne, et le montant se partage entre autant de comptes qu'il faut ;
+  la ligne de relevé est classée avec l'écriture.
+- **Clés de répartition** (Immeuble › Aperçu) : une façon de partager gardée sous un nom (Superficie, Chauffage…), à partir
+  de parts par logement (pi², radiateurs, ou des pourcentages). Offertes partout où un montant se répartit : saisie,
+  règles de banque, factures. Une écriture garde ses pourcentages et le nom de sa clé : modifier une clé ne change pas
+  le passé.
 - La démo (`?demo`) a un petit immeuble fictif, avec un écart pour montrer à quoi il ressemble, et quelques lignes de
   banque à classer, deux locataires et leurs baux, deux fournisseurs (une facture payée depuis le relevé, une à payer
-  dont le retrait attend dans Banque), des travaux, une catégorie de DPA, deux taux, un dossier au TAL, une évaluation municipale et un loyer économique.
+  dont le retrait attend dans Banque), des travaux, une catégorie de DPA, deux taux, un dossier au TAL, une évaluation municipale, un loyer économique et une clé « Superficie » dont se sert la règle du gaz.
 
 ## Kiosque
 

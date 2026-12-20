@@ -30,6 +30,9 @@ export const booksPath = {
   bill: (id: string) => `/immeuble/factures${query({ facture: id })}`,
   report: (annee: number) => `/immeuble/rapports${query({ annee })}`,
   balance: (o: { annee?: number; au?: string }) => `/immeuble/balance${query(o)}`,
+  // The entry editor: a new entry, one changed (de), corrected in a closed period (corrige), copied (copie), or the
+  // entry of a bank line, shared between several accounts (ligne)
+  edit: (o: { de?: string; corrige?: string; copie?: string; ligne?: string } = {}) => `/immeuble/saisie${query(o)}`,
 };
 
 // ---------- The tabs (computer) ----------

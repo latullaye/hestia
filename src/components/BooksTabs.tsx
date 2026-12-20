@@ -22,6 +22,12 @@ function useTitle() {
       const e = entries.find((x) => x.id === id);
       return e ? `${e.entry_date} · ${e.description}` : "Écriture";
     }
+    if (section === "saisie") {
+      const e = entries.find((x) => x.id === (q.get("de") ?? q.get("corrige") ?? q.get("copie")));
+      const what = q.get("de") ? "Modifier" : q.get("corrige") ? "Corriger" : q.get("copie") ? "Copie" : q.get("ligne") ? "Partager" : "Nouvelle écriture";
+      const t = q.get("ligne") ? transactions.find((x) => x.id === q.get("ligne")) : undefined;
+      return [what, e?.description ?? t?.description].filter(Boolean).join(" · ");
+    }
     if (section === "banque" && q.get("ligne")) {
       const t = transactions.find((x) => x.id === q.get("ligne"));
       return t ? `Relevé · ${t.posted_on}` : "Banque";

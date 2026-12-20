@@ -8,6 +8,7 @@ import { type BankRule, type BankTransaction, type RuleAllocation, type RuleTemp
 import { checkEntry, type JournalEntry } from "@shared/ledger.ts";
 import { tenantFor } from "@shared/rent.ts";
 import { type Bill, billState, paymentEntry, supplierFor } from "@shared/bills.ts";
+import { AllocationPicker } from "../components/AllocationPicker";
 import { Empty, Field, Segmented, Sheet, toast } from "../components/ui";
 import { readPdf } from "../lib/bank-pdf";
 import { Drill, booksPath } from "../lib/books-nav";
@@ -24,15 +25,15 @@ function useBooks(buildingId: string) {
   const transactions = useTable("bank_transactions"), rules = useTable("bank_rules").filter((r) => r.building_id === buildingId);
   const entries = useTable("journal_entries"), leases = useTable("leases"), tenants = useTable("tenants");
   const suppliers = useTable("suppliers").filter((s) => s.building_id === buildingId), bills = useTable("bills").filter((b) => b.building_id === buildingId);
-  const payments = useTable("bill_payments");
-  return { banks, accounts, units, periods, transactions, rules, entries, leases, tenants, suppliers, bills, payments };
+  const payments = useTable("bill_payments"), keys = useTable("allocation_keys");
+  return { banks, accounts, units, periods, transactions, rules, entries, leases, tenants, suppliers, bills, payments, keys };
 }
 
 // The draft a line gets: from its rule, or from a template given by hand; with why it would be refused, if it would
 function draftFor(tx: BankTransaction, template: RuleTemplate | null, books: ReturnType<typeof useBooks>) {
   const bank = books.banks.find((b) => b.id === tx.bank_account_id);
   if (!bank || !template) return null;
-  const d = draftEntry(tx, template, { bank, banks: books.banks, accounts: books.accounts, units: books.units, transactions: books.transactions, leases: books.leases });
+  const d = draftEntry(tx, template, { bank, banks: books.banks, accounts: books.accounts, units: books.units, transactions: books.transactions, leases: books.leases, keys: books.keys });
   if ("error" in d) return { error: d.error };
   const why = checkEntry(d.entry, { accounts: new Map(books.accounts.map((a) => [a.id, a])), units: books.units, periods: books.periods });
   return why ? { error: why } : d;
@@ -113,7 +114,7 @@ function Line({ tx, books, marked, onOpen }: { tx: BankTransaction; books: Retur
         {tx.ignored_at && <span className="grow small muted">Mise de côté{tx.note ? ` : ${tx.note}` : ""}</span>}
         {!tx.entry_id && !tx.ignored_at && (
           <span className="grow small" style={{ color: draft && "error" in draft ? "var(--danger)" : undefined }}>
-            {!rule ? <span className="muted">{bill ? `Facture de ${books.suppliers.find((s) => s.id === bill.supplier_id)?.name ?? "?"} à payer : Autrement` : "Aucune règle"}</span> : draft && "error" in draft ? draft.error : `${rule.name} : ${describeTemplate(rule.template, books.accounts)}`}
+            {!rule ? <span className="muted">{bill ? `Facture de ${books.suppliers.find((s) => s.id === bill.supplier_id)?.name ?? "?"} à payer : Autrement` : "Aucune règle"}</span> : draft && "error" in draft ? draft.error : `${rule.name} : ${describeTemplate(rule.template, books.accounts, books.keys)}`}
           </span>
         )}
         {!tx.entry_id && !tx.ignored_at && draft && !("error" in draft) && <button className="btn small primary" onClick={() => { record(draft); toast("Classée"); }}>Classer</button>}
@@ -123,7 +124,7 @@ function Line({ tx, books, marked, onOpen }: { tx: BankTransaction; books: Retur
   );
 }
 
-type Hand = { account: string; allocation: "all" | "rented" | string; bill?: string }; // a unit's code for one unit
+type Hand = { account: string; allocation: RuleAllocation; unit?: string; bill?: string }; // unit: whose rent
 const RENT = "__rent"; // the "account" choice for a unit's rent (kind "rent": receivable, and prepaid for what is over)
 const BILL = "__bill"; // the "account" choice for a supplier's bill being paid (_shared/bills.ts)
 
@@ -151,10 +152,9 @@ function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: Ret
   const [rule, setRule] = useState<{ on: boolean; pattern: string }>({ on: false, pattern: tx.description });
   const [note, setNote] = useState(tx.note ?? "");
   const acc = books.accounts.find((a) => a.code === hand.account);
-  const allocation: RuleAllocation = hand.allocation === "all" || hand.allocation === "rented" ? hand.allocation : [{ unit: hand.allocation, percent: 100 }];
-  const rentUnit = hand.account === RENT ? (units.find((u) => u.code === hand.allocation) ?? units.find((u) => !u.owner_occupied)) : undefined;
+  const rentUnit = hand.account === RENT ? (units.find((u) => u.code === hand.unit) ?? units.find((u) => !u.owner_occupied)) : undefined;
   const template: RuleTemplate = hand.account === RENT ? { kind: "rent", unit: rentUnit?.code ?? "" }
-    : acc?.allocatable ? { account: hand.account, allocation } : { account: hand.account };
+    : acc?.allocatable ? { account: hand.account, allocation: hand.allocation } : { account: hand.account };
   const draft = hand.account === BILL ? billDraft() : draftFor(tx, template, books);
   function billDraft() {
     if (!paying) return { error: "Choisis la facture." };
@@ -213,17 +213,17 @@ function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: Ret
           {tx.amount > 0 && <option value={RENT}>Loyer d'un logement (avec trop-perçu)</option>}
           {tx.amount < 0 && openBills.length > 0 && <option value={BILL}>Paiement d'une facture</option>}
           {choices.map((a) => <option key={a.id} value={a.code}>{a.code} {a.name}</option>)}</select></Field>
-        {hand.account === RENT && <Field label="Logement"><select className="input" value={rentUnit?.code ?? ""} onChange={(e) => setHand({ ...hand, allocation: e.target.value })}>
+        {hand.account === RENT && <Field label="Logement"><select className="input" value={rentUnit?.code ?? ""} onChange={(e) => setHand({ ...hand, unit: e.target.value })}>
           {units.filter((u) => !u.owner_occupied).map((u) => <option key={u.id} value={u.code}>{u.code}</option>)}</select></Field>}
         {hand.account === BILL && <Field label="Facture"><select className="input" value={paying?.id ?? ""} onChange={(e) => setHand({ ...hand, bill: e.target.value })}>
           {openBills.map((b) => <option key={b.id} value={b.id}>{supplierName(b)}{b.number ? ` ${b.number}` : ""} · {b.issued_on} · reste {money(billState(b, books.payments).left)}</option>)}</select></Field>}
         {hand.account === BILL && paying && Math.abs(billState(paying, books.payments).left + tx.amount) > 0.004 && <p className="small muted">Le retrait ne paie pas exactement ce qui reste : la facture restera {billState(paying, books.payments).left + tx.amount > 0 ? "payée en partie" : "payée en trop"}.</p>}
-        {hand.account !== RENT && hand.account !== BILL && acc?.allocatable && <Field label="Répartition"><select className="input" value={hand.allocation} onChange={(e) => setHand({ ...hand, allocation: e.target.value })}>
-          <option value="all">Entre tous les logements</option><option value="rented">Entre les logements loués</option>
-          {units.map((u) => <option key={u.id} value={u.code}>Seulement {u.code}{u.owner_occupied ? " (la famille)" : ""}</option>)}</select></Field>}
+        {hand.account !== RENT && hand.account !== BILL && acc?.allocatable && <AllocationPicker value={hand.allocation} onChange={(a) => setHand({ ...hand, allocation: a as RuleAllocation })}
+          units={units} keys={books.keys} buildingId={bank.building_id} amount={Math.abs(tx.amount)} noAmounts />}
         {draft && "error" in draft && <p className="small" style={{ color: "var(--danger)" }}>{draft.error}</p>}
         {hand.account !== BILL && <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={rule.on} onChange={(e) => setRule({ ...rule, on: e.target.checked })} /><span>Faire de même la prochaine fois</span></label>}
         {rule.on && hand.account !== BILL && <Field label="Quand la description contient" hint="Les majuscules ne comptent pas. Une règle plus précise passe avant."><input className="input" value={rule.pattern} onChange={(e) => setRule({ ...rule, pattern: e.target.value })} /></Field>}
+        <p className="small"><Drill to={booksPath.edit({ ligne: tx.id })}>Partager entre plusieurs comptes, ou saisir l'écriture à la main</Drill></p>
         <Field label="Note (si mise de côté)"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex. virement entre mes comptes" /></Field>
       </>}
     </Sheet>

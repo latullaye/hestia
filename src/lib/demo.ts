@@ -2,7 +2,7 @@
 // Nothing here is real, and nothing is sent anywhere.
 import { addDays, instant, partsIn } from "@shared/time.ts";
 import { scoreAll, totals } from "@shared/risks.ts";
-import { allocate, equalShares } from "@shared/ledger.ts";
+import { allocate, equalShares, sharesFromWeights } from "@shared/ledger.ts";
 import { computeTotals } from "@shared/bills.ts";
 import type { Found } from "@shared/tmdb.ts";
 import type { Tables } from "./types";
@@ -250,7 +250,8 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     ({ id: `a-${code}`, code, name, kind, parent_id: null, allocatable, active: true, note: null, ...sync });
   const ledger_accounts = [acc("1110", "Encaisse", "actif"), acc("1310", "Bâtiment", "actif"), acc("2300", "Hypothèque", "passif"),
     acc("3100", "Mise de fonds", "capitaux"), acc("1210", "Loyers à recevoir", "actif", true), acc("2210", "Loyers payés d'avance", "passif", true), acc("4100", "Loyers", "revenu", true), acc("5400", "Entretien et réparations", "depense", true), acc("5600", "Taxes municipales", "depense", true),
-    acc("1360", "Améliorations", "actif"), acc("2100", "Comptes fournisseurs", "passif"), acc("3220", "Contributions conjointes", "capitaux"), acc("5100", "Intérêts hypothécaires", "depense", true)];
+    acc("1360", "Améliorations", "actif"), acc("2100", "Comptes fournisseurs", "passif"), acc("3220", "Contributions conjointes", "capitaux"), acc("5100", "Intérêts hypothécaires", "depense", true),
+    acc("5200", "Chauffage et électricité", "depense", true)];
   let k = 0;
   const entry = (entry_date: string, description: string, lines: Tables["journal_entries"]["lines"], source = "import") =>
     ({ id: `je-${++k}`, building_id: b, entry_date, description, source, source_ref: null, lines, reverses_id: null, note: null, ...sync });
@@ -291,10 +292,12 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     line("2025-12-01", "Dépôt des loyers de décembre", 2_300, "je-13"),
     line("2026-01-05", "Quincaillerie du coin", -86.23), line("2026-01-06", "Virement Interac loyer 101", 1_200), line("2026-01-09", "Frais de service", -6.95),
     line("2026-01-03", "Virement Interac N. GAGNON", 1_150), line("2026-12-10", "Paiement PLOMBERIE QUARTIER", -396.66),
+    line("2026-12-12", "ENERGIR GAZ NATUREL", -412.3),
   ];
   const bank_rules = [
     { id: "br-1", building_id: b, name: "Loyer 101", pattern: "LOYER 101", match: "contains" as const, template: { kind: "rent" as const, unit: "101" }, priority: 10, active: true, note: null, ...sync },
     { id: "br-2", building_id: b, name: "Quincaillerie", pattern: "QUINCAILLERIE", match: "contains" as const, template: { account: "5400", allocation: "rented" as const }, priority: 30, active: true, note: null, ...sync },
+    { id: "br-3", building_id: b, name: "Gaz", pattern: "ENERGIR", match: "contains" as const, template: { account: "5200", allocation: { key: "ak-1" } }, priority: 30, active: true, note: null, ...sync },
   ];
   // Renting: two tenants, the first renewed in July
   const tenants = [
@@ -324,7 +327,10 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   return { buildings, building_units: units, ledger_accounts, journal_entries, bank_accounts, bank_transactions, bank_rules, tenants, leases,
     suppliers, bills, bill_payments, capital_projects, cca_classes, mortgage_rates, ...demoTal(b),
     property_valuations: [{ id: "pv-1", building_id: b, kind: "municipale" as const, valued_on: "2025-01-01", value: 640_000, source_date: "2023-07-01", appraiser: null, note: null, ...sync }],
-    owner_rents: [{ id: "or-1", building_id: b, unit_id: "u-103", start_date: "2025-01-01", end_date: null, monthly_rent: 1_350, note: null, ...sync }] };
+    owner_rents: [{ id: "or-1", building_id: b, unit_id: "u-103", start_date: "2025-01-01", end_date: null, monthly_rent: 1_350, note: null, ...sync }],
+    // A named key: the heating shared by floor area
+    allocation_keys: [{ id: "ak-1", building_id: b, name: "Superficie", basis: "pi²", sort_order: 0, note: null, ...sync,
+      shares: sharesFromWeights([{ unit_id: "u-101", weight: 950 }, { unit_id: "u-102", weight: 800 }, { unit_id: "u-103", weight: 1_250 }]) }] };
 }
 
 // A rent fixing before the TAL for the 102: the application sent, its proof of notice still to send

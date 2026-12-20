@@ -2,13 +2,16 @@
 // computer, dense, every figure a link to what makes it up (src/lib/books-nav.tsx). The filters live in the address, so
 // that a tab, a link or a window opened apart shows the same thing.
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { type AccountKind, type JournalEntry, type LedgerAccount, accountLedger, amountOf, balanceSheet, cents, dollars, trialBalance } from "@shared/ledger.ts";
-import { Empty, Segmented } from "../components/ui";
+import { Plus } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { type AccountKind, type JournalEntry, type LedgerAccount, checkEntry, inClosedPeriod, accountLedger, amountOf, balanceSheet, cents, dollars, trialBalance } from "@shared/ledger.ts";
+import { Empty, Segmented, confirmDialog, toast } from "../components/ui";
 import { Drill, booksPath } from "../lib/books-nav";
 import { money } from "../lib/building";
 import { plural } from "../lib/domain";
-import { useTable } from "../lib/hooks";
+import { reversed } from "../lib/entry-form";
+import { useHousehold, useTable, useToday } from "../lib/hooks";
+import { store } from "../lib/store";
 
 const SOURCES: Record<string, string> = { manual: "Saisie", bank: "Banque", rent: "Loyer", bill: "Facture", adjustment: "Ajustement", opening: "Ouverture", import: "Reprise" };
 const KINDS: [AccountKind, string][] = [["actif", "Actif"], ["passif", "Passif"], ["capitaux", "Capitaux propres"], ["revenu", "Revenus"], ["depense", "Dépenses"]];
@@ -53,6 +56,7 @@ function Period({ years, du, au, onChange }: { years: number[]; du: string; au: 
 
 // ---------- Journal ----------
 export function JournalView({ buildingId }: { buildingId: string }) {
+  const navigate = useNavigate();
   const entries = useTable("journal_entries"), accounts = useTable("ledger_accounts"), years = useYears(buildingId);
   const p = useParam(), du = p.get("du"), au = p.get("au"), source = p.get("source"), q = p.get("q"), compte = p.get("compte");
   const [limit, setLimit] = useState(300);
@@ -75,6 +79,7 @@ export function JournalView({ buildingId }: { buildingId: string }) {
         <label className="filter"><span>Origine</span><select className="input" value={source} onChange={(e) => p.set({ source: e.target.value })}>
           <option value="">Toutes</option>{Object.entries(SOURCES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="filter grow"><span>Chercher</span><input className="input" value={q} placeholder="Mots, ou un montant (1262,53)" onChange={(e) => p.set({ q: e.target.value })} /></label>
+        <button className="btn primary" onClick={() => navigate(booksPath.edit())}><Plus />Nouvelle écriture</button>
       </div>
       <p className="tiny muted">{plural(list.length, "écriture")}</p>
       <div className="card flush scroll-x">
@@ -228,6 +233,7 @@ export function TrialView({ buildingId }: { buildingId: string }) {
 export function EntryView({ id }: { id: string }) {
   const entries = useTable("journal_entries"), accounts = useTable("ledger_accounts"), allUnits = useTable("building_units");
   const transactions = useTable("bank_transactions"), banks = useTable("bank_accounts"), payments = useTable("bill_payments"), bills = useTable("bills"), suppliers = useTable("suppliers");
+  const keys = useTable("allocation_keys"), periods = useTable("fiscal_periods"), navigate = useNavigate(), { tz } = useHousehold(), today = useToday(tz);
   const e = entries.find((x) => x.id === id);
   if (!e) return <Empty>Cette écriture n'est pas sur cet appareil (supprimée, ou pas encore reçue).</Empty>;
   const units = allUnits.filter((u) => u.building_id === e.building_id).sort((a, b) => a.sort_order - b.sort_order);
@@ -237,15 +243,42 @@ export function EntryView({ id }: { id: string }) {
   const supplierOf = (billId: string) => { const b = bills.find((x) => x.id === billId); return b ? `${suppliers.find((s) => s.id === b.supplier_id)?.name ?? "?"}${b.number ? ` n° ${b.number}` : ""} du ${b.issued_on}` : "Facture"; };
   const bankLines = transactions.filter((t) => t.entry_id === id);
   const paid = payments.filter((x) => x.entry_id === id), accrued = bills.filter((b) => b.entry_id === id);
-  const reversed = entries.filter((x) => x.reverses_id === id), original = e.reverses_id ? entries.find((x) => x.id === e.reverses_id) : undefined;
+  const reversedBy = entries.filter((x) => x.reverses_id === id), original = e.reverses_id ? entries.find((x) => x.id === e.reverses_id) : undefined;
   const d = dollars(e.lines.reduce((s, l) => s + cents(l.debit || 0), 0)), c = dollars(e.lines.reduce((s, l) => s + cents(l.credit || 0), 0));
   const brique = e.source_ref?.match(/^brique:(\d+)$/)?.[1];
+  const closed = inClosedPeriod(e.entry_date, periods), billOf = paid[0]?.bill_id ?? accrued[0]?.id;
+  // Undoing an entry of a closed year: its reversal, dated today
+  const reverse = async () => {
+    const back = { building_id: e.building_id, entry_date: today, description: `Contrepassation : ${e.description}`, source: "adjustment", source_ref: null,
+      lines: reversed(e.lines), reverses_id: e.id, note: `Annule l'écriture du ${e.entry_date}` };
+    const why = checkEntry(back, { accounts: new Map(accounts.map((a) => [a.id, a])), units: allUnits, periods });
+    if (why) { toast(why); return; }
+    if (!await confirmDialog({ title: "Contrepasser cette écriture ?", ok: "Contrepasser", changes: [{ label: "Écriture", to: `${back.description}, au ${today}` }],
+      note: "L'écriture reste dans son exercice ; la contrepassation l'annule à la date d'aujourd'hui." })) return;
+    navigate(booksPath.entry(store.put("journal_entries", back as JournalEntry).id));
+  };
+  const remove = async () => {
+    if (!await confirmDialog({ title: "Supprimer cette écriture ?", ok: "Supprimer", danger: true, changes: [{ label: "Écriture", from: `${e.entry_date} · ${e.description}`, to: "Supprimée" }],
+      note: "Elle reste au journal des modifications ; ses lignes ne comptent plus." })) return;
+    store.remove("journal_entries", e.id); toast("Écriture supprimée");
+    navigate("/immeuble/journal", { replace: true });
+  };
   return (
     <>
       <div className="card col" style={{ gap: 4 }}>
         <h2>{e.description || "(sans description)"}</h2>
-        <span className="small muted">{e.entry_date} · {SOURCES[e.source] ?? e.source}{brique ? ` · écriture n° ${brique} de Brique` : ""}</span>
+        <span className="small muted">{e.entry_date} · {SOURCES[e.source] ?? e.source}{brique ? ` · écriture n° ${brique} de Brique` : ""}{closed ? " · exercice fermé" : ""}</span>
         {e.note && <span className="small">{e.note}</span>}
+        <div className="row wrap" style={{ gap: 8, marginTop: 6 }}>
+          {billOf ? <button className="btn small" onClick={() => navigate(booksPath.bill(billOf))}>Modifier avec la facture</button>
+            : closed ? <>
+                <button className="btn small" onClick={() => navigate(booksPath.edit({ corrige: e.id }))}>Corriger</button>
+                {!reversedBy.length && <button className="btn small" onClick={() => void reverse()}>Contrepasser</button>}
+              </>
+            : <button className="btn small" onClick={() => navigate(booksPath.edit({ de: e.id }))}>Modifier</button>}
+          <button className="btn small" onClick={() => navigate(booksPath.edit({ copie: e.id }))}>Copier</button>
+          {!closed && !billOf && !bankLines.length && !reversedBy.length && <button className="btn small danger" onClick={() => void remove()}>Supprimer</button>}
+        </div>
       </div>
       <div className="card flush scroll-x">
         <table className="dense">
@@ -256,7 +289,7 @@ export function EntryView({ id }: { id: string }) {
               return (
                 <tr key={k}>
                   <td className="left">{a ? <Drill to={booksPath.ledger({ compte: a.code, ...year })}>{a.code} {a.name}</Drill> : "?"}</td>
-                  <td className="left wrap muted">{l.memo}</td>
+                  <td className="left wrap muted">{l.memo}{l.key_id && <span className="tag" style={{ marginLeft: l.memo ? 6 : 0 }}>Clé {keys.find((k) => k.id === l.key_id)?.name ?? "retirée"}</span>}</td>
                   <td>{num(l.debit)}</td><td>{num(l.credit)}</td>
                   {shown.map((u) => {
                     const al = l.allocation?.find((x) => x.unit_id === u.id);
@@ -269,7 +302,7 @@ export function EntryView({ id }: { id: string }) {
           <tfoot><tr className="sum"><td className="left" colSpan={2}>{d === c ? "Équilibrée" : "Déséquilibrée"}</td><td>{money(d)}</td><td>{money(c)}</td>{shown.map((u) => <td key={u.id} />)}</tr></tfoot>
         </table>
       </div>
-      {!!(bankLines.length || paid.length || accrued.length || original || reversed.length) && (
+      {!!(bankLines.length || paid.length || accrued.length || original || reversedBy.length) && (
         <>
           <div className="section-title"><h2>D'où elle vient, ce qui s'y rattache</h2></div>
           <div className="card flush list">
@@ -294,7 +327,7 @@ export function EntryView({ id }: { id: string }) {
             ))}
             {original && <div className="row" style={{ gap: 10 }}><span className="small muted" style={{ minWidth: 120 }}>Corrige</span>
               <span className="grow"><Drill to={booksPath.entry(original.id)}>{original.entry_date} · {original.description}</Drill></span></div>}
-            {reversed.map((x) => <div key={x.id} className="row" style={{ gap: 10 }}><span className="small muted" style={{ minWidth: 120 }}>Corrigée par</span>
+            {reversedBy.map((x) => <div key={x.id} className="row" style={{ gap: 10 }}><span className="small muted" style={{ minWidth: 120 }}>Corrigée par</span>
               <span className="grow"><Drill to={booksPath.entry(x.id)}>{x.entry_date} · {x.description}</Drill></span></div>)}
           </div>
         </>

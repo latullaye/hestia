@@ -925,6 +925,24 @@ table.dense tfoot tr.sum td { border-top: 2px solid var(--line); font-weight: 70
 .filter .input { min-width: 150px; font-weight: 400; color: var(--ink); }
 .filter.grow .input { width: 100%; }
 .marked { background: var(--accent-soft); border-radius: 8px; }
+.entry-lines { display: flex; flex-direction: column; gap: 6px; }
+.entry-line { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(120px, 2fr) 120px 120px 44px; gap: 6px; align-items: center; }
+.entry-line .r { text-align: right; }
+.entry-line.head { font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+.entry-line.foot { border-top: 1px solid var(--line); padding-top: 8px; }
+.entry-line.foot > .btn { justify-self: start; }
+.entry-head { display: grid; grid-template-columns: 200px 1fr; gap: 10px; }
+.entry-line-wrap { display: flex; flex-direction: column; gap: 4px; }
+.entry-split { padding: 0 0 6px 12px; border-left: 2px solid var(--line); margin-left: 6px; }
+@media (max-width: 719px) {
+  .entry-line { grid-template-columns: 1fr 1fr 44px; }
+  .entry-line > select, .entry-line > input:nth-child(2), .entry-line.foot > :first-child { grid-column: 1 / -1; }
+  .entry-line.head, .entry-line.foot > span:nth-child(2) { display: none; }
+  .entry-head { grid-template-columns: 1fr; }
+  .entry-line-wrap { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+}
+.by-hand { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px 10px; }
+.by-hand .input { min-width: 0; text-align: right; }
 .book-tabs { display: none; }
 @media (min-width: 1024px) {
   .books .books-seg { display: none; } /* the sidebar lists the screens of the books */

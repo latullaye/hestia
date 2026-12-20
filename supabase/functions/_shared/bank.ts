@@ -1,7 +1,7 @@
 // The bank: reading Desjardins' CSV statements, and turning a statement line into an entry by the first rule that
 // matches. Pure (the app, offline, and later Claude's tools). Tables: supabase/migrations/20261220190000_books_bank.sql.
 // A rule only drafts: the entry is checked (checkEntry) and shown before anything is written.
-import { type BuildingUnit, type JournalEntry, type LedgerAccount, type Share, allocate, cents, dollars, equalShares } from "./ledger.ts";
+import { type AllocationKey, type BuildingUnit, type JournalEntry, type LedgerAccount, type Share, allocate, cents, dollars, equalShares } from "./ledger.ts";
 import { type Lease, RENT_ACCOUNTS, leaseOn, splitRentPayment } from "./rent.ts";
 
 export type BankAccountKind = "courant" | "pret" | "parts";
@@ -11,8 +11,9 @@ export type BankTransaction = {
   balance: number | null; interest: number | null; capital: number | null; entry_id: string | null; ignored_at: string | null;
   file: string | null; note: string | null; deleted_at?: string | null;
 };
-// "all": every unit of the building, equal shares; "rented": those the family does not live in; or explicit shares by unit code
-export type RuleAllocation = "all" | "rented" | { unit: string; percent: number }[];
+// "all": every unit of the building, equal shares; "rented": those the family does not live in; a named key (its id,
+// read when the entry is drafted); or explicit shares by unit code
+export type RuleAllocation = "all" | "rented" | { key: string } | { unit: string; percent: number }[];
 export type RuleTemplate =
   | { kind?: "account"; account: string; allocation?: RuleAllocation }
   | { kind: "mortgage"; interest: string; capital: string; allocation?: RuleAllocation }
@@ -199,10 +200,14 @@ export function matchRule(description: string, rules: BankRule[]): BankRule | nu
   return null;
 }
 
-export function sharesFor(spec: RuleAllocation | undefined, units: BuildingUnit[], building_id: string): Share[] | string {
+export function sharesFor(spec: RuleAllocation | undefined, units: BuildingUnit[], building_id: string, keys: AllocationKey[] = []): Share[] | string {
   const mine = units.filter((u) => u.building_id === building_id && u.active).sort((a, b) => a.sort_order - b.sort_order);
   if (!spec || spec === "all") return equalShares(mine.map((u) => u.id));
   if (spec === "rented") return equalShares(mine.filter((u) => !u.owner_occupied).map((u) => u.id));
+  if (!Array.isArray(spec)) {
+    const k = keys.find((x) => x.id === spec.key && !x.deleted_at && x.building_id === building_id);
+    return k ? k.shares.map(({ unit_id, percent }) => ({ unit_id, percent })) : "Clé de répartition introuvable (retirée ?).";
+  }
   const out: Share[] = [];
   for (const s of spec) {
     const u = mine.find((x) => x.code.toLowerCase() === s.unit.toLowerCase());
@@ -213,7 +218,7 @@ export function sharesFor(spec: RuleAllocation | undefined, units: BuildingUnit[
 }
 
 export type Draft = { entry: Omit<JournalEntry, "id">; links: string[] };
-type DraftCtx = { bank: BankAccount; banks: BankAccount[]; accounts: LedgerAccount[]; units: BuildingUnit[]; transactions: BankTransaction[]; leases?: Lease[] };
+type DraftCtx = { bank: BankAccount; banks: BankAccount[]; accounts: LedgerAccount[]; units: BuildingUnit[]; transactions: BankTransaction[]; leases?: Lease[]; keys?: AllocationKey[] };
 
 // The entry a line would make with this template: the line's amount between the template's account and the bank's.
 // A mortgage payment takes its interest and capital from the loan's line of the same day, which it records too.
@@ -225,9 +230,9 @@ export function draftEntry(tx: BankTransaction, template: RuleTemplate, ctx: Dra
   const line = (acc: LedgerAccount, value: number, debit: boolean, spec?: RuleAllocation) => {
     const base = { account_id: acc.id, debit: debit ? value : 0, credit: debit ? 0 : value };
     if (!acc.allocatable) return base;
-    const shares = sharesFor(spec, ctx.units, b);
+    const shares = sharesFor(spec, ctx.units, b, ctx.keys);
     if (typeof shares === "string") throw new Error(shares);
-    return { ...base, allocation: allocate(value, shares) };
+    return { ...base, allocation: allocate(value, shares), ...(spec && typeof spec === "object" && !Array.isArray(spec) ? { key_id: spec.key } : {}) };
   };
   const entry = (lines: JournalEntry["lines"]): Omit<JournalEntry, "id"> =>
     ({ building_id: b, entry_date: tx.posted_on, description: tx.description, source: "bank", source_ref: `bank:${tx.id}`, lines, reverses_id: null, note: null });
@@ -266,12 +271,19 @@ export function draftEntry(tx: BankTransaction, template: RuleTemplate, ctx: Dra
 }
 
 // What the rule says, in words: "5500 Entretien, réparti entre tous les logements"
-export function describeTemplate(t: RuleTemplate, accounts: LedgerAccount[]): string {
+export function describeTemplate(t: RuleTemplate, accounts: LedgerAccount[], keys: AllocationKey[] = []): string {
   const name = (code: string) => { const a = accounts.find((x) => x.code === code); return a ? `${a.code} ${a.name}` : code; };
-  const split = (s?: RuleAllocation) => !s || s === "all" ? "entre tous les logements" : s === "rented" ? "entre les logements loués"
-    : s.map((x) => `${x.unit} ${x.percent} %`).join(", ");
+  const split = (s?: RuleAllocation) => describeAllocation(s, keys);
   if (t.kind === "rent") return `Loyer du logement ${t.unit} : ${name(t.account ?? RENT_ACCOUNTS.receivable)} (trop-perçu ${name(t.prepaid ?? RENT_ACCOUNTS.prepaid)})`;
   if (t.kind === "mortgage") return `Hypothèque : intérêts ${name(t.interest)} (${split(t.allocation)}), capital ${name(t.capital)}`;
   const acc = accounts.find((x) => x.code === t.account);
   return acc?.allocatable ? `${name(t.account)}, ${split(t.allocation)}` : name(t.account);
+}
+
+// A way of sharing, in words: "entre tous les logements", "clé Superficie", "A 60 %, B 40 %"
+export function describeAllocation(s: RuleAllocation | undefined, keys: AllocationKey[] = []): string {
+  if (!s || s === "all") return "entre tous les logements";
+  if (s === "rented") return "entre les logements loués";
+  if (!Array.isArray(s)) return `clé ${keys.find((k) => k.id === s.key)?.name ?? "retirée"}`;
+  return s.length === 1 && s[0].percent === 100 ? `seulement ${s[0].unit}` : s.map((x) => `${x.unit} ${x.percent} %`).join(", ");
 }

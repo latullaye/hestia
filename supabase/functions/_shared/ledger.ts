@@ -8,7 +8,9 @@ export type LedgerAccount = { id: string; code: string; name: string; kind: Acco
 export type BuildingUnit = { id: string; building_id: string; code: string; label: string | null; owner_occupied: boolean; sort_order: number; active: boolean };
 export type Share = { unit_id: string; percent: number };
 export type Allocation = Share & { amount: number };
-export type EntryLine = { account_id: string; debit: number; credit: number; memo?: string | null; allocation?: Allocation[] | null };
+// key_id: the named key the allocation was drawn from, when it was (the allocation is a copy: changing the key later
+// does not change the line)
+export type EntryLine = { account_id: string; debit: number; credit: number; memo?: string | null; allocation?: Allocation[] | null; key_id?: string | null };
 export type JournalEntry = {
   id: string; building_id: string; entry_date: string; description: string; source: string; source_ref: string | null;
   lines: EntryLine[]; reverses_id: string | null; note: string | null; deleted_at?: string | null;
@@ -39,6 +41,40 @@ export function equalShares(unitIds: string[]): Share[] {
   const each = Math.floor(1_000_000 / unitIds.length) / 10_000;
   const first = Math.round((100 - each * (unitIds.length - 1)) * 10_000) / 10_000;
   return unitIds.map((unit_id, i) => ({ unit_id, percent: i === 0 ? first : each }));
+}
+
+// Shares drawn from weights (square feet, a count): percents to four decimals adding up to exactly 100, the last
+// ten-thousandths to the largest remainders. Zero or negative weights are left out.
+export function sharesFromWeights(weights: { unit_id: string; weight: number }[]): (Share & { weight: number })[] {
+  const rows = weights.filter((w) => w.weight > 0 && Number.isFinite(w.weight));
+  const sum = rows.reduce((s, w) => s + w.weight, 0);
+  if (!rows.length) return [];
+  const raw = rows.map((w) => (w.weight / sum) * 1_000_000);
+  const base = raw.map((r) => Math.floor(r + 1e-9));
+  let left = 1_000_000 - base.reduce((s, x) => s + x, 0);
+  const order = raw.map((r, i) => ({ i, rem: r - base[i] })).sort((a, b) => b.rem - a.rem || a.i - b.i);
+  for (const o of order) { if (left <= 0) break; base[o.i] += 1; left -= 1; }
+  return rows.map((w, i) => ({ unit_id: w.unit_id, percent: base[i] / 10_000, weight: w.weight }));
+}
+
+// ---------- Allocation keys ----------
+// A named way of sharing a cost between the units (supabase/migrations/20261221090000_books_allocation_keys.sql)
+export type KeyShare = Share & { weight?: number | null };
+export type AllocationKey = { id: string; building_id: string; name: string; shares: KeyShare[]; basis: string | null; sort_order: number; deleted_at?: string | null };
+
+// Why the database would refuse a key (the same words as private.v_allocation_key), or null
+export function checkKey(k: Pick<AllocationKey, "building_id" | "name" | "shares"> & { id?: string; deleted_at?: string | null }, units: BuildingUnit[], keys: AllocationKey[] = []): string | null {
+  if (k.deleted_at) return null;
+  const name = k.name.trim();
+  if (!name || name.length > 60) return "Donne un nom à la clé (60 caractères au plus).";
+  if (keys.some((x) => x.id !== k.id && !x.deleted_at && x.building_id === k.building_id && x.name.trim().toLowerCase() === name.toLowerCase())) return `Une clé s'appelle déjà « ${name} ».`;
+  if (!Array.isArray(k.shares) || !k.shares.length) return "Une clé de répartition nomme au moins un logement.";
+  const mine = new Set(units.filter((u) => u.building_id === k.building_id).map((u) => u.id));
+  if (k.shares.some((s) => !mine.has(s.unit_id) || !(s.percent > 0) || (s.weight != null && !(s.weight > 0)))) return "Clé de répartition invalide (logement de cet immeuble, part positive).";
+  if (new Set(k.shares.map((s) => s.unit_id)).size !== k.shares.length) return "Un logement apparaît deux fois dans la clé.";
+  const pct = k.shares.reduce((s, x) => s + x.percent, 0);
+  if (Math.abs(pct - 100) > 0.01) return `La clé fait ${round4(pct)} %, pas 100 %.`;
+  return null;
 }
 
 export const inClosedPeriod = (date: string, periods: FiscalPeriod[]) =>

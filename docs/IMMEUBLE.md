@@ -42,7 +42,7 @@ document dit ce qui existe, les règles, et ce qui vient.
 | 5 | Fournisseurs, factures (TPS/TVQ), travaux et DPA, hypothèque | Fait |
 | 6 | Dossiers du TAL et leurs échéances (calendrier, notifications) | Fait (calendrier téléchargé ; pas encore de notifications) |
 | 7 | Rapports, analyse, archives téléchargeables, outils de Claude | Fait (outils en lecture seule) |
-| 7b | Poste de travail sur ordinateur : chiffres cliquables et onglets ; éditeur d'écriture et clés de répartition ; pièces PDF | En cours (chiffres et onglets faits) |
+| 7b | Poste de travail sur ordinateur : chiffres cliquables et onglets ; éditeur d'écriture et clés de répartition ; pièces PDF | En cours (chiffres, onglets, éditeur et clés faits) |
 | 8 | Écarts des années passées, fermeture des exercices | À venir |
 
 ## Reprendre les données de Brique
@@ -214,7 +214,23 @@ ce qui le compose (`Drill`, `src/lib/books-nav.tsx`). Chaque détail a son adres
 | `#/immeuble/banque?ligne=<id>` | une ligne de relevé, marquée dans son compte |
 | `#/immeuble/factures?facture=<id>` | une facture, ouverte |
 | `#/immeuble/rapports?annee=2025` | les rapports d'une année |
+| `#/immeuble/saisie` (`?de=`, `?corrige=`, `?copie=`, `?ligne=`) | saisir une écriture ; en modifier, corriger, copier une ; partager une ligne de relevé |
 
 Un clic ouvre le détail dans un nouvel onglet (`bookTabs`, gardés dans le navigateur de l'appareil) ; la barre latérale
 change l'onglet actif. Le téléphone garde les écrans simples : un lien y va à sa page.
+
+## Répartir entre les logements : les clés
+
+Chaque ligne d'un compte réparti (revenus, dépenses, quelques comptes de bilan) dit comment elle se partage entre les
+logements (`allocation` : logement, pourcentage, montant au cent). Quatre façons sont toujours offertes : tous les
+logements à parts égales, les logements loués, un seul logement, ou à la main (pourcentages, ou montants pour une
+écriture). Une **clé** (`allocation_keys`) en ajoute d'autres, nommées : ses parts se saisissent dans l'unité qui
+convient (pi², radiateurs) et deviennent des pourcentages à quatre décimales qui font exactement 100
+(`sharesFromWeights`). Règles de la base (`private.v_allocation_key`, mêmes mots que `checkKey`) : des logements de
+l'immeuble, chacun une fois, des parts positives, 100 %, un nom unique.
+
+Une règle de banque ou une facture garde la clé elle-même (`{ "key": id }`) : elle lit ses parts quand l'écriture se
+prépare. Une écriture, elle, garde une **copie** des pourcentages et des montants, avec `key_id` pour dire d'où ils
+viennent : modifier une clé change les écritures à venir, jamais celles qui sont passées. Une clé retirée laisse les
+écritures intactes ; les règles et factures qui s'en servaient demandent une autre répartition.
 
