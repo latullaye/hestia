@@ -38,6 +38,8 @@ jobs:
         if: steps.ready.outputs.ok == 'true'
         with:
           version: latest
+          # "latest" is looked up through GitHub's API: without a token, runners share a rate limit that runs out
+          github-token: ${{ github.token }}
       - name: Link the project
         if: steps.ready.outputs.ok == 'true'
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
