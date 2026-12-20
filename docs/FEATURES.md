@@ -396,7 +396,7 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   depuis Banque : « Paiement d'une facture » sur un retrait, proposé quand il ressemble au fournisseur (les mots de ses
   prélèvements) ou au montant qui reste ; la ligne et le paiement restent liés (`_shared/bills.ts`, `tests/bills.test.ts`).
 - **Travaux et DPA** (Immeuble › Travaux et DPA) : les travaux (réparation, amélioration, immobilisation), leur coût
-  (donné, ou le total de leurs factures) ; la DPA par catégorie, année par année (FNACC, ajouts, maximum avec la règle de
+  (donné, ou le total de leurs factures) ; la DPA par catégorie, année par année (FNACC, ajouts pour la seule part louée, maximum avec la règle de
   la demi-année, la DPA demandée, inscrite à la main).
 - **Hypothèque** (Immeuble › Hypothèque, `#/immeuble/hypotheque`) : le solde et le taux en vigueur de chaque prêt ; par
   année, les intérêts, le capital remboursé et le solde lus dans les livres, à côté des mêmes chiffres lus sur les

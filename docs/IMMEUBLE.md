@@ -150,8 +150,9 @@ Le fichier contient toute la comptabilité : il reste sur un appareil de confian
   son année de mise en service). Leur coût : celui donné, sinon le total des factures liées (`projectCost`).
 - **DPA** (`cca_classes`) : une ligne par catégorie (1 : 4 %, 3 : 5 %, 6 : 10 %, 8 : 20 %, 10 : 30 %, 17 : 8 %), la
   FNACC de départ et la DPA demandée chaque année (`claims`, la déclaration de la famille). Le tableau
-  (`ccaSchedule`) : FNACC au début, ajouts (les travaux « immobilisation » de la catégorie, mis en service cette
-  année-là), maximum = taux × (FNACC + la moitié des ajouts), FNACC à la fin = début + ajouts − demandée. Le soutien
+  (`ccaSchedule`) : FNACC au début, ajouts (la part louée des travaux « immobilisation » de la catégorie, mis en service
+  cette année-là : seule elle s'amortit, le logement de la famille étant personnel ; `rentalShare`, les logements loués à
+  parts égales comme une dépense répartie entre tous, 4 sur 5 = 80 % ; la FNACC de départ s'inscrit pour cette part), maximum = taux × (FNACC + la moitié des ajouts), FNACC à la fin = début + ajouts − demandée. Le soutien
   à l'investissement accéléré, quand il s'applique, permet plus la première année : c'est la demande inscrite qui
   compte, l'app la signale seulement si elle dépasse le maximum calculé. Une DPA ne crée ni n'augmente une perte locative.
 - **Hypothèque** (`mortgage_rates`) : les taux par prêt (en %, préférentiel et escompte), le versement et sa fréquence.

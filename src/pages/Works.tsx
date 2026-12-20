@@ -3,7 +3,7 @@
 // The DPA claimed is the family's own figure (their tax return): Hestia shows the maximum, it never decides the claim.
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { type CapitalProject, type CcaClass, CCA_CLASSES, ccaSchedule, projectCost } from "@shared/bills.ts";
+import { type CapitalProject, type CcaClass, CCA_CLASSES, ccaSchedule, projectCost, rentalShare } from "@shared/bills.ts";
 import { AccountPicker } from "../components/AccountPicker";
 import { Empty, Field, Sheet, toast } from "../components/ui";
 import { money } from "../lib/building";
@@ -18,6 +18,7 @@ export function WorksView({ buildingId }: { buildingId: string }) {
   const projects = useTable("capital_projects").filter((p) => p.building_id === buildingId).sort((a, b) => (b.start_date ?? "").localeCompare(a.start_date ?? "") || a.name.localeCompare(b.name));
   const bills = useTable("bills").filter((b) => b.building_id === buildingId);
   const classes = useTable("cca_classes").filter((c) => c.building_id === buildingId).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  const share = rentalShare(useTable("building_units"), buildingId);
   const { tz } = useHousehold(), today = useToday(tz), year = Number(today.slice(0, 4));
   const [project, setProject] = useState<Partial<CapitalProject> | null>(null), [cls, setCls] = useState<Partial<CcaClass> | null>(null);
 
@@ -44,8 +45,10 @@ export function WorksView({ buildingId }: { buildingId: string }) {
       <div className="card col" style={{ gap: 8 }}>
         <div className="row"><b className="grow">Déduction pour amortissement</b>
           <button className="btn small" onClick={() => setCls({ building_id: buildingId, code: "cl1", label: CCA_CLASSES[0].label, rate: CCA_CLASSES[0].rate, start_year: year, opening_ucc: 0, claims: {} })}><Plus />Catégorie</button></div>
-        {classes.map((c) => <ClassSchedule key={c.id} cls={c} projects={projects} bills={bills} upTo={year} onEdit={() => setCls(c)} />)}
+        {classes.map((c) => <ClassSchedule key={c.id} cls={c} projects={projects} bills={bills} upTo={year} share={share} onEdit={() => setCls(c)} />)}
         {!classes.length && <Empty>Aucune catégorie de DPA.</Empty>}
+        {share < 1 && <span className="small muted">Seule la part louée s'amortit : les ajouts comptent {pct(share)} du coût des travaux (les logements loués, à parts égales), et la FNACC
+          de départ s'inscrit pour cette part seulement.</span>}
         <span className="small muted">Le maximum suit la règle de la demi-année pour les ajouts. Le soutien à l'investissement accéléré peut permettre davantage la première
           année : inscris ce que vous avez réellement demandé, c'est ce chiffre qui compte. Une DPA ne peut pas créer ni augmenter une perte locative.</span>
       </div>
@@ -56,8 +59,8 @@ export function WorksView({ buildingId }: { buildingId: string }) {
   );
 }
 
-function ClassSchedule({ cls, projects, bills, upTo, onEdit }: { cls: CcaClass; projects: CapitalProject[]; bills: Parameters<typeof ccaSchedule>[2]; upTo: number; onEdit: () => void }) {
-  const years = ccaSchedule(cls, projects, bills, upTo);
+function ClassSchedule({ cls, projects, bills, upTo, share, onEdit }: { cls: CcaClass; projects: CapitalProject[]; bills: Parameters<typeof ccaSchedule>[2]; upTo: number; share: number; onEdit: () => void }) {
+  const years = ccaSchedule(cls, projects, bills, upTo, share);
   const claim = (year: number, v: string) => {
     const claims = { ...cls.claims };
     if (v === "") delete claims[String(year)]; else claims[String(year)] = Math.round(Number(v) * 100) / 100;
@@ -71,7 +74,7 @@ function ClassSchedule({ cls, projects, bills, upTo, onEdit }: { cls: CcaClass; 
           <thead><tr style={{ textAlign: "right" }}><th style={{ textAlign: "left" }}>Année</th><th>FNACC au début</th><th>Ajouts</th><th>Maximum</th><th>Demandée</th><th>FNACC à la fin</th></tr></thead>
           <tbody>{years.map((y) => (
             <tr key={y.year} style={{ textAlign: "right" }}>
-              <td style={{ textAlign: "left" }}>{y.year}</td><td>{money(y.opening)}</td><td>{y.additions ? money(y.additions) : ""}</td><td>{money(y.max)}</td>
+              <td style={{ textAlign: "left" }}>{y.year}</td><td>{money(y.opening)}</td><td title={y.cost !== y.additions ? `Coût des travaux : ${money(y.cost)}` : undefined}>{y.additions ? money(y.additions) : ""}</td><td>{money(y.max)}</td>
               <td><input type="number" step="0.01" inputMode="decimal" className="input" style={{ width: 110, textAlign: "right" }} aria-label={`DPA demandée en ${y.year}`}
                 defaultValue={y.claimed ?? ""} onBlur={(e) => { if (e.target.value !== String(y.claimed ?? "")) claim(y.year, e.target.value); }} /></td>
               <td>{money(y.closing)}</td>

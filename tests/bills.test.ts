@@ -1,6 +1,6 @@
 // Suppliers' bills, their payments, the DPA and the mortgage rates (a fictional building).
 import { describe, expect, it } from "vitest";
-import { type Bill, type BillPayment, type CapitalProject, type CcaClass, type MortgageRate, type Supplier, billEntry, billState, ccaSchedule, computeLine,
+import { type Bill, type BillPayment, type CapitalProject, type CcaClass, type MortgageRate, type Supplier, billEntry, billState, ccaSchedule, rentalShare, computeLine,
   computeTotals, mortgageYears, paymentEntry, projectCost, rateOn, supplierFor } from "../supabase/functions/_shared/bills.ts";
 import { type BuildingUnit, type JournalEntry, type LedgerAccount, checkEntry } from "../supabase/functions/_shared/ledger.ts";
 
@@ -94,8 +94,17 @@ describe("DPA", () => {
     const bills = [bill({ id: "f9", project_id: "fenetres", lines: [{ description: "Fenêtres", quantity: 1, unit_price: 10_000, gst: false, qst: false, account: "1310" }] })];
     expect(projectCost(projects[3], bills)).toBe(10_000);
     const s = ccaSchedule(cls, projects, bills, 2025);
-    expect(s[0]).toEqual({ year: 2024, opening: 100_000, additions: 0, base: 100_000, max: 4000, claimed: 4000, closing: 96_000 });
-    expect(s[1]).toEqual({ year: 2025, opening: 96_000, additions: 30_000, base: 111_000, max: 4440, claimed: null, closing: 126_000 });
+    expect(s[0]).toEqual({ year: 2024, opening: 100_000, cost: 0, additions: 0, base: 100_000, max: 4000, claimed: 4000, closing: 96_000 });
+    expect(s[1]).toEqual({ year: 2025, opening: 96_000, cost: 30_000, additions: 30_000, base: 111_000, max: 4440, claimed: null, closing: 126_000 });
+  });
+  it("only the rented part of the works enters the class", () => {
+    const unit = (id: string, owner_occupied = false, active = true): BuildingUnit => ({ id, building_id: "b", code: id, label: null, owner_occupied, sort_order: 0, active });
+    const units = [unit("A"), unit("B"), unit("C"), unit("D"), unit("E", true), unit("F", false, false)];
+    expect(rentalShare(units, "b")).toBe(0.8);
+    expect(rentalShare(units.filter((u) => !u.owner_occupied), "b")).toBe(1);
+    expect(rentalShare([unit("A"), unit("B"), unit("C", true)], "b")).toBe(0.666667);
+    const s = ccaSchedule(cls, [project("toit", 2025, 20_000)], [], 2025, 0.8);
+    expect(s[1]).toEqual({ year: 2025, opening: 96_000, cost: 20_000, additions: 16_000, base: 104_000, max: 4160, claimed: null, closing: 112_000 });
   });
 });
 

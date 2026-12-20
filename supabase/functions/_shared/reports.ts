@@ -2,7 +2,7 @@
 // DPA, which may not create a loss), the balance sheet, the analysis (value, equity, return, what living there costs),
 // and the general ledger as a CSV for the archives. Pure: the app, Claude's tools, the tests.
 import { type BuildingUnit, type IncomeStatement, type JournalEntry, type LedgerAccount, balanceSheet, cents, dollars, incomeStatement } from "./ledger.ts";
-import { type Bill, type CapitalProject, type CcaClass, ccaSchedule, mortgageYears } from "./bills.ts";
+import { type Bill, type CapitalProject, type CcaClass, ccaSchedule, mortgageYears, rentalShare } from "./bills.ts";
 
 export type PropertyValuation = { id: string; building_id: string; kind: "externe" | "municipale" | "autre"; valued_on: string; value: number;
   source_date: string | null; appraiser: string | null; note: string | null; deleted_at?: string | null };
@@ -25,8 +25,9 @@ export function rentalYear(b: Books, year: number): RentalYear {
   const from = `${year}-01-01`, to = `${year}-12-31`;
   const units = b.units.filter((u) => u.building_id === b.building_id).sort((x, y) => x.sort_order - y.sort_order);
   const statement = incomeStatement(b.entries, b.accounts, units, { from, to, building_id: b.building_id });
+  const share = rentalShare(b.units, b.building_id);
   const cca = live(b.cca).filter((c) => c.building_id === b.building_id && c.start_year <= year).map((c) => {
-    const y = ccaSchedule(c, b.projects, b.bills, year).find((r) => r.year === year);
+    const y = ccaSchedule(c, b.projects, b.bills, year, share).find((r) => r.year === year);
     return { code: c.code, label: c.label, max: y?.max ?? 0, claimed: y?.claimed ?? null };
   });
   const ccaClaimed = dollars(cca.reduce((s, c) => s + cents(c.claimed ?? 0), 0)), ccaMax = dollars(cca.reduce((s, c) => s + cents(c.max), 0));
