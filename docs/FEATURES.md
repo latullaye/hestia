@@ -315,6 +315,12 @@ dans [RISKS.md](RISKS.md). Rien n'en paraît au kiosque ni dans les notification
     proposé au stock. Quand la trousse est complète, l'app propose de passer sa mesure en place. Un réchaud, un
     combustible ou une génératrice : « à l'extérieur seulement ».
 
+## Immeuble (en construction)
+
+Comptabilité de l'immeuble locatif et gestion locative, pour les adultes avec la double authentification, hors ligne
+comme le reste. Les règles et l'avancement : [IMMEUBLE.md](IMMEUBLE.md). Pas encore d'écran : la base et les calculs
+existent (écritures vérifiées par la base, exercices fermés, répartition par logement, balance, résultats, bilan).
+
 ## Kiosque
 
 - En haut : l'heure, la date, la météo du moment, « Qui est là ? », la semaine (flèches).
