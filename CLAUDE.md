@@ -56,6 +56,7 @@ supabase/
   functions/_shared/      code commun aux fonctions ET à l'app (sans dépendance à Deno, sauf runtime.ts)
     tools*.ts, registry.ts  les outils de Claude (MCP + interphone)
     trips.ts              les chiffres des trajets (écran « Mes trajets » et outil trajets)
+    ledger.ts             l'immeuble : règles d'une écriture (comme private.v_journal_entry), répartition au cent, rapports
     risks.ts, tools-risks.ts  le moteur des risques de la famille et ses outils (adultes seulement, docs/RISKS.md)
     risk-var.ts           les risques en dollars (perte attendue, VaR, CVaR) : app (Web Worker) et outils
     tools-gifts.ts        les cadeaux (adultes seulement ; la surprise gardée comme private.gift_visible)
@@ -96,6 +97,10 @@ docs/                     la documentation
 - Un outil marqué `adults` (les risques, les cadeaux) n'est proposé qu'à un adulte, jamais au kiosque (`adultsHere`, `Ctx.place`).
   Les outils lisent la base sans RLS : les cadeaux refont eux-mêmes le filtre de `private.gift_visible` (`tools-gifts.ts`). Une
   nouvelle table de données sensibles s'ajoute à `private.adults_only_entity` (journal) et prend `private.setup_adult_table`.
+- Une écriture comptable est **une seule ligne** (`journal_entries.lines`) : c'est ce qui permet de la saisir hors ligne.
+  Ses règles sont écrites deux fois, `private.v_journal_entry` (SQL) et `checkEntry` (`_shared/ledger.ts`), avec les mêmes
+  messages : changer les deux, et leurs tests (`scripts/test-db.sql`, `tests/ledger.test.ts`). Les tables de l'immeuble
+  passent par `private.setup_books_table` (adultes avec deux facteurs) et s'ajoutent à `private.books_entity` (journal).
 - L'interphone utilise `claude-opus-5-5` par défaut (secret `HESTIA_MODEL` pour changer), effort `low`, avec repli côté
   serveur (`fallbacks: "default"`).
 
