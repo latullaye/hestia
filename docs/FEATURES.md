@@ -348,7 +348,8 @@ comme le reste. Les règles et l'avancement : [IMMEUBLE.md](IMMEUBLE.md). La bas
 vérifiées par la base, exercices fermés, répartition par logement, balance, résultats, bilan).
 
 - **Tableau de bord** (Plus › Immeuble, `#/immeuble`, adultes) : sans la double authentification, il renvoie aux
-  réglages. Sinon : le **dessin de l'immeuble**, une façade au trait où chaque logement est à sa place (étage, côté),
+  réglages. Sinon : le **dessin de l'immeuble**, la façade d'un plex au trait (brique, balcons et escalier extérieur à gauche, oriel
+  sur toute la hauteur à droite, linteaux en arc, porte d'entrée) où chaque logement est à sa place (étage, côté),
   avec son numéro, ses locataires (ou « Logement de la famille », « Libre »), son loyer et ce qu'il doit ou son crédit ;
   un clic ouvre son bail. Puis le solde de chaque compte courant (dernier relevé), les lignes à classer, les factures à
   payer, les loyers dus, le résultat de l'année, le solde de l'hypothèque ; les prochaines échéances (TAL, factures) et

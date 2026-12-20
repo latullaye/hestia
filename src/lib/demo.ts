@@ -245,7 +245,7 @@ export function demoTables(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
 // with one gap, to show what a gap looks like.
 function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   const b = "bld-demo", sync = { updated_via: "app" };
-  const units = ["101", "102", "103"].map((code, i) => ({ id: `u-${code}`, building_id: b, code, label: null, owner_occupied: code === "103", sort_order: i, active: true, note: null, ...sync }));
+  const units = ["201", "202", "101", "102", "103"].map((code, i) => ({ id: `u-${code}`, building_id: b, code, label: null, owner_occupied: code === "103", sort_order: i, active: true, note: null, ...sync }));
   const acc = (code: string, name: string, kind: Tables["ledger_accounts"]["kind"], allocatable = false) =>
     ({ id: `a-${code}`, code, name, kind, parent_id: null, allocatable, active: true, note: null, ...sync });
   const ledger_accounts = [acc("1110", "Encaisse", "actif"), acc("1310", "Bâtiment", "actif"), acc("2300", "Hypothèque", "passif"),
