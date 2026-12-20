@@ -322,7 +322,22 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     ({ id, building_id: b, loan: "PR1", start_date, prime_rate, discount, rate: Math.round((prime_rate - discount) * 1000) / 1000, payment: 2_450, frequency: "mensuel" as const, note: null, ...sync });
   const mortgage_rates = [rate("mr-1", "2025-01-01", 7.2, 2), rate("mr-2", "2025-07-01", 6.95, 2.1)];
   return { buildings, building_units: units, ledger_accounts, journal_entries, bank_accounts, bank_transactions, bank_rules, tenants, leases,
-    suppliers, bills, bill_payments, capital_projects, cca_classes, mortgage_rates };
+    suppliers, bills, bill_payments, capital_projects, cca_classes, mortgage_rates, ...demoTal(b) };
+}
+
+// A rent fixing before the TAL for the 102: the application sent, its proof of notice still to send
+function demoTal(b: string): Partial<{ [T in keyof Tables]: Tables[T][] }> {
+  const sync = { updated_via: "app" };
+  const tal_cases = [{ id: "tc-1", building_id: b, unit_id: "u-102", case_number: "000000 00 20261120 F", fixation_year: 2026, kind: "fixation" as const, status: "en_cours" as const,
+    hearing_on: null, tal_url: null, note: null, ...sync }];
+  const tal_parties = [{ id: "tp-1", case_id: "tc-1", role: "demandeur" as const, name: "Alex", tenant_id: null, contact: null, ...sync },
+    { id: "tp-2", case_id: "tc-1", role: "defendeur" as const, name: "Noé Gagnon", tenant_id: "tn-2", contact: null, ...sync }];
+  const doc = (id: string, category: string, title: string, transmitted_on: string | null, tal_status: Tables["tal_documents"]["tal_status"]) =>
+    ({ id, case_id: "tc-1", category, direction: "envoye" as const, party_id: null, title, doc_date: transmitted_on, signatory: null, signed: "signe" as const, signed_on: transmitted_on,
+      tal_status, transmitted_on, tal_url: null, document_url: null, note: null, ...sync });
+  const tal_documents = [doc("td-1", "avis", "Avis d'augmentation", null, "na"), doc("td-2", "demande", "Demande de fixation", "2026-11-20", "accepte")];
+  const tal_reminders = [{ id: "tr-1", case_id: "tc-1", due_on: "2027-01-15", description: "Rassembler les factures de 2026 pour le formulaire RN", done_on: null, note: null, ...sync }];
+  return { tal_cases, tal_parties, tal_documents, tal_reminders };
 }
 
 // The add sheet's search, in the demo: a few fictional titles that match what is typed

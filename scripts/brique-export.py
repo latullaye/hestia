@@ -8,7 +8,7 @@ key, and the data never enters this repository.
 Standard library only. Every row gets a stable id (uuid5 of Brique's table and id): importing twice updates, never
 duplicates. The file also carries Brique's own figures, computed here straight from its tables (balances at each year
 end, income statement per year), so that Hestia can check, after the import, that its reports say the same.
-Format brique-export/4: the books, the bank, renting, bills and works, the mortgage rates.
+Format brique-export/5: the books, the bank, renting, bills and works, the mortgage rates, the TAL.
 Anything that does not fit Hestia's rules is reported in `anomalies`, never silently changed.
 """
 import json, math, sqlite3, sys, uuid
@@ -249,6 +249,34 @@ def main(db_path, out_path):
                       "payment": cents(m["weekly_payment"]) / 100 if m and m["weekly_payment"] else None,
                       "frequency": "hebdomadaire" if m and m["weekly_payment"] else None, "note": None})
 
+    # The TAL: cases, parties, documents (the link Brique kept; its uploaded files stay on the laptop), reminders
+    cases, case_ids = [], {}
+    for r in q("select * from tal_cases order by id"):
+        if r["unit"] not in unit_ids:
+            anomalies.append({"kind": "tal_case_without_unit", "detail": f"Dossier du TAL ({r['fixation_year']}) sur un logement inconnu : laissé de côté."})
+            continue
+        case_ids[r["id"]] = sid("tal_case", r["id"])
+        cases.append({"id": case_ids[r["id"]], "building_id": building_id, "unit_id": unit_ids[r["unit"]], "case_number": r["case_number"],
+                      "fixation_year": r["fixation_year"], "kind": r["type"] if r["type"] in ("fixation", "non_paiement", "reprise", "autre") else "autre",
+                      "status": r["status"] if r["status"] in ("en_cours", "regle", "decide", "abandonne") else "en_cours",
+                      "hearing_on": r["audience_date"], "tal_url": r["tal_folder_url"], "note": r["notes"]})
+    tenant_set = {t["id"] for t in tenants}
+    parties = [{"id": sid("tal_party", r["id"]), "case_id": case_ids[r["case_id"]], "role": r["role"] if r["role"] in ("demandeur", "defendeur") else "defendeur",
+                "name": r["name"], "tenant_id": sid("tenant", r["tenant_id"]) if r["tenant_id"] and sid("tenant", r["tenant_id"]) in tenant_set else None, "contact": r["contact"]}
+               for r in q("select * from tal_parties order by id") if r["case_id"] in case_ids]
+    pick = lambda v, ok, default: v if v in ok else default
+    documents = [{"id": sid("tal_document", r["id"]), "case_id": case_ids[r["case_id"]], "category": r["category"], "direction": pick(r["direction"], ("envoye", "recu"), "envoye"),
+                  "party_id": sid("tal_party", r["party_id"]) if r["party_id"] else None, "title": r["title"], "doc_date": r["doc_date"], "signatory": r["signataire"],
+                  "signed": pick(r["signed"], ("na", "signe", "non"), "na"), "signed_on": r["signed_date"], "tal_status": pick(r["tal_status"], ("na", "transmis", "accepte", "rejete"), "na"),
+                  "transmitted_on": r["tal_transmitted_date"], "tal_url": r["tal_url"], "document_url": r["external_url"], "note": r["notes"]}
+                 for r in q("select * from tal_documents order by id") if r["case_id"] in case_ids]
+    reminders = [{"id": sid("tal_reminder", r["id"]), "case_id": case_ids[r["case_id"]], "due_on": r["due_date"], "description": r["description"],
+                  "done_on": r["due_date"] if r["status"] != "a_faire" else None, "note": r["notes"]}
+                 for r in q("select * from tal_reminders order by id") if r["case_id"] in case_ids]
+    files = q("select count(distinct document_id) from tal_document_versions")[0][0]
+    if files:
+        anomalies.append({"kind": "tal_files", "detail": f"{files} documents du TAL ont leur fichier dans Brique (sur le portable) : pas repris. Hestia garde un lien : à mettre dans un dossier partagé, puis coller le lien."})
+
     # Brique's figures, from its own tables: balances at each year end, and each year's income statement
     years = [int(y[0]) for y in q("select distinct substr(date, 1, 4) from journal_entries order by 1")]
     controls = []
@@ -272,15 +300,17 @@ def main(db_path, out_path):
             else: er["personal_expenses"] = cents(r["s"]) / 100
         controls.append({"year": y, "end": end, "balances": bal, **er})
 
-    out = {"format": "brique-export/4", "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    out = {"format": "brique-export/5", "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "building": building, "units": units, "accounts": accounts, "entries": entries,
            "bank_accounts": banks, "bank_transactions": transactions, "bank_rules": rules, "tenants": tenants, "leases": leases,
            "suppliers": suppliers, "capital_projects": projects, "bills": bills, "bill_payments": payments, "cca_classes": cca, "mortgage_rates": rates,
+           "tal_cases": cases, "tal_parties": parties, "tal_documents": documents, "tal_reminders": reminders,
            "controls": controls, "anomalies": anomalies,
            "counts": {"units": len(units), "accounts": len(accounts), "entries": len(entries), "bank_accounts": len(banks),
                       "bank_transactions": len(transactions), "bank_rules": len(rules), "tenants": len(tenants), "leases": len(leases),
                       "suppliers": len(suppliers), "capital_projects": len(projects), "bills": len(bills), "bill_payments": len(payments),
-                      "cca_classes": len(cca), "mortgage_rates": len(rates)}}
+                      "cca_classes": len(cca), "mortgage_rates": len(rates),
+                      "tal_cases": len(cases), "tal_parties": len(parties), "tal_documents": len(documents), "tal_reminders": len(reminders)}}
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     print(json.dumps({"counts": out["counts"], "years": years, "anomalies": len(anomalies)}))

@@ -40,13 +40,13 @@ document dit ce qui existe, les règles, et ce qui vient.
 | 3 | Banque : import des relevés CSV dans le navigateur ou PDF lus par Claude, règles de classement, journal | Fait |
 | 4 | Gestion locative : locataires, baux, loyers, rapprochement des virements | Fait |
 | 5 | Fournisseurs, factures (TPS/TVQ), travaux et DPA, hypothèque | Fait |
-| 6 | Dossiers du TAL et leurs échéances (calendrier, notifications) | À venir |
+| 6 | Dossiers du TAL et leurs échéances (calendrier, notifications) | Fait (calendrier téléchargé ; pas encore de notifications) |
 | 7 | Rapports, analyse, archives téléchargeables, outils de Claude | À venir |
 | 8 | Écarts des années passées, fermeture des exercices | À venir |
 
 ## Reprendre les données de Brique
 
-1. Sur le portable, avec Python 3 (format `brique-export/4` : avec la banque, les baux, les factures, les travaux, les taux) (aucune bibliothèque à installer) :
+1. Sur le portable, avec Python 3 (format `brique-export/5` : avec la banque, les baux, les factures, les travaux, les taux, le TAL) (aucune bibliothèque à installer) :
    `python scripts/brique-export.py <chemin de brique.db> brique-export.json`. Le script ouvre la base en lecture seule
    et écrit un fichier : immeuble, logements (celui de la famille compris, pris dans les réglages de Brique), plan
    comptable, écritures (lignes au cent, répartitions), et les chiffres de Brique pour chaque année, calculés de ses
@@ -155,3 +155,21 @@ Le fichier contient toute la comptabilité : il reste sur un appareil de confian
   fournisseurs avec leur écriture), 77 paiements (27 liés à une ligne de relevé, 48 sans écriture : la dépense est
   passée par le relevé, à rapprocher à l'étape 8), 6 travaux, les catégories de DPA utilisées (vides : Brique ne gardait
   ni FNACC ni DPA demandée) et 34 taux. Les taxes des lignes sont recalculées et comparées : un écart serait signalé.
+
+## Le TAL
+
+- **Dossiers** (`tal_cases`) : un logement, une année de fixation, le genre (fixation, non-paiement, reprise, autre),
+  l'état, le numéro, l'audience, le lien vers le dossier au TAL. **Parties** (`tal_parties`) : demandeurs et défendeurs,
+  reliés au locataire s'il y a lieu. **Documents** (`tal_documents`) : genre (demande R1, formulaire RN R2, dossier
+  d'audience R3, amendement R4, preuves de notification, avis, reçus, courriels), sens, partie notifiée, signature,
+  état au TAL et date de transmission, et un lien vers le fichier : Hestia ne garde pas de fichiers. **Rappels**
+  (`tal_reminders`, à la main) : une date, une chose à faire, faite ou non.
+- **Les échéances ne sont pas stockées** (`caseDeadlines`, `_shared/tal.ts`, les règles de Brique) : D1, le formulaire RN
+  au TAL dans les 90 jours de la demande ; D2, la preuve de notification de la demande à chaque défendeur dans les 45
+  jours ; D3 et D4, de même pour le formulaire RN et un amendement. Une règle part du premier document de son genre
+  transmis au TAL, et est remplie par le document attendu transmis (pour la bonne partie). S'y ajoutent l'audience et
+  les rappels. « Bientôt » : dans les 21 jours ; « En retard » : passé.
+- Le calendrier des échéances se télécharge (`.ics`, rappels 21, 14, 10 et 5 jours avant) : rien ne va dans l'agenda
+  partagé de la famille, que le kiosque affiche.
+- Reprise de Brique (format `brique-export/5`) : 5 dossiers, 16 parties, 33 documents (avec leurs liens), 2 rappels. Les
+  fichiers que Brique gardait (18 documents) restent sur le portable : à déposer dans un dossier partagé, puis lier.

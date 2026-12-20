@@ -381,11 +381,15 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   de leurs factures) ; la DPA par catégorie, année par année (FNACC, ajouts, maximum avec la règle de la demi-année, la
   DPA demandée, inscrite à la main) ; l'hypothèque : le taux en vigueur, son historique, et par année les intérêts, le
   capital remboursé et le solde, lus dans les livres.
+- **TAL** (Immeuble › TAL) : « À venir », les échéances des dossiers en cours (formulaire RN, preuves de notification à
+  chaque défendeur, audience, rappels), les plus proches d'abord, « Bientôt » à 21 jours et « En retard » ; un calendrier
+  `.ics` à télécharger. Chaque dossier : ses parties, ses documents (genre, signature, transmis au TAL le…, lien vers le
+  fichier), ses rappels (`_shared/tal.ts`, `tests/tal.test.ts`).
 - **Journal** (Immeuble › Journal) : toutes les écritures, les plus récentes d'abord, ou celles d'un compte avec leur
   montant sur ce compte ; une écriture ouverte montre ses lignes et leur répartition par logement.
 - La démo (`?demo`) a un petit immeuble fictif, avec un écart pour montrer à quoi il ressemble, et quelques lignes de
   banque à classer, deux locataires et leurs baux, deux fournisseurs (une facture payée depuis le relevé, une à payer
-  dont le retrait attend dans Banque), des travaux, une catégorie de DPA et deux taux.
+  dont le retrait attend dans Banque), des travaux, une catégorie de DPA, deux taux et un dossier au TAL.
 
 ## Kiosque
 

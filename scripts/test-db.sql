@@ -874,6 +874,27 @@ do $$ begin
   end;
   assert (select count(*) from public.activity_log where entity_type = 'bills') = 1, 'bills in the journal';
 end $$;
+-- The TAL (20261220220000): a case on a unit, its parties and documents; a document's status is one of the TAL's
+insert into public.tal_cases (id, building_id, unit_id, fixation_year) values
+  ('b8000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000001', 2026);
+insert into public.tal_parties (id, case_id, role, name, tenant_id) values
+  ('b8100000-0000-0000-0000-000000000001', 'b8000000-0000-0000-0000-000000000001', 'defendeur', 'Locataire fictif', 'b6000000-0000-0000-0000-000000000001');
+insert into public.tal_documents (case_id, category, title, transmitted_on, tal_status) values
+  ('b8000000-0000-0000-0000-000000000001', 'demande', 'Demande de fixation', '2026-02-01', 'transmis');
+insert into public.tal_reminders (case_id, due_on, description) values ('b8000000-0000-0000-0000-000000000001', '2026-03-01', 'Appeler le TAL');
+do $$ begin
+  begin
+    insert into public.tal_documents (case_id, category, title, tal_status) values ('b8000000-0000-0000-0000-000000000001', 'autre', 'X', 'perdu');
+    assert false, 'a TAL status is one of the TAL''s';
+  exception when check_violation then null;
+  end;
+  begin
+    delete from public.tal_cases;
+    assert false, 'no hard delete of a case';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select count(*) from public.activity_log where entity_type = 'tal_documents') = 1, 'TAL documents in the journal';
+end $$;
 -- Closing 2025: its entries no longer move; nothing goes in; reopening is allowed
 insert into public.fiscal_periods (id, start_date, end_date, closed_at) values ('b4000000-0000-0000-0000-000000002025', '2025-01-01', '2025-12-31', now());
 do $$ begin
@@ -916,6 +937,7 @@ do $$ begin
   assert (select count(*) from public.tenants) = 0 and (select count(*) from public.leases) = 0, 'nor the tenants';
   assert not exists (select 1 from public.activity_log where entity_type = 'tenants'), 'nor their journal lines';
   assert (select count(*) from public.bills) = 0 and (select count(*) from public.suppliers) = 0 and (select count(*) from public.mortgage_rates) = 0, 'nor the bills';
+  assert (select count(*) from public.tal_cases) = 0 and (select count(*) from public.tal_documents) = 0, 'nor the TAL';
   assert not exists (select 1 from public.activity_log where entity_type = 'bank_transactions'), 'nor its journal lines';
   assert not exists (select 1 from public.activity_log where entity_type = 'journal_entries'), 'nor their journal';
 end $$;
