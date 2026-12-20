@@ -70,10 +70,21 @@ Le fichier contient toute la comptabilité : il reste sur un appareil de confian
   − sortie), solde ; sur un prêt, les intérêts et le capital remboursé. Une ligne est **classée** quand elle pointe vers
   l'écriture qui l'enregistre (`entry_id`) ; plusieurs lignes peuvent partager une écriture (un paiement hypothécaire
   sort du compte courant et paraît au relevé du prêt). Une ligne qui ne mérite pas d'écriture est **mise de côté**
-  (`ignored_at`, avec une note). Importer deux fois le même relevé n'ajoute rien (compte, date, numéro).
+  (`ignored_at`, avec une note). Importer deux fois le même relevé n'ajoute rien : une ligne est déjà là si son compte
+  a la même date et le même numéro (CSV), ou la même date, le même montant et le même solde (un PDF n'a pas de numéro ;
+  un CSV des mêmes jours ne la double donc pas), sinon la même date, le même montant et la même description (`newLines`).
 - **Import** : le CSV de Desjardins (AccèsD), lu dans le navigateur (`parseDesjardinsCsv`, `_shared/bank.ts`) : 14
   colonnes (retrait, dépôt, intérêt, capital payé, avance, remboursement, solde) ou 8 (montant signé). Hors ligne, les
   lignes partent avec la synchro.
+- **Relevés PDF** : lus par Claude (fonction `bank-pdf`, `claude-opus-5-5`, sortie structurée `PDF_STATEMENT_SCHEMA`),
+  qui ne fait que **recopier** ce qui est imprimé : chaque section (un compte), son solde reporté, son solde final, et
+  les colonnes de chaque ligne. Le sens et le montant se calculent ensuite dans l'app (`pdfAmount`, comme le CSV : + ce
+  qui entre ; sur un prêt, − le capital remboursé, + une avance). Rien n'est cru sur parole : **la chaîne des soldes**
+  (`checkStatement`) part du solde reporté, ajoute chaque montant, doit retomber sur chaque solde imprimé et sur le solde
+  final ; une ligne datée hors de la période du relevé est aussi signalée. Une section qui ne tombe pas juste est montrée
+  avec ses ruptures (« solde attendu, imprimé ») et ne peut pas être ajoutée. Ce que Claude n'a pas pu lire avec
+  certitude est affiché. Le fichier passe par l'API d'Anthropic et n'est gardé ni par la fonction ni dans la base ; il
+  faut le réseau (le CSV, lui, se lit hors ligne). Seul un adulte avec ses deux facteurs peut appeler la fonction.
 - **Règles** (`bank_rules`) : motif (`contains`, `exact`, `regex`, sans égard aux majuscules), priorité (la plus petite
   d'abord), modèle : `{ "account": "5500", "allocation": "all" | "rented" | [{ "unit": "101", "percent": 45 }] }`, ou
   `{ "kind": "mortgage", "interest": "5100", "capital": "2300", "allocation": "all" }`. Le sens vient de la ligne : une
