@@ -717,6 +717,8 @@ button.link { background: none; border: 0; padding: 4px 8px; margin: -4px 0; min
 .kit-bar { height: 10px; border-radius: 999px; background: var(--group); overflow: hidden; }
 .kit-bar span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
 @media (prefers-reduced-motion: reduce) { .risk-wheel path { transition: none; } }
+.tabs-scroll .seg { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; } .tabs-scroll .seg::-webkit-scrollbar { display: none; }
+.tabs-scroll .seg button { flex: 1 0 auto; }
 .risks .seg { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; } .risks .seg::-webkit-scrollbar { display: none; }
 .risks .seg button { flex: 1 0 auto; }
 /* The rating as a slider, its value spelled out while it moves */

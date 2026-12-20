@@ -5,7 +5,9 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Empty, Field, Segmented, SyncPill, confirmDialog, toast } from "../components/ui";
 import { BankView, JournalView } from "./Bank";
+import { BillsView } from "./Bills";
 import { LeasesView } from "./Leases";
+import { WorksView } from "./Works";
 import { type BriqueExport, type References, compareYears, MORE, importExport, money, readExport, refusals, useTwoFactors } from "../lib/building";
 import { plural } from "../lib/domain";
 import { useSyncStatus, useTable } from "../lib/hooks";
@@ -14,7 +16,7 @@ import { useSession } from "../lib/session";
 
 export function Building() {
   const { isAdult } = useSession(), twoFactors = useTwoFactors();
-  const tab = (useParams().tab ?? "apercu") as "apercu" | "baux" | "banque" | "journal", navigate = useNavigate();
+  const tab = (useParams().tab ?? "apercu") as "apercu" | "baux" | "factures" | "travaux" | "banque" | "journal", navigate = useNavigate();
   useLogAccess("immeuble", tab === "apercu" ? null : tab);
   const buildings = [...useTable("buildings")].sort((a, b) => a.name.localeCompare(b.name));
   if (!isAdult) return <div className="page"><Empty>Réservé aux adultes.</Empty></div>;
@@ -30,9 +32,11 @@ export function Building() {
         </div>
       ) : twoFactors === null ? null : buildings.length ? (
         <>
-          <Segmented value={tab} onChange={(t) => navigate(t === "apercu" ? "/immeuble" : `/immeuble/${t}`)}
-            options={[{ value: "apercu", label: "Aperçu" }, { value: "baux", label: "Baux" }, { value: "banque", label: "Banque" }, { value: "journal", label: "Journal" }]} />
-          {buildings.map((b) => tab === "baux" ? <LeasesView key={b.id} buildingId={b.id} /> : tab === "banque" ? <BankView key={b.id} buildingId={b.id} />
+          <div className="tabs-scroll"><Segmented value={tab} onChange={(t) => navigate(t === "apercu" ? "/immeuble" : `/immeuble/${t}`)}
+            options={[{ value: "apercu", label: "Aperçu" }, { value: "baux", label: "Baux" }, { value: "factures", label: "Factures" }, { value: "travaux", label: "Travaux" },
+              { value: "banque", label: "Banque" }, { value: "journal", label: "Journal" }]} /></div>
+          {buildings.map((b) => tab === "baux" ? <LeasesView key={b.id} buildingId={b.id} /> : tab === "factures" ? <BillsView key={b.id} buildingId={b.id} />
+            : tab === "travaux" ? <WorksView key={b.id} buildingId={b.id} /> : tab === "banque" ? <BankView key={b.id} buildingId={b.id} />
             : tab === "journal" ? <JournalView key={b.id} buildingId={b.id} /> : <Overview key={b.id} id={b.id} />)}
         </>
       ) : (

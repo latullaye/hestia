@@ -843,6 +843,37 @@ do $$ begin
   end;
   assert (select count(*) from public.activity_log where entity_type = 'leases') = 1, 'leases in the journal';
 end $$;
+-- Bills, works, DPA, mortgage (20261220210000): a bill adds up; a cash bill has no entry of its own; a payment is positive
+insert into public.suppliers (id, building_id, name) values ('b7000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'Quincaillerie fictive');
+insert into public.bills (id, building_id, supplier_id, issued_on, subtotal, gst, qst, total, lines) values
+  ('b7100000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'b7000000-0000-0000-0000-000000000001', '2025-06-01', 100, 5, 9.98, 114.98,
+   '[{"description": "Vis", "quantity": 1, "unit_price": 100, "gst": true, "qst": true, "account": "5400", "allocation": "all"}]');
+insert into public.bill_payments (bill_id, paid_on, amount) values ('b7100000-0000-0000-0000-000000000001', '2025-06-10', 114.98);
+insert into public.cca_classes (building_id, code, label, rate, start_year) values ('b0000000-0000-0000-0000-000000000001', 'cl1', 'Classe 1', 0.04, 2021);
+insert into public.mortgage_rates (building_id, start_date, rate) values ('b0000000-0000-0000-0000-000000000001', '2025-01-01', 5.2);
+do $$ begin
+  begin
+    update public.bills set total = 115 where id = 'b7100000-0000-0000-0000-000000000001';
+    assert false, 'a bill adds up';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.bills set entry_id = 'b3000000-0000-0000-0000-000000000001' where id = 'b7100000-0000-0000-0000-000000000001';
+    assert false, 'a cash bill is recorded by its payments';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.bill_payments (bill_id, paid_on, amount) values ('b7100000-0000-0000-0000-000000000001', '2025-06-10', 0);
+    assert false, 'a payment is positive';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.mortgage_rates (building_id, start_date, rate) values ('b0000000-0000-0000-0000-000000000001', '2025-01-01', 5.3);
+    assert false, 'one rate per day and loan';
+  exception when unique_violation then null;
+  end;
+  assert (select count(*) from public.activity_log where entity_type = 'bills') = 1, 'bills in the journal';
+end $$;
 -- Closing 2025: its entries no longer move; nothing goes in; reopening is allowed
 insert into public.fiscal_periods (id, start_date, end_date, closed_at) values ('b4000000-0000-0000-0000-000000002025', '2025-01-01', '2025-12-31', now());
 do $$ begin
@@ -884,6 +915,7 @@ do $$ begin
   assert (select count(*) from public.bank_transactions) = 0 and (select count(*) from public.bank_rules) = 0, 'nor the bank';
   assert (select count(*) from public.tenants) = 0 and (select count(*) from public.leases) = 0, 'nor the tenants';
   assert not exists (select 1 from public.activity_log where entity_type = 'tenants'), 'nor their journal lines';
+  assert (select count(*) from public.bills) = 0 and (select count(*) from public.suppliers) = 0 and (select count(*) from public.mortgage_rates) = 0, 'nor the bills';
   assert not exists (select 1 from public.activity_log where entity_type = 'bank_transactions'), 'nor its journal lines';
   assert not exists (select 1 from public.activity_log where entity_type = 'journal_entries'), 'nor their journal';
 end $$;

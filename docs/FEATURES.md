@@ -371,10 +371,21 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   anciens. « Constater les loyers » écrit les mois dus (loyer à recevoir), « Appliquer les avances » solde des mois
   entiers avec un crédit. Ajouter, renouveler, terminer un bail ; les locataires et les mots de leurs virements, qui font
   proposer à la banque le classement de leur loyer, avec le trop-perçu en avance (`_shared/rent.ts`, `tests/rent.test.ts`).
+- **Factures** (Immeuble › Factures) : les factures à payer (et ce qui reste), les payées, les fournisseurs. Une facture a
+  ses lignes (quantité, prix, TPS et TVQ calculées au cent, compte, répartition) et se tient au comptant (rien aux livres
+  avant le paiement, puis la dépense au prorata de ce qui est payé) ou aux fournisseurs (la dépense à sa date, le paiement
+  solde 2100). Un paiement s'ajoute dans la facture (virement, chèque, ou payé par nous deux : contributions 3220), ou
+  depuis Banque : « Paiement d'une facture » sur un retrait, proposé quand il ressemble au fournisseur (les mots de ses
+  prélèvements) ou au montant qui reste ; la ligne et le paiement restent liés (`_shared/bills.ts`, `tests/bills.test.ts`).
+- **Travaux** (Immeuble › Travaux) : les travaux (réparation, amélioration, immobilisation), leur coût (donné, ou le total
+  de leurs factures) ; la DPA par catégorie, année par année (FNACC, ajouts, maximum avec la règle de la demi-année, la
+  DPA demandée, inscrite à la main) ; l'hypothèque : le taux en vigueur, son historique, et par année les intérêts, le
+  capital remboursé et le solde, lus dans les livres.
 - **Journal** (Immeuble › Journal) : toutes les écritures, les plus récentes d'abord, ou celles d'un compte avec leur
   montant sur ce compte ; une écriture ouverte montre ses lignes et leur répartition par logement.
 - La démo (`?demo`) a un petit immeuble fictif, avec un écart pour montrer à quoi il ressemble, et quelques lignes de
-  banque à classer, deux locataires et leurs baux.
+  banque à classer, deux locataires et leurs baux, deux fournisseurs (une facture payée depuis le relevé, une à payer
+  dont le retrait attend dans Banque), des travaux, une catégorie de DPA et deux taux.
 
 ## Kiosque
 

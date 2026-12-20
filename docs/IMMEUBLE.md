@@ -39,14 +39,14 @@ document dit ce qui existe, les règles, et ce qui vient.
 | 2 | Reprise des données de l'ancienne app (script local, rien dans le dépôt), contrôles au cent près, sauvegarde chiffrée | Fait (sauvegarde : Réglages › Sécurité) |
 | 3 | Banque : import des relevés CSV dans le navigateur ou PDF lus par Claude, règles de classement, journal | Fait |
 | 4 | Gestion locative : locataires, baux, loyers, rapprochement des virements | Fait |
-| 5 | Fournisseurs, factures (TPS/TVQ), travaux et DPA, hypothèque | À venir |
+| 5 | Fournisseurs, factures (TPS/TVQ), travaux et DPA, hypothèque | Fait |
 | 6 | Dossiers du TAL et leurs échéances (calendrier, notifications) | À venir |
 | 7 | Rapports, analyse, archives téléchargeables, outils de Claude | À venir |
 | 8 | Écarts des années passées, fermeture des exercices | À venir |
 
 ## Reprendre les données de Brique
 
-1. Sur le portable, avec Python 3 (format `brique-export/3` : avec la banque, les baux et la suite) (aucune bibliothèque à installer) :
+1. Sur le portable, avec Python 3 (format `brique-export/4` : avec la banque, les baux, les factures, les travaux, les taux) (aucune bibliothèque à installer) :
    `python scripts/brique-export.py <chemin de brique.db> brique-export.json`. Le script ouvre la base en lecture seule
    et écrit un fichier : immeuble, logements (celui de la famille compris, pris dans les réglages de Brique), plan
    comptable, écritures (lignes au cent, répartitions), et les chiffres de Brique pour chaque année, calculés de ses
@@ -121,5 +121,37 @@ Le fichier contient toute la comptabilité : il reste sur un appareil de confian
   caisse), qui serait compté deux fois. La liste s'affiche avant d'écrire.
 - **Appliquer les avances** : un crédit gardé pour un logement (2210) qui couvre des mois entiers de ce qu'il doit au
   loyer à recevoir (1210) les solde (2210 au débit, 1210 au crédit). Un petit crédit reste en attente (`prepaidToApply`).
-- Reprise de Brique (format `brique-export/3`) : ses 7 locataires et 21 baux. Ses `rent_payments` (des mois cochés
+- Reprise de Brique (depuis le format `brique-export/3`) : ses 7 locataires et 21 baux. Ses `rent_payments` (des mois cochés
   payés, presque toujours sans montant) ne sont pas repris : Hestia recompte à partir de la banque.
+
+## Factures, travaux, hypothèque
+
+- **Fournisseurs** (`suppliers`) : nom (unique dans l'immeuble), coordonnées, compte habituel, les mots de leurs
+  prélèvements au relevé (`bank_pattern`, séparés par `|`).
+- **Factures** (`bills`) : une ligne par facture, ses lignes dans `lines` (comme une écriture : description, quantité,
+  prix, TPS, TVQ, compte, répartition `"all"`, `"rented"` ou par logement). Les taxes se calculent ligne par ligne, au
+  cent (`computeLine`) ; la base vérifie que le total est le sous-total plus les taxes. L'immeuble n'est pas inscrit aux
+  taxes : elles restent dans la dépense, sur le compte de la ligne.
+  - **Au comptant** (`mode = 'cash'`, le défaut) : rien aux livres avant le paiement. Un paiement inscrit la dépense au
+    prorata de ce qu'il paie, chaque compte et chaque logement gardant sa part (`paymentEntry`).
+  - **Aux fournisseurs** (`accrual`) : la dépense (ou l'immobilisation) à la date de la facture contre 2100
+    (`billEntry`, `entry_id`) ; un paiement solde 2100. La base refuse une écriture liée à une facture au comptant.
+  - Un paiement (`bill_payments`) part d'un compte de banque, ou des contributions conjointes (3220) quand la famille a
+    payé elle-même. Depuis Banque, un retrait se classe « Paiement d'une facture » : l'écriture de la ligne est celle du
+    paiement (`bank_transaction_id`, `entry_id`). Annuler le classement retire le paiement.
+  - État : à payer, payée en partie, payée, payée en trop (`billState`), jamais stocké.
+- **Travaux** (`capital_projects`) : réparation (une dépense), amélioration, immobilisation (DPA, avec sa catégorie et
+  son année de mise en service). Leur coût : celui donné, sinon le total des factures liées (`projectCost`).
+- **DPA** (`cca_classes`) : une ligne par catégorie (1 : 4 %, 3 : 5 %, 6 : 10 %, 8 : 20 %, 10 : 30 %, 17 : 8 %), la
+  FNACC de départ et la DPA demandée chaque année (`claims`, la déclaration de la famille). Le tableau
+  (`ccaSchedule`) : FNACC au début, ajouts (les travaux « immobilisation » de la catégorie, mis en service cette
+  année-là), maximum = taux × (FNACC + la moitié des ajouts), FNACC à la fin = début + ajouts − demandée. Le soutien
+  à l'investissement accéléré, quand il s'applique, permet plus la première année : c'est la demande inscrite qui
+  compte, l'app la signale seulement si elle dépasse le maximum calculé. Une DPA ne crée ni n'augmente une perte locative.
+- **Hypothèque** (`mortgage_rates`) : les taux par prêt (en %, préférentiel et escompte), le versement et sa fréquence.
+  Les intérêts, le capital remboursé et le solde de chaque année se lisent dans les livres, comptes 5100 et 2300
+  (`mortgageYears`).
+- Reprise de Brique (format `brique-export/4`) : 34 fournisseurs, 68 factures (65 au comptant déjà payées, 3 aux
+  fournisseurs avec leur écriture), 77 paiements (27 liés à une ligne de relevé, 48 sans écriture : la dépense est
+  passée par le relevé, à rapprocher à l'étape 8), 6 travaux, les catégories de DPA utilisées (vides : Brique ne gardait
+  ni FNACC ni DPA demandée) et 34 taux. Les taxes des lignes sont recalculées et comparées : un écart serait signalé.

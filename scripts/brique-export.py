@@ -8,9 +8,10 @@ key, and the data never enters this repository.
 Standard library only. Every row gets a stable id (uuid5 of Brique's table and id): importing twice updates, never
 duplicates. The file also carries Brique's own figures, computed here straight from its tables (balances at each year
 end, income statement per year), so that Hestia can check, after the import, that its reports say the same.
+Format brique-export/4: the books, the bank, renting, bills and works, the mortgage rates.
 Anything that does not fit Hestia's rules is reported in `anomalies`, never silently changed.
 """
-import json, sqlite3, sys, uuid
+import json, math, sqlite3, sys, uuid
 from datetime import datetime, timezone
 
 NS = uuid.UUID("6f1c1e0a-3c55-4f7e-9d0b-6b0f2f0c4b1a")  # Hestia's namespace for ids coming from Brique
@@ -161,6 +162,93 @@ def main(db_path, out_path):
                        "terminated_on": r["terminated_at"], "termination_reason": r["termination_reason"],
                        "conditions": r["conditions"], "note": None})
 
+    # Suppliers, works, bills (their lines in one row, like an entry) and their payments. A bill "au comptant" paid
+    # before Hestia usually has no entry of its own: the statement line's entry recorded the expense. Its payment keeps
+    # the link Brique had (statement line, entry) or none; nothing is invented.
+    suppliers, seen = [], set()
+    for r in q("select * from suppliers order by id"):
+        name = r["name"].strip()
+        if name.lower() in seen:  # Hestia wants the names apart, whatever the case
+            anomalies.append({"kind": "supplier_duplicate", "detail": f"Deux fournisseurs nommés « {name} » : le second devient « {name} ({r['id']}) »."})
+            name = f"{name} ({r['id']})"
+        seen.add(name.lower())
+        suppliers.append({"id": sid("supplier", r["id"]), "building_id": building_id, "name": name,
+                          "contact": r["contact_name"], "phone": r["phone"], "email": r["email"], "address": r["address"], "bank_pattern": r["bank_pattern"],
+                          "default_account": r["default_account_code"], "has_bills": bool(r["has_bills"]), "active": bool(r["active"]), "note": r["notes"]})
+    projects = []
+    for r in q("select * from projects order by id"):
+        projects.append({"id": sid("project", r["id"]), "building_id": building_id, "name": r["name"], "contractor": r["contractor"],
+                         "status": r["status"] if r["status"] in ("en_cours", "termine", "annule") else "en_cours",
+                         "classification": r["classification"] if r["classification"] in ("reparation", "amelioration", "capital") else "reparation",
+                         "cca_class": r["dpa_category"], "fiscal_year": r["fiscal_year"], "account": None,
+                         "budget": None if r["budget"] is None else cents(r["budget"]) / 100, "cost": None if r["actual_cost"] is None else cents(r["actual_cost"]) / 100,
+                         "start_date": r["start_date"], "end_date": r["end_date"], "note": r["notes"]})
+        if r["classification"] == "capital" and not r["dpa_category"]:
+            anomalies.append({"kind": "project_without_class", "detail": f"Travaux « {r['name']} » ({r['fiscal_year']}) en immobilisation sans catégorie de DPA : à choisir."})
+    # The DPA classes the works use. Brique kept no balance (FNACC) nor claims: they start empty, to fill in from the tax returns.
+    cca = []
+    for r in q("select dpa_category code, min(fiscal_year) y from projects where dpa_category is not null group by 1 order by 1"):
+        c = {"cl1": ("Classe 1 : bâtiments (après 1987)", 0.04), "cl3": ("Classe 3 : bâtiments (avant 1988)", 0.05), "cl6": ("Classe 6 : bâtiments de bois, clôtures", 0.1),
+             "cl8": ("Classe 8 : matériel, appareils", 0.2), "cl10": ("Classe 10 : véhicules", 0.3), "cl17": ("Classe 17 : stationnement, asphalte", 0.08)}.get(r["code"])
+        if not c:
+            anomalies.append({"kind": "cca_class_unknown", "detail": f"Catégorie de DPA « {r['code']} » inconnue : laissée de côté."})
+            continue
+        cca.append({"id": sid("cca", r["code"]), "building_id": building_id, "code": r["code"], "label": c[0], "rate": c[1], "start_year": r["y"] or 2021,
+                    "opening_ucc": 0, "claims": {}, "note": "Créée à la reprise : la FNACC de départ et la DPA demandée chaque année sont à inscrire (Brique ne les gardait pas)."})
+    if cca:
+        anomalies.append({"kind": "cca_to_complete", "detail": "DPA : Brique ne gardait ni la FNACC ni la DPA demandée. Les catégories sont créées vides, à compléter avec les déclarations."})
+    line_alloc = {}
+    for r in q("select bill_line_id, unit_code, percent from bill_line_allocations order by id"):
+        line_alloc.setdefault(r["bill_line_id"], []).append({"unit": r["unit_code"], "percent": r["percent"]})
+    rnd = lambda c: int(math.floor(c + 0.5))  # cents, half up, as Hestia rounds
+    bills, bill_ids = [], {}
+    for r in q("select * from bills order by issue_date, id"):
+        lines, sub, gst, qst = [], 0, 0, 0
+        for l in q("select l.*, a.code, a.allocatable from bill_lines l join accounts a on a.id = l.account_id where l.bill_id = ? order by l.id", r["id"]):
+            line = {"description": l["description"], "quantity": l["quantity"], "unit_price": l["unit_price"], "gst": bool(l["gst"]), "qst": bool(l["qst"]), "account": l["code"]}
+            if l["gst_rate"] != 0.05: line["gst_rate"] = l["gst_rate"]
+            if l["qst_rate"] != 0.09975: line["qst_rate"] = l["qst_rate"]
+            al = line_alloc.get(l["id"])
+            if l["allocatable"]: line["allocation"] = al or "all"
+            elif al: anomalies.append({"kind": "bill_allocation_on_neutral_account", "date": r["issue_date"], "account": l["code"],
+                                       "detail": f"Facture du {r['issue_date']} : répartition par logement sur le compte {l['code']}, qui ne se répartit pas : retirée."})
+            c = rnd(l["quantity"] * l["unit_price"] * 100)
+            g, v = (rnd(c * l["gst_rate"]) if l["gst"] else 0), (rnd(c * l["qst_rate"]) if l["qst"] else 0)
+            sub, gst, qst = sub + c, gst + g, qst + v
+            lines.append(line)
+        if (sub, gst, qst) != (cents(r["subtotal"]), cents(r["tax_gst"]), cents(r["tax_qst"])):
+            anomalies.append({"kind": "bill_taxes", "date": r["issue_date"], "detail": f"Facture du {r['issue_date']} : Brique dit {r['total']:.2f} $, ses lignes recalculées font {(sub + gst + qst) / 100:.2f} $. Les lignes font foi."})
+        mode = "accrual" if r["accounting_mode"] == "accrual" else "cash"
+        bill_ids[r["id"]] = sid("bill", r["id"])
+        bills.append({"id": bill_ids[r["id"]], "building_id": building_id, "supplier_id": sid("supplier", r["supplier_id"]), "number": r["invoice_number"],
+                      "issued_on": r["issue_date"], "due_on": r["due_date"], "project_id": sid("project", r["project_id"]) if r["project_id"] else None,
+                      "lines": lines, "subtotal": sub / 100, "gst": gst / 100, "qst": qst / 100, "total": (sub + gst + qst) / 100, "mode": mode,
+                      "entry_id": sid("entry", r["entry_id"]) if mode == "accrual" and r["entry_id"] in entry_set else None,
+                      "document_url": None, "note": r["notes"]})
+        if mode == "accrual" and r["entry_id"] not in entry_set:
+            anomalies.append({"kind": "accrual_bill_without_entry", "date": r["issue_date"], "detail": f"Facture du {r['issue_date']} aux fournisseurs sans écriture dans Brique."})
+        if r["document_path"]:
+            anomalies.append({"kind": "bill_document", "date": r["issue_date"], "detail": f"Facture du {r['issue_date']} : son document est un fichier du portable, pas repris (Hestia garde un lien)."})
+    tx_set = {t["id"] for t in transactions}
+    payments = []
+    for r in q("select * from bill_payments order by payment_date, id"):
+        tx = sid("transaction", r["bank_transaction_id"]) if r["bank_transaction_id"] else None
+        payments.append({"id": sid("bill_payment", r["id"]), "bill_id": bill_ids[r["bill_id"]], "paid_on": r["payment_date"], "amount": cents(r["amount"]) / 100,
+                         "method": r["method"] if r["method"] in ("interac", "check", "eft", "cash", "card", "other", "contrib_conjointes") else "other",
+                         "bank_transaction_id": tx if tx in tx_set else None, "entry_id": sid("entry", r["entry_id"]) if r["entry_id"] in entry_set else None, "note": r["notes"]})
+    loose = sum(1 for p in payments if not p["entry_id"])
+    if loose:
+        anomalies.append({"kind": "payments_without_entry", "detail": f"{loose} paiements de factures sans écriture liée dans Brique (la dépense est passée par la ligne de relevé, ou pas du tout) : à rapprocher à l'étape 8."})
+    # The mortgage's rates: Brique's interest_rates (percents), with the loan from its periods
+    loan_of = {r["start_date"]: r for r in q("select start_date, loan_ref, weekly_payment from mortgage_periods")}
+    rates = []
+    for r in q("select * from interest_rates order by start_date"):
+        m = loan_of.get(r["start_date"])
+        rates.append({"id": sid("rate", r["id"]), "building_id": building_id, "loan": (m["loan_ref"] if m else None) or "PR1", "start_date": r["start_date"],
+                      "prime_rate": r["prime_rate"], "discount": r["discount"], "rate": r["effective_rate"],
+                      "payment": cents(m["weekly_payment"]) / 100 if m and m["weekly_payment"] else None,
+                      "frequency": "hebdomadaire" if m and m["weekly_payment"] else None, "note": None})
+
     # Brique's figures, from its own tables: balances at each year end, and each year's income statement
     years = [int(y[0]) for y in q("select distinct substr(date, 1, 4) from journal_entries order by 1")]
     controls = []
@@ -184,12 +272,15 @@ def main(db_path, out_path):
             else: er["personal_expenses"] = cents(r["s"]) / 100
         controls.append({"year": y, "end": end, "balances": bal, **er})
 
-    out = {"format": "brique-export/3", "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    out = {"format": "brique-export/4", "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "building": building, "units": units, "accounts": accounts, "entries": entries,
            "bank_accounts": banks, "bank_transactions": transactions, "bank_rules": rules, "tenants": tenants, "leases": leases,
+           "suppliers": suppliers, "capital_projects": projects, "bills": bills, "bill_payments": payments, "cca_classes": cca, "mortgage_rates": rates,
            "controls": controls, "anomalies": anomalies,
            "counts": {"units": len(units), "accounts": len(accounts), "entries": len(entries), "bank_accounts": len(banks),
-                      "bank_transactions": len(transactions), "bank_rules": len(rules), "tenants": len(tenants), "leases": len(leases)}}
+                      "bank_transactions": len(transactions), "bank_rules": len(rules), "tenants": len(tenants), "leases": len(leases),
+                      "suppliers": len(suppliers), "capital_projects": len(projects), "bills": len(bills), "bill_payments": len(payments),
+                      "cca_classes": len(cca), "mortgage_rates": len(rates)}}
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     print(json.dumps({"counts": out["counts"], "years": years, "anomalies": len(anomalies)}))

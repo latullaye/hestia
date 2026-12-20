@@ -3,6 +3,7 @@
 import { addDays, instant, partsIn } from "@shared/time.ts";
 import { scoreAll, totals } from "@shared/risks.ts";
 import { allocate, equalShares } from "@shared/ledger.ts";
+import { computeTotals } from "@shared/bills.ts";
 import type { Found } from "@shared/tmdb.ts";
 import type { Tables } from "./types";
 import type { Weather } from "./weather";
@@ -248,7 +249,8 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   const acc = (code: string, name: string, kind: Tables["ledger_accounts"]["kind"], allocatable = false) =>
     ({ id: `a-${code}`, code, name, kind, parent_id: null, allocatable, active: true, note: null, ...sync });
   const ledger_accounts = [acc("1110", "Encaisse", "actif"), acc("1310", "Bâtiment", "actif"), acc("2300", "Hypothèque", "passif"),
-    acc("3100", "Mise de fonds", "capitaux"), acc("1210", "Loyers à recevoir", "actif", true), acc("2210", "Loyers payés d'avance", "passif", true), acc("4100", "Loyers", "revenu", true), acc("5400", "Entretien et réparations", "depense", true), acc("5600", "Taxes municipales", "depense", true)];
+    acc("3100", "Mise de fonds", "capitaux"), acc("1210", "Loyers à recevoir", "actif", true), acc("2210", "Loyers payés d'avance", "passif", true), acc("4100", "Loyers", "revenu", true), acc("5400", "Entretien et réparations", "depense", true), acc("5600", "Taxes municipales", "depense", true),
+    acc("1360", "Améliorations", "actif"), acc("2100", "Comptes fournisseurs", "passif"), acc("3220", "Contributions conjointes", "capitaux"), acc("5100", "Intérêts hypothécaires", "depense", true)];
   let k = 0;
   const entry = (entry_date: string, description: string, lines: Tables["journal_entries"]["lines"], source = "import") =>
     ({ id: `je-${++k}`, building_id: b, entry_date, description, source, source_ref: null, lines, reverses_id: null, note: null, ...sync });
@@ -267,6 +269,9 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
       return entry(day, both ? "Loyers du mois" : "Virement Interac N. GAGNON", [{ account_id: "a-1110", debit: amount, credit: 0 },
         { account_id: "a-4100", debit: 0, credit: amount, allocation: both ? [{ unit_id: "u-101", percent: 52.1739, amount: 1_200 }, { unit_id: "u-102", percent: 47.8261, amount: 1_100 }] : [{ unit_id: "u-102", percent: 100, amount: 1_100 }] }], "bank");
     }),
+    // 2026: the mortgage's monthly payment, interest and capital
+    ...Array.from({ length: 11 }, (_, m) => entry(`2026-${String(m + 1).padStart(2, "0")}-15`, "Versement hypothécaire PR1", [{ account_id: "a-2300", debit: 650, credit: 0 },
+      { account_id: "a-5100", debit: 1_800, credit: 0, allocation: allocate(1_800, equalShares(all)) }, { account_id: "a-1110", debit: 0, credit: 2_450 }], "bank")),
   ];
   const control = { year: 2025, end: "2025-12-31", revenue: 27_600, expenses: 6_690.5, personal_revenue: 0, personal_expenses: 2_016.83,
     balances: { 1110: 25_909.5, 1310: 600_000, 2300: 450_000, 3100: 155_000, 4100: 27_600, 5400: 1_890.5, 5600: 4_800 } };
@@ -285,7 +290,7 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     line("2025-03-14", "Paiement facture Balcons inc.", -1_250.5, "je-14"), line("2025-07-02", "Taxes municipales", -4_800, "je-15"),
     line("2025-12-01", "Dépôt des loyers de décembre", 2_300, "je-13"),
     line("2026-01-05", "Quincaillerie du coin", -86.23), line("2026-01-06", "Virement Interac loyer 101", 1_200), line("2026-01-09", "Frais de service", -6.95),
-    line("2026-01-03", "Virement Interac N. GAGNON", 1_150),
+    line("2026-01-03", "Virement Interac N. GAGNON", 1_150), line("2026-12-10", "Paiement PLOMBERIE QUARTIER", -396.66),
   ];
   const bank_rules = [
     { id: "br-1", building_id: b, name: "Loyer 101", pattern: "LOYER 101", match: "contains" as const, template: { kind: "rent" as const, unit: "101" }, priority: 10, active: true, note: null, ...sync },
@@ -300,7 +305,24 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     ({ id, building_id: b, unit_id, tenant_ids: [tenant], start_date, end_date, monthly_rent, kind, previous_id, terminated_on: null, termination_reason: null, conditions: null, note: null, ...sync });
   const leases = [lease("ls-1", "u-101", "tn-1", "2025-01-01", "2025-06-30", 1_200, "initial"), lease("ls-2", "u-101", "tn-1", "2025-07-01", "2026-06-30", 1_200, "renouvellement", "ls-1"),
     lease("ls-3", "u-102", "tn-2", "2025-01-01", null, 1_100, "initial")];
-  return { buildings, building_units: units, ledger_accounts, journal_entries, bank_accounts, bank_transactions, bank_rules, tenants, leases };
+  // Bills: the balcony, paid from the statement; a plumber's bill still owed (its withdrawal waits in the bank); works and the DPA; the rates
+  const supplier = (id: string, name: string, bank_pattern: string | null, default_account: string) =>
+    ({ id, building_id: b, name, contact: null, phone: null, email: null, address: null, bank_pattern, default_account, has_bills: true, active: true, note: null, ...sync });
+  const suppliers = [supplier("sp-1", "Balcons inc.", "BALCONS", "5400"), supplier("sp-2", "Plomberie du quartier", "PLOMBERIE QUARTIER", "5400")];
+  const bill = (id: string, supplier_id: string, number: string, issued_on: string, description: string, unit_price: number, taxes: boolean, allocation: "all" | "rented") => {
+    const lines = [{ description, quantity: 1, unit_price, gst: taxes, qst: taxes, account: "5400", allocation }];
+    return { id, building_id: b, supplier_id, number, issued_on, due_on: null, project_id: null, lines, ...computeTotals(lines), mode: "cash" as const, entry_id: null, document_url: null, note: null, ...sync };
+  };
+  const bills = [bill("bi-1", "sp-1", "B-2207", "2025-03-10", "Réparation du balcon", 1_250.5, false, "all"), bill("bi-2", "sp-2", "4471", "2026-12-01", "Chauffe-eau du 102", 345, true, "rented")];
+  const bill_payments = [{ id: "bp-1", bill_id: "bi-1", paid_on: "2025-03-14", amount: 1_250.5, method: "eft" as const, bank_transaction_id: "bt-1", entry_id: "je-14", note: null, ...sync }];
+  const capital_projects = [{ id: "cp-1", building_id: b, name: "Fenêtres du 102", contractor: null, status: "termine" as const, classification: "capital" as const, cca_class: "cl1",
+    fiscal_year: 2025, account: "1360", budget: 11_000, cost: 12_000, start_date: "2025-05-01", end_date: "2025-05-20", note: null, ...sync }];
+  const cca_classes = [{ id: "cc-1", building_id: b, code: "cl1", label: "Classe 1 : bâtiments (après 1987)", rate: 0.04, start_year: 2025, opening_ucc: 480_000, claims: {}, note: null, ...sync }];
+  const rate = (id: string, start_date: string, prime_rate: number, discount: number) =>
+    ({ id, building_id: b, loan: "PR1", start_date, prime_rate, discount, rate: Math.round((prime_rate - discount) * 1000) / 1000, payment: 2_450, frequency: "mensuel" as const, note: null, ...sync });
+  const mortgage_rates = [rate("mr-1", "2025-01-01", 7.2, 2), rate("mr-2", "2025-07-01", 6.95, 2.1)];
+  return { buildings, building_units: units, ledger_accounts, journal_entries, bank_accounts, bank_transactions, bank_rules, tenants, leases,
+    suppliers, bills, bill_payments, capital_projects, cca_classes, mortgage_rates };
 }
 
 // The add sheet's search, in the demo: a few fictional titles that match what is typed
