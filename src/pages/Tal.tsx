@@ -1,10 +1,12 @@
 // Immeuble › TAL: the cases before the Tribunal administratif du logement, their parties and documents, and what is
 // due next (_shared/tal.ts): deadlines that follow from the documents sent to the TAL, the hearing, reminders. The
 // documents themselves stay where they are (a link): Hestia keeps no files.
-import { CalendarArrowDown, ExternalLink, Plus, Trash2 } from "lucide-react";
+import { CalendarArrowDown, ExternalLink, Paperclip, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type Deadline, type TalCase, type TalDocument, type TalParty, TAL_CATEGORIES, caseDeadlines, deadlinesIcs, openDeadlines, talCategory } from "@shared/tal.ts";
+import { Attachments } from "../components/Attachments";
 import { Empty, Field, Sheet, toast } from "../components/ui";
+import { Drill, booksPath } from "../lib/books-nav";
 import { useHousehold, useTable, useToday } from "../lib/hooks";
 import { store } from "../lib/store";
 
@@ -89,6 +91,7 @@ function CaseSheet({ c, t, today, onClose }: { c: Partial<TalCase>; t: Tal; toda
   const [doc, setDoc] = useState<Partial<TalDocument> | null>(null);
   const [party, setParty] = useState<Partial<TalParty> | null>(null);
   const [reminder, setReminder] = useState<{ due_on: string; description: string } | null>(null);
+  const files = useTable("documents").filter((x) => !x.deleted_at && x.tal_document_id);
   const parties = t.parties.filter((p) => p.case_id === f.id), docs = t.documents.filter((d) => d.case_id === f.id)
     .sort((a, b) => (a.doc_date ?? a.transmitted_on ?? "").localeCompare(b.doc_date ?? b.transmitted_on ?? ""));
   const deadlines = f.id ? caseDeadlines(f as TalCase, t.parties, t.documents, t.reminders, today) : [];
@@ -152,19 +155,20 @@ function CaseSheet({ c, t, today, onClose }: { c: Partial<TalCase>; t: Tal; toda
                 <span>{d.title}</span>
                 <span className="small muted">{talCategory(d.category)}{d.party_id ? ` · ${parties.find((p) => p.id === d.party_id)?.name ?? ""}` : ""}{d.transmitted_on ? ` · transmis le ${d.transmitted_on}` : d.doc_date ? ` · ${d.doc_date}` : ""} · {TAL_STATUS[d.tal_status]}</span>
               </button>
+              {files.filter((x) => x.tal_document_id === d.id).slice(0, 1).map((x) => <Drill key={x.id} to={booksPath.document(x.id)} className="icon-btn" title={`Ouvrir ${x.file_name}`}><Paperclip /></Drill>)}
               {safe(d.document_url) && <a className="icon-btn" href={safe(d.document_url)!} target="_blank" rel="noreferrer" aria-label={`Ouvrir ${d.title}`}><ExternalLink /></a>}
             </div>
           ))}
           {!docs.length && <span className="small muted">Aucun document.</span>}
         </div>
       </>}
-      {doc && <DocumentSheet d={doc} parties={parties} onClose={() => setDoc(null)} />}
+      {doc && <DocumentSheet d={doc} parties={parties} buildingId={f.building_id!} onClose={() => setDoc(null)} />}
       {party && <PartySheet p={party} t={t} onClose={() => setParty(null)} />}
     </Sheet>
   );
 }
 
-function DocumentSheet({ d, parties, onClose }: { d: Partial<TalDocument>; parties: TalParty[]; onClose: () => void }) {
+function DocumentSheet({ d, parties, buildingId, onClose }: { d: Partial<TalDocument>; parties: TalParty[]; buildingId: string; onClose: () => void }) {
   const [f, setF] = useState<Partial<TalDocument>>({ ...d, title: d.title ?? "" });
   const set = (k: keyof TalDocument) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value || null });
   const save = () => {
@@ -199,7 +203,9 @@ function DocumentSheet({ d, parties, onClose }: { d: Partial<TalDocument>; parti
           {Object.entries(TAL_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         <Field label="Transmis le" hint="C'est cette date qui fait courir ou respecte une échéance."><input type="date" className="input" value={f.transmitted_on ?? ""} onChange={set("transmitted_on")} /></Field>
       </div>
-      <Field label="Lien vers le fichier"><input className="input" inputMode="url" value={f.document_url ?? ""} onChange={set("document_url")} placeholder="https://…" /></Field>
+      {f.id ? <Attachments buildingId={buildingId} kind="tal" link={{ tal_document_id: f.id }} title={f.title || "Document du TAL"} date={f.doc_date} />
+        : <span className="small muted">Enregistre le document pour y joindre son fichier.</span>}
+      <Field label="Lien vers le fichier (ailleurs)"><input className="input" inputMode="url" value={f.document_url ?? ""} onChange={set("document_url")} placeholder="https://…" /></Field>
       <Field label="Lien au TAL"><input className="input" inputMode="url" value={f.tal_url ?? ""} onChange={set("tal_url")} placeholder="https://…" /></Field>
       <Field label="Note"><input className="input" value={f.note ?? ""} onChange={set("note")} /></Field>
     </Sheet>

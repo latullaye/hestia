@@ -11,6 +11,7 @@ import { type Bill, billState, paymentEntry, supplierFor } from "@shared/bills.t
 import { AllocationPicker } from "../components/AllocationPicker";
 import { Empty, Field, Segmented, Sheet, toast } from "../components/ui";
 import { readPdf } from "../lib/bank-pdf";
+import { addDocument } from "../lib/documents";
 import { Drill, booksPath } from "../lib/books-nav";
 import { money } from "../lib/building";
 import { plural } from "../lib/domain";
@@ -106,7 +107,9 @@ function Line({ tx, books, marked, onOpen }: { tx: BankTransaction; books: Retur
       <div className="row" style={{ gap: 10 }}>
         <span className="small muted num" style={{ minWidth: 86 }}>{tx.posted_on}</span>
         <span className="grow">{tx.description}</span>
-        <b className="num" style={{ color: tx.amount < 0 ? undefined : "var(--accent)" }}>{money(tx.amount)}</b>
+        {tx.document_id
+          ? <Drill to={booksPath.document(tx.document_id, tx.page)} title={`Voir le relevé${tx.page ? `, page ${tx.page}` : ""}`}><b className="num">{money(tx.amount)}</b></Drill>
+          : <b className="num" style={{ color: tx.amount < 0 ? undefined : "var(--accent)" }}>{money(tx.amount)}</b>}
       </div>
       <div className="row wrap" style={{ gap: 8 }}>
         {entry && <span className="grow small muted">Écriture : <Drill to={booksPath.entry(entry.id)}>{accountsOf(entry)}</Drill></span>}
@@ -198,7 +201,8 @@ function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: Ret
           <button className="btn grow" onClick={() => { store.put("bank_transactions", { id: tx.id, ignored_at: new Date().toISOString(), note: note.trim() || null }); toast("Mise de côté"); onClose(); }}>Mettre de côté</button>
           <button className="btn primary grow" disabled={!draft || "error" in draft} onClick={save}>Classer</button>
         </>}>
-      <p className="small muted">{tx.posted_on} · {bank.code} · <b className="num">{money(tx.amount)}</b>{tx.balance != null ? ` · solde ${money(tx.balance)}` : ""}</p>
+      <p className="small muted">{tx.posted_on} · {bank.code} · <b className="num">{money(tx.amount)}</b>{tx.balance != null ? ` · solde ${money(tx.balance)}` : ""}
+        {tx.document_id && <> · <Drill to={booksPath.document(tx.document_id, tx.page)}>le relevé{tx.page ? `, page ${tx.page}` : ""}</Drill></>}</p>
       {entry ? (
         <div className="card flush list">
           {entry.lines.map((l, k) => (
@@ -232,7 +236,7 @@ function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: Ret
 
 // A statement from Desjardins (AccèsD › Relevés › CSV): new lines added, those already there left alone
 type Group = { key: string; code: string; title: string; lines: StatementLine[]; check: SectionCheck | null };
-type Read = { file: string; groups: Group[]; skipped: number; notes: string[] };
+type Read = { file: string; groups: Group[]; skipped: number; notes: string[]; pdf?: { file: File; start: string | null; end: string | null } };
 const norm = (code: string) => code.replace(/\s/g, "").toUpperCase();
 
 // A statement, CSV (read here, offline) or PDF (read by Claude, then checked here): one group per account, each added
@@ -249,7 +253,7 @@ function ImportStatement({ buildingId }: { buildingId: string }) {
       if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {
         setBusy(true);
         const st = await readPdf(f);
-        r = { file: f.name, skipped: 0, notes: st.notes ?? [],
+        r = { file: f.name, skipped: 0, notes: st.notes ?? [], pdf: { file: f, start: st.period_start, end: st.period_end },
           groups: checkStatement(st).map((c, i) => ({ key: `${i}`, code: c.section.code, title: c.section.title, lines: c.lines, check: c })) };
       } else {
         const { lines, skipped } = parseDesjardinsCsv(await f.text());
@@ -262,24 +266,39 @@ function ImportStatement({ buildingId }: { buildingId: string }) {
     setRead(r);
   };
   const plan = (read?.groups ?? []).map((g) => {
-    const bankId = chosen[g.key] ?? "", { fresh, known } = bankId ? newLines(g.lines, bankId, transactions) : { fresh: [], known: 0 };
-    return { g, bankId, fresh, known, blocked: !!g.check && !g.check.ok };
+    const bankId = chosen[g.key] ?? "", { fresh, known, matched } = bankId ? newLines(g.lines, bankId, transactions) : { fresh: [], known: 0, matched: [] };
+    return { g, bankId, fresh, known, matched, blocked: !!g.check && !g.check.ok };
   });
   const adding = plan.filter((p) => p.bankId && !p.blocked).reduce((n, p) => n + p.fresh.length, 0);
-  const add = () => {
+  // a PDF is kept as the statement: the lines already there are tied to it too, with their page
+  const linking = read?.pdf ? plan.filter((p) => p.bankId && !p.blocked).reduce((n, p) => n + p.matched.length, 0) : 0;
+  const add = async () => {
     if (!read) return;
-    for (const p of plan) if (p.bankId && !p.blocked) for (const l of p.fresh)
-      store.put("bank_transactions", { bank_account_id: p.bankId, posted_on: l.posted_on, seq: l.seq, description: l.description, amount: l.amount, balance: l.balance,
-        interest: l.interest, capital: l.capital, entry_id: null, ignored_at: null, file: read.file, note: null } as BankTransaction);
-    toast(plural(adding, "ligne ajoutée", "lignes ajoutées")); setRead(null);
+    let doc: { id: string } | null = null;
+    if (read.pdf) {
+      const { file, start, end } = read.pdf;
+      try {
+        doc = await addDocument(file, { building_id: buildingId, kind: "releve", title: start && end ? `Relevé du ${start} au ${end}` : `Relevé ${file.name}`,
+          period_start: start, period_end: end, doc_date: end });
+      } catch (e) { setError((e as Error).message); return; }
+    }
+    const on = (l: StatementLine) => (doc ? { document_id: doc.id, page: l.page ?? null } : {});
+    for (const p of plan) if (p.bankId && !p.blocked) {
+      for (const l of p.fresh)
+        store.put("bank_transactions", { bank_account_id: p.bankId, posted_on: l.posted_on, seq: l.seq, description: l.description, amount: l.amount, balance: l.balance,
+          interest: l.interest, capital: l.capital, entry_id: null, ignored_at: null, file: read.file, note: null, ...on(l) } as BankTransaction);
+      if (doc) for (const m of p.matched) store.put("bank_transactions", { id: m.id, ...on(m.line) });
+    }
+    toast([adding && plural(adding, "ligne ajoutée", "lignes ajoutées"), doc && "relevé gardé"].filter(Boolean).join(", ") || "Rien à ajouter"); setRead(null);
   };
   const where = (g: Group, i: number) => { const l = g.check!.section.lines[i]; return l ? `Le ${l.date}, « ${l.description} »` : "Au solde final"; };
   return (
     <div className="card col" style={{ gap: 8 }}>
       <div className="row"><FileUp /><b className="grow">Importer un relevé</b></div>
       <p className="small muted">Le CSV de Desjardins est lu ici, dans le navigateur, même hors ligne. Un PDF est lu par Claude (le fichier passe par
-        l'API d'Anthropic et n'est pas gardé), puis l'app vérifie que les soldes se suivent du solde reporté au solde final avant de proposer quoi que ce soit.
-        Les lignes déjà là ne sont pas ajoutées deux fois.</p>
+        l'API d'Anthropic, qui ne le garde pas), puis l'app vérifie que les soldes se suivent du solde reporté au solde final avant de proposer quoi que ce soit ;
+        le PDF est ensuite gardé dans Hestia, et chaque montant l'ouvre à sa page. Les lignes déjà là ne sont pas ajoutées deux fois : un relevé PDF d'un mois
+        déjà importé en CSV s'y rattache.</p>
       <Field label="Relevé (CSV ou PDF)"><input type="file" accept=".csv,text/csv,.pdf,application/pdf" className="input" disabled={busy} onChange={(e) => void pick(e.target.files?.[0])} /></Field>
       {busy && <span className="small muted" role="status">Claude lit le relevé… (une minute environ)</span>}
       {error && <span className="small" style={{ color: "var(--danger)" }}>{error}</span>}
@@ -304,7 +323,9 @@ function ImportStatement({ buildingId }: { buildingId: string }) {
         ))}
         {read.notes.map((n, i) => <span key={i} className="small" style={{ color: "var(--warn)" }}>Claude : {n}</span>)}
         {!!read.skipped && <span className="small">{plural(read.skipped, "ligne illisible", "lignes illisibles")}</span>}
-        <button className="btn primary" disabled={!adding} onClick={add}>Ajouter {plural(adding, "ligne")}</button>
+        <button className="btn primary" disabled={!adding && !linking} onClick={() => void add()}>
+          {read.pdf ? `Garder le relevé${adding ? ` et ajouter ${plural(adding, "ligne")}` : ""}` : `Ajouter ${plural(adding, "ligne")}`}</button>
+        {read.pdf && <span className="small muted">Le PDF est gardé dans Hestia (privé) : chaque montant de ce relevé l'ouvre à sa page{linking ? `, y compris les ${plural(linking, "ligne déjà là", "lignes déjà là")}` : ""}.</span>}
       </>}
     </div>
   );

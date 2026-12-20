@@ -42,13 +42,15 @@ document dit ce qui existe, les règles, et ce qui vient.
 | 5 | Fournisseurs, factures (TPS/TVQ), travaux et DPA, hypothèque | Fait |
 | 6 | Dossiers du TAL et leurs échéances (calendrier, notifications) | Fait (calendrier téléchargé ; pas encore de notifications) |
 | 7 | Rapports, analyse, archives téléchargeables, outils de Claude | Fait (outils en lecture seule) |
-| 7b | Poste de travail sur ordinateur : chiffres cliquables et onglets ; éditeur d'écriture et clés de répartition ; pièces PDF | En cours (chiffres, onglets, éditeur et clés faits) |
+| 7b | Poste de travail sur ordinateur : chiffres cliquables et onglets ; éditeur d'écriture et clés de répartition ; pièces PDF | Fait (PR #63) |
 | 8 | Écarts des années passées, fermeture des exercices | À venir |
 
 ## Reprendre les données de Brique
 
-1. Sur le portable, avec Python 3 (format `brique-export/6` : avec la banque, les baux, les factures, les travaux, les taux, le TAL, les évaluations et le loyer économique) (aucune bibliothèque à installer) :
-   `python scripts/brique-export.py <chemin de brique.db> brique-export.json`. Le script ouvre la base en lecture seule
+1. Sur le portable, avec Python 3 (format `brique-export/7` : avec la banque, les baux, les factures, les travaux, les taux, le TAL, les évaluations, le loyer économique et les pièces) :
+   `python scripts/brique-export.py <chemin de brique.db> brique-export.json [dossier des pièces]`. Avec le troisième
+   argument, les PDF de Brique (relevés, factures, papiers du TAL en cours) sont copiés dans ce dossier, nommés par leur
+   contenu ; `pdfplumber` (facultatif) trouve la page de chaque ligne de relevé. Le script ouvre la base en lecture seule
    et écrit un fichier : immeuble, logements (celui de la famille compris, pris dans les réglages de Brique), plan
    comptable, écritures (lignes au cent, répartitions), et les chiffres de Brique pour chaque année, calculés de ses
    propres tables. Ce qui ne passe pas les règles de Hestia est listé dans `anomalies`, jamais changé en silence (la
@@ -58,7 +60,9 @@ document dit ce qui existe, les règles, et ce qui vient.
    écriture. Les identifiants viennent du fichier (uuid5 de la table et de l'identifiant de Brique) : reprendre deux
    fois met à jour. Une écriture reprise puis corrigée dans Hestia serait remplacée par la version de Brique : on
    reprend de nouveau seulement tant que Brique reste la référence.
-3. Les chiffres de Brique restent sur l'immeuble (`buildings.reference_figures.brique`) : l'écran compare, année par
+3. Les pièces : Aperçu › Pièces › « Choisir les fichiers », tout le dossier d'un coup. Chaque fichier est reconnu à son
+   contenu (sha256), vérifié, puis envoyé ; un fichier inconnu est ignoré. On peut s'y prendre en plusieurs fois.
+4. Les chiffres de Brique restent sur l'immeuble (`buildings.reference_figures.brique`) : l'écran compare, année par
    année, les livres de Hestia avec eux (`compareYears`). Un écart s'affiche avec les deux montants.
 
 Le fichier contient toute la comptabilité : il reste sur un appareil de confiance, jamais dans le dépôt.
@@ -187,7 +191,10 @@ Le fichier contient toute la comptabilité : il reste sur un appareil de confian
   (`owner_rents`, loyer par mois sur une période).
 - **Archives** (sur un appareil de confiance, notées au journal des accès comme une sauvegarde) : le grand livre de
   l'année en CSV (`journalCsv` : point-virgule, virgule décimale, répartition par logement) et l'archive complète en JSON
-  (`hestia-immeuble/1` : les écritures, lignes de relevés, factures et paiements de l'année, le reste en entier).
+  (`hestia-immeuble/1` : les écritures, lignes de relevés, factures et paiements de l'année, le reste en entier). L'archive
+  **ZIP** de l'année réunit les deux et ses pièces (`yearDocuments` : relevés de ses mois, factures émises ou payées
+  dans l'année, le reste par date), rangées dans `pieces/<sorte>/` ; une pièce introuvable est nommée dans
+  `pieces-manquantes.txt`. La sauvegarde chiffrée (Réglages › Sécurité), elle, ne garde que les données.
 - Reprise de Brique (format `brique-export/6`) : 8 évaluations (rôle et externes) et 5 périodes de loyer économique, qui
   se suivent sans trou jusqu'à juin 2026 (à prolonger).
 
@@ -215,6 +222,7 @@ ce qui le compose (`Drill`, `src/lib/books-nav.tsx`). Chaque détail a son adres
 | `#/immeuble/factures?facture=<id>` | une facture, ouverte |
 | `#/immeuble/rapports?annee=2025` | les rapports d'une année |
 | `#/immeuble/saisie` (`?de=`, `?corrige=`, `?copie=`, `?ligne=`) | saisir une écriture ; en modifier, corriger, copier une ; partager une ligne de relevé |
+| `#/immeuble/piece/<id>?page=2` | une pièce, ouverte à sa page, et les lignes de relevé qu'elle porte |
 
 Un clic ouvre le détail dans un nouvel onglet (`bookTabs`, gardés dans le navigateur de l'appareil) ; la barre latérale
 change l'onglet actif. Le téléphone garde les écrans simples : un lien y va à sa page.
@@ -234,3 +242,17 @@ prépare. Une écriture, elle, garde une **copie** des pourcentages et des monta
 viennent : modifier une clé change les écritures à venir, jamais celles qui sont passées. Une clé retirée laisse les
 écritures intactes ; les règles et factures qui s'en servaient demandent une autre répartition.
 
+
+## Les pièces
+
+Un fichier (`documents`) est rangé dans le compartiment privé `books` de Supabase Storage, sous
+`<immeuble>/<sha256>` : son nom est son contenu, donc un même fichier n'est gardé qu'une fois, et la base refuse deux
+fiches vivantes pour le même contenu. Les règles d'accès sont celles des livres (adulte avec deux facteurs) ; on peut
+lire et ajouter, jamais remplacer ni effacer un fichier : retirer une pièce, c'est `deleted_at` sur sa fiche. Une fiche
+dit sa sorte (relevé, facture, TAL, bail, autre), ses dates (période d'un relevé), sa taille, son nombre de pages et ce
+à quoi elle se rattache (`bill_id`, `tal_document_id`, `lease_id`). Une ligne de relevé dit sur quelle pièce et à quelle
+page elle est imprimée (`bank_transactions.document_id`, `page`).
+
+Le plan gratuit permet 1 Go et 50 Mo par fichier : des années de relevés et de papiers en prennent une petite part
+(Aperçu › Pièces dit la place prise). Une fiche peut exister avant son fichier (`uploaded_at` vide) : c'est le cas après la reprise, jusqu'à ce que
+les fichiers soient choisis.

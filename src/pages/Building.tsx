@@ -6,9 +6,11 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AllocationKeys } from "../components/AllocationKeys";
 import { BooksTabs } from "../components/BooksTabs";
+import { DocumentsCard } from "../components/DocumentsCard";
 import { Empty, Field, Segmented, SyncPill, confirmDialog, toast } from "../components/ui";
 import { BOOKS_TABS, Drill, booksPath } from "../lib/books-nav";
 import { BankView } from "./Bank";
+import { DocumentView } from "./DocumentView";
 import { EntryEditor } from "./EntryEditor";
 import { EntryView, JournalView, LedgerView, TrialView } from "./Ledger";
 import { BillsView } from "./Bills";
@@ -22,8 +24,8 @@ import { useSyncStatus, useTable } from "../lib/hooks";
 import { useLogAccess } from "../lib/log-access";
 import { useSession } from "../lib/session";
 
-type Section = "apercu" | "journal" | "grand-livre" | "balance" | "banque" | "baux" | "factures" | "travaux" | "tal" | "rapports" | "ecriture" | "saisie";
-const SECTIONS = new Set<string>(["journal", "grand-livre", "balance", "banque", "baux", "factures", "travaux", "tal", "rapports", "ecriture", "saisie"]);
+type Section = "apercu" | "journal" | "grand-livre" | "balance" | "banque" | "baux" | "factures" | "travaux" | "tal" | "rapports" | "ecriture" | "saisie" | "piece";
+const SECTIONS = new Set<string>(["journal", "grand-livre", "balance", "banque", "baux", "factures", "travaux", "tal", "rapports", "ecriture", "saisie", "piece"]);
 
 export function Building() {
   const { isAdult } = useSession(), twoFactors = useTwoFactors(), navigate = useNavigate();
@@ -59,9 +61,9 @@ export function Building() {
         </div>
       ) : twoFactors === null ? null : buildings.length ? (
         <>
-          <div className="tabs-scroll books-seg"><Segmented value={tab === "ecriture" || tab === "saisie" ? "journal" : tab} onChange={(t) => navigate(t === "apercu" ? "/immeuble" : `/immeuble/${t}`)}
+          <div className="tabs-scroll books-seg"><Segmented value={tab === "ecriture" || tab === "saisie" ? "journal" : tab === "piece" ? "banque" : tab} onChange={(t) => navigate(t === "apercu" ? "/immeuble" : `/immeuble/${t}`)}
             options={BOOKS_TABS.map((t) => ({ value: (t.to.split("/")[2] ?? "apercu") as Section, label: t.label }))} /></div>
-          {tab === "ecriture" ? <EntryView id={id ?? ""} /> : tab === "saisie" ? <EntryEditor buildingId={buildings[0].id} /> : buildings.map((b) => view(b.id))}
+          {tab === "ecriture" ? <EntryView id={id ?? ""} /> : tab === "piece" ? <DocumentView id={id ?? ""} /> : tab === "saisie" ? <EntryEditor buildingId={buildings[0].id} /> : buildings.map((b) => view(b.id))}
         </>
       ) : (
         <ImportCard />
@@ -93,6 +95,7 @@ function Overview({ id }: { id: string }) {
         </div>
       </div>
       <AllocationKeys buildingId={id} />
+      <DocumentsCard buildingId={id} />
 
       {brique && (
         <>

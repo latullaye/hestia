@@ -294,6 +294,13 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     line("2026-01-03", "Virement Interac N. GAGNON", 1_150), line("2026-12-10", "Paiement PLOMBERIE QUARTIER", -396.66),
     line("2026-12-12", "ENERGIR GAZ NATUREL", -412.3),
   ];
+  // The July statement kept as a PDF (the taxes are on its second page) and the balcony's bill: the demo draws them
+  const docRow = (id: string, kind: "releve" | "facture", title: string, extra: object) => ({ id, building_id: b, kind, title, file_name: `${id}.pdf`, mime: "application/pdf",
+    size: 2_048, sha256: id.slice(-1).repeat(64), storage_path: `${b}/${id.slice(-1).repeat(64)}`, uploaded_at: "2026-12-20T12:05:00Z", page_count: 2, doc_date: null,
+    period_start: null, period_end: null, bill_id: null, tal_document_id: null, lease_id: null, note: null, ...sync, ...extra });
+  const documents = [docRow("dm-a", "releve", "Relevé de juillet 2025", { period_start: "2025-07-01", period_end: "2025-07-31", doc_date: "2025-07-31" }),
+    docRow("dm-b", "facture", "Facture B-2207", { bill_id: "bi-1", doc_date: "2025-03-10", page_count: 1 })];
+  Object.assign(bank_transactions[1], { document_id: "dm-a", page: 2 });
   const bank_rules = [
     { id: "br-1", building_id: b, name: "Loyer 101", pattern: "LOYER 101", match: "contains" as const, template: { kind: "rent" as const, unit: "101" }, priority: 10, active: true, note: null, ...sync },
     { id: "br-2", building_id: b, name: "Quincaillerie", pattern: "QUINCAILLERIE", match: "contains" as const, template: { account: "5400", allocation: "rented" as const }, priority: 30, active: true, note: null, ...sync },
@@ -324,7 +331,7 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   const rate = (id: string, start_date: string, prime_rate: number, discount: number) =>
     ({ id, building_id: b, loan: "PR1", start_date, prime_rate, discount, rate: Math.round((prime_rate - discount) * 1000) / 1000, payment: 2_450, frequency: "mensuel" as const, note: null, ...sync });
   const mortgage_rates = [rate("mr-1", "2025-01-01", 7.2, 2), rate("mr-2", "2025-07-01", 6.95, 2.1)];
-  return { buildings, building_units: units, ledger_accounts, journal_entries, bank_accounts, bank_transactions, bank_rules, tenants, leases,
+  return { buildings, building_units: units, ledger_accounts, journal_entries, bank_accounts, bank_transactions, bank_rules, documents, tenants, leases,
     suppliers, bills, bill_payments, capital_projects, cca_classes, mortgage_rates, ...demoTal(b),
     property_valuations: [{ id: "pv-1", building_id: b, kind: "municipale" as const, valued_on: "2025-01-01", value: 640_000, source_date: "2023-07-01", appraiser: null, note: null, ...sync }],
     owner_rents: [{ id: "or-1", building_id: b, unit_id: "u-103", start_date: "2025-01-01", end_date: null, monthly_rent: 1_350, note: null, ...sync }],

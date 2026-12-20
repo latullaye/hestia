@@ -1,5 +1,6 @@
 // The rows of the database, as the app sees them (see docs/DATA_MODEL.md and supabase/migrations).
 import type { NotifyPrefs } from "@shared/notify-prefs.ts";
+import type { BooksDocument } from "@shared/documents.ts";
 import type { AllocationKey, BuildingUnit, FiscalPeriod, JournalEntry, LedgerAccount } from "@shared/ledger.ts";
 import type { BankAccount, BankRule, BankTransaction } from "@shared/bank.ts";
 import type { Lease, Tenant } from "@shared/rent.ts";
@@ -109,6 +110,7 @@ export type TalReminderRow = Sync & TalReminder;
 export type PropertyValuationRow = Sync & PropertyValuation;
 export type OwnerRentRow = Sync & OwnerRent;
 export type AllocationKeyRow = Sync & AllocationKey & { note: string | null };
+export type DocumentRow = Sync & BooksDocument;
 
 export type Tables = {
   members: Member; settings: Setting; events: CalEvent; event_comments: EventComment; birthdays: Birthday; countdowns: Countdown; dishes: Dish;
@@ -121,7 +123,7 @@ export type Tables = {
   bank_accounts: BankAccountRow; bank_transactions: BankTransactionRow; bank_rules: BankRuleRow; tenants: TenantRow; leases: LeaseRow;
   suppliers: SupplierRow; capital_projects: CapitalProjectRow; bills: BillRow; bill_payments: BillPaymentRow; cca_classes: CcaClassRow; mortgage_rates: MortgageRateRow;
   tal_cases: TalCaseRow; tal_parties: TalPartyRow; tal_documents: TalDocumentRow; tal_reminders: TalReminderRow;
-  property_valuations: PropertyValuationRow; owner_rents: OwnerRentRow; allocation_keys: AllocationKeyRow;
+  property_valuations: PropertyValuationRow; owner_rents: OwnerRentRow; allocation_keys: AllocationKeyRow; documents: DocumentRow;
 };
 export type TableName = keyof Tables;
 export const TABLES: TableName[] = ["members", "settings", "events", "event_comments", "birthdays", "countdowns", "dishes", "meal_plan", "shopping_lists",
@@ -130,4 +132,4 @@ export const TABLES: TableName[] = ["members", "settings", "events", "event_comm
   "risk_reviews", "preparedness_items", "watch_items", "watch_seasons",
   "buildings", "building_units", "ledger_accounts", "fiscal_periods", "journal_entries", "bank_accounts", "bank_transactions", "bank_rules", "tenants", "leases",
   "suppliers", "capital_projects", "bills", "bill_payments", "cca_classes", "mortgage_rates",
-  "tal_cases", "tal_parties", "tal_documents", "tal_reminders", "property_valuations", "owner_rents", "allocation_keys"];
+  "tal_cases", "tal_parties", "tal_documents", "tal_reminders", "property_valuations", "owner_rents", "allocation_keys", "documents"];

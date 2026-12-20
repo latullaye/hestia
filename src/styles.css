@@ -925,6 +925,7 @@ table.dense tfoot tr.sum td { border-top: 2px solid var(--line); font-weight: 70
 .filter .input { min-width: 150px; font-weight: 400; color: var(--ink); }
 .filter.grow .input { width: 100%; }
 .marked { background: var(--accent-soft); border-radius: 8px; }
+.doc-frame { width: 100%; height: calc(100vh - 240px); min-height: 480px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .entry-lines { display: flex; flex-direction: column; gap: 6px; }
 .entry-line { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(120px, 2fr) 120px 120px 44px; gap: 6px; align-items: center; }
 .entry-line .r { text-align: right; }

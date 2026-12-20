@@ -8,7 +8,11 @@ import { type Books, type OwnerRent, type PropertyValuation, analysis, journalCs
 import type { IncomeRow, TrialRow } from "@shared/ledger.ts";
 import { Empty, Field, Segmented, Sheet, toast } from "../components/ui";
 import { Drill, booksPath } from "../lib/books-nav";
+import { archiveName, yearDocuments } from "@shared/documents.ts";
 import { money } from "../lib/building";
+import { fileOf } from "../lib/documents";
+import { plural } from "../lib/domain";
+import { type ZipEntry, zip } from "../lib/zip";
 import { useHousehold, useTable, useToday } from "../lib/hooks";
 import { useSession } from "../lib/session";
 import { store } from "../lib/store";
@@ -185,14 +189,16 @@ function OwnerRentSheet({ v, onClose }: { v: Partial<OwnerRent>; onClose: () => 
 const BOOK_TABLES = TABLES.slice(TABLES.indexOf("buildings"));
 function Archives({ b, y, buildingId }: { b: Books; y: number; buildingId: string }) {
   const { demo } = useSession();
-  const save = (name: string, body: string, type: string, what: string) => {
+  const save = (name: string, body: string | Blob, type: string, what: string) => {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([body], { type })); a.download = name; a.click();
+    a.href = URL.createObjectURL(typeof body === "string" ? new Blob([body], { type }) : body); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     if (!demo && navigator.onLine) void supabase.rpc("log_access", { p_area: "sauvegarde", p_what: what }).then(() => {}, () => {});
   };
   const csv = () => save(`immeuble-grand-livre-${y}.csv`, journalCsv(b, `${y}-01-01`, `${y}-12-31`), "text/csv;charset=utf-8", `le grand livre de l'immeuble ${y}`);
-  const json = () => {
+  // The year's archive: its rows (JSON), its general ledger (CSV) and its documents (statements, bills, the TAL's papers)
+  const [busy, setBusy] = useState<string | null>(null);
+  const archive = async () => {
     const from = `${y}-01-01`, to = `${y}-12-31`;
     const dated: Record<string, string> = { journal_entries: "entry_date", bank_transactions: "posted_on", bills: "issued_on", bill_payments: "paid_on" };
     const tables = Object.fromEntries(BOOK_TABLES.map((t) => {
@@ -200,17 +206,31 @@ function Archives({ b, y, buildingId }: { b: Books; y: number; buildingId: strin
       const key = dated[t];
       return [t, key ? rows.filter((r) => String(r[key]) >= from && String(r[key]) <= to) : rows];
     }));
-    save(`immeuble-archive-${y}.json`, JSON.stringify({ format: "hestia-immeuble/1", year: y, exported_at: new Date().toISOString(), tables }, null, 1),
-      "application/json", `l'archive de l'immeuble ${y}`);
+    const enc = new TextEncoder(), entries: ZipEntry[] = [
+      { name: `immeuble-${y}.json`, data: enc.encode(JSON.stringify({ format: "hestia-immeuble/1", year: y, exported_at: new Date().toISOString(), tables }, null, 1)) },
+      { name: `grand-livre-${y}.csv`, data: enc.encode(journalCsv(b, from, to)) },
+    ];
+    const docs = yearDocuments(y, { documents: store.rows("documents").filter((d) => d.building_id === buildingId), bills: store.rows("bills"), payments: store.rows("bill_payments") });
+    const missing: string[] = [];
+    for (const [i, d] of docs.entries()) {
+      setBusy(`Pièce ${i + 1} sur ${docs.length}…`);
+      try { entries.push({ name: archiveName(d), data: new Uint8Array(await (await fileOf(d)).arrayBuffer()) }); }
+      catch (e) { missing.push(`${d.title} (${d.file_name}) : ${(e as Error).message}`); }
+    }
+    if (missing.length) entries.push({ name: "pieces-manquantes.txt", data: enc.encode(`Pièces qui n'ont pas pu être mises dans l'archive :\n${missing.join("\n")}\n`) });
+    setBusy(null);
+    save(`immeuble-archive-${y}.zip`, zip(entries), "application/zip", `l'archive de l'immeuble ${y} (${plural(docs.length - missing.length, "pièce")})`);
+    if (missing.length) toast(`${plural(missing.length, "pièce")} manque${missing.length > 1 ? "nt" : ""} : la liste est dans l'archive.`);
   };
   return (
     <div className="card col" style={{ gap: 8 }}>
       <b>Archives {y}</b>
       <div className="row wrap" style={{ gap: 8 }}>
         <button className="btn" onClick={csv}><Download />Grand livre (CSV)</button>
-        <button className="btn" onClick={json}><Download />Archive complète (JSON)</button>
+        <button className="btn" disabled={!!busy} onClick={() => void archive().catch((e: Error) => { setBusy(null); toast(e.message); })}><Download />{busy ?? "Archive complète (ZIP)"}</button>
       </div>
-      <span className="small muted">Le fichier contient la comptabilité de l'immeuble : à garder sur un appareil de confiance. Le téléchargement est inscrit au
+      <span className="small muted">L'archive (ZIP) contient les données de l'année (JSON), son grand livre (CSV) et ses pièces : relevés, factures, documents du
+        TAL. Une pièce jamais ouverte sur cet appareil se télécharge à ce moment. Le fichier contient la comptabilité de l'immeuble : à garder sur un appareil de confiance. Le téléchargement est inscrit au
         journal des accès. Pour imprimer un rapport : la commande Imprimer du navigateur.</span>
     </div>
   );

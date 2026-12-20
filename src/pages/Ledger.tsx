@@ -9,6 +9,7 @@ import { Empty, Segmented, confirmDialog, toast } from "../components/ui";
 import { Drill, booksPath } from "../lib/books-nav";
 import { money } from "../lib/building";
 import { plural } from "../lib/domain";
+import { type Evidence, KINDS as DOC_KINDS, evidenceIndex } from "@shared/documents.ts";
 import { reversed } from "../lib/entry-form";
 import { useHousehold, useTable, useToday } from "../lib/hooks";
 import { store } from "../lib/store";
@@ -115,6 +116,7 @@ export function LedgerView({ buildingId }: { buildingId: string }) {
     [entries, account, buildingId, du, au, unit?.id, q]);
   const code = (id: string) => accounts.find((a) => a.id === id)?.code ?? "?";
   const period = { du: du || null, au: au || null };
+  const evidence = useEvidence();
   return (
     <>
       <div className="filters">
@@ -133,22 +135,23 @@ export function LedgerView({ buildingId }: { buildingId: string }) {
           </div>
           <div className="card flush scroll-x">
             <table className="dense">
-              <thead><tr><th>Date</th><th className="left">Écriture</th><th className="left">Contrepartie</th><th className="left">Mémo</th><th>Débit</th><th>Crédit</th><th>Solde</th></tr></thead>
+              <thead><tr><th>Date</th><th className="left">Écriture</th><th className="left">Contrepartie</th><th className="left">Mémo</th><th className="left">Pièce</th><th>Débit</th><th>Crédit</th><th>Solde</th></tr></thead>
               <tbody>
-                {du && <tr className="muted"><td>{du}</td><td className="left" colSpan={5}>Solde reporté</td><td>{money(led.opening)}</td></tr>}
+                {du && <tr className="muted"><td>{du}</td><td className="left" colSpan={6}>Solde reporté</td><td>{money(led.opening)}</td></tr>}
                 {led.rows.slice(0, limit).map((r) => (
                   <tr key={`${r.entry.id}:${r.line}`}>
                     <td>{r.date}</td>
                     <td className="left wrap"><Drill to={booksPath.entry(r.entry.id)}>{r.description || "(sans description)"}</Drill></td>
                     <td className="left">{r.others.map((id, k) => <span key={id}>{k ? ", " : ""}<Drill to={booksPath.ledger({ compte: code(id), ...period })}>{code(id)}</Drill></span>)}</td>
                     <td className="left wrap muted">{r.memo}</td>
+                    <td className="left"><EvidenceLinks list={evidence.get(r.entry.id)} /></td>
                     <td>{r.debit ? <Drill to={booksPath.entry(r.entry.id)}>{money(r.debit)}</Drill> : ""}</td>
                     <td>{r.credit ? <Drill to={booksPath.entry(r.entry.id)}>{money(r.credit)}</Drill> : ""}</td>
                     <td>{money(r.balance)}</td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot><tr className="sum"><td /><td className="left" colSpan={3}>{plural(led.rows.length, "ligne")}{q ? " trouvée" + (led.rows.length > 1 ? "s" : "") : ""}</td>
+              <tfoot><tr className="sum"><td /><td className="left" colSpan={4}>{plural(led.rows.length, "ligne")}{q ? " trouvée" + (led.rows.length > 1 ? "s" : "") : ""}</td>
                 <td>{money(led.debit)}</td><td>{money(led.credit)}</td><td>{money(led.closing)}</td></tr></tfoot>
             </table>
           </div>
@@ -229,11 +232,23 @@ export function TrialView({ buildingId }: { buildingId: string }) {
   );
 }
 
+// ---------- Evidence: the statement or the bill behind an entry ----------
+function useEvidence() {
+  const documents = useTable("documents"), transactions = useTable("bank_transactions"), payments = useTable("bill_payments"), bills = useTable("bills");
+  return useMemo(() => evidenceIndex({ documents, transactions, payments, bills }), [documents, transactions, payments, bills]);
+}
+const evidenceLabel = (e: Evidence) => (e.document.kind === "releve" ? `Relevé${e.page ? ` p. ${e.page}` : ""}` : DOC_KINDS[e.document.kind]);
+function EvidenceLinks({ list }: { list?: Evidence[] }) {
+  if (!list?.length) return null;
+  return <>{list.map((e, k) => <span key={k}>{k ? ", " : ""}<Drill to={booksPath.document(e.document.id, e.page)} title={e.document.title}>{evidenceLabel(e)}</Drill></span>)}</>;
+}
+
 // ---------- An entry ----------
 export function EntryView({ id }: { id: string }) {
   const entries = useTable("journal_entries"), accounts = useTable("ledger_accounts"), allUnits = useTable("building_units");
   const transactions = useTable("bank_transactions"), banks = useTable("bank_accounts"), payments = useTable("bill_payments"), bills = useTable("bills"), suppliers = useTable("suppliers");
   const keys = useTable("allocation_keys"), periods = useTable("fiscal_periods"), navigate = useNavigate(), { tz } = useHousehold(), today = useToday(tz);
+  const evidence = useEvidence();
   const e = entries.find((x) => x.id === id);
   if (!e) return <Empty>Cette écriture n'est pas sur cet appareil (supprimée, ou pas encore reçue).</Empty>;
   const units = allUnits.filter((u) => u.building_id === e.building_id).sort((a, b) => a.sort_order - b.sort_order);
@@ -302,6 +317,20 @@ export function EntryView({ id }: { id: string }) {
           <tfoot><tr className="sum"><td className="left" colSpan={2}>{d === c ? "Équilibrée" : "Déséquilibrée"}</td><td>{money(d)}</td><td>{money(c)}</td>{shown.map((u) => <td key={u.id} />)}</tr></tfoot>
         </table>
       </div>
+      {!!evidence.get(e.id)?.length && (
+        <>
+          <div className="section-title"><h2>Pièces</h2></div>
+          <div className="card flush list">
+            {evidence.get(e.id)!.map((x, k) => (
+              <div key={k} className="row" style={{ gap: 10 }}>
+                <span className="small muted" style={{ minWidth: 120 }}>{evidenceLabel(x)}</span>
+                <span className="grow"><Drill to={booksPath.document(x.document.id, x.page)}>{x.document.title}</Drill></span>
+                <span className="small muted">{x.what !== x.document.title ? x.what : ""}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
       {!!(bankLines.length || paid.length || accrued.length || original || reversedBy.length) && (
         <>
           <div className="section-title"><h2>D'où elle vient, ce qui s'y rattache</h2></div>

@@ -71,7 +71,7 @@ describe("the rules", () => {
 
 describe("a PDF statement, as Claude copied it", () => {
   const pl = (date: string, description: string, cols: Partial<PdfLine>): PdfLine =>
-    ({ date, description, withdrawal: null, deposit: null, interest: null, capital: null, advance: null, balance: null, ...cols });
+    ({ date, description, withdrawal: null, deposit: null, interest: null, capital: null, advance: null, balance: null, page: null, ...cols });
   const statement = (sections: PdfStatement["sections"]): PdfStatement => ({ period_start: "2025-07-01", period_end: "2025-07-31", sections, notes: [] });
 
   it("walks from the carried-forward balance to every printed one and to the closing one", () => {
@@ -119,7 +119,7 @@ describe("lines already in the books", () => {
   const have = [tx("t1", { posted_on: "2025-07-02", seq: 3, amount: 1100, balance: 2100 }), tx("t2", { posted_on: "2025-07-03", seq: null, amount: -0.5, balance: null, description: "Frais" })];
   it("are known by line number, or by date, amount and balance: a CSV after a PDF of the same days adds nothing", () => {
     const csv = [{ account: "EOP", posted_on: "2025-07-02", seq: 7, description: "Loyer", amount: 1100, balance: 2100, interest: null, capital: null }];
-    expect(newLines(csv, "eop", have)).toEqual({ fresh: [], known: 1 });
+    expect(newLines(csv, "eop", have)).toEqual({ fresh: [], known: 1, matched: [{ line: csv[0], id: "t1" }] });
     const again = [{ ...csv[0], seq: 3, balance: null }];
     expect(newLines(again, "eop", have).known).toBe(1);
   });
@@ -127,7 +127,7 @@ describe("lines already in the books", () => {
     const pdf = [{ account: "EOP", posted_on: "2025-07-03", seq: null, description: "FRAIS ", amount: -0.5, balance: null, interest: null, capital: null },
       { account: "EOP", posted_on: "2025-07-04", seq: null, description: "Frais", amount: -0.5, balance: null, interest: null, capital: null }];
     const r = newLines(pdf, "eop", have);
-    expect([r.known, r.fresh.map((l) => l.posted_on)]).toEqual([1, ["2025-07-04"]]);
+    expect([r.known, r.fresh.map((l) => l.posted_on), r.matched.map((m) => m.id)]).toEqual([1, ["2025-07-04"], ["t2"]]);
   });
   it("of another account do not count", () => {
     expect(newLines([{ account: "PR1", posted_on: "2025-07-02", seq: 3, description: "x", amount: 1100, balance: 2100, interest: null, capital: null }], "pr1", have).known).toBe(0);

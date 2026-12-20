@@ -8,6 +8,7 @@ import { type Bill, type BillLine, type BillPayment, type PaymentMethod, type Su
 import type { RuleAllocation } from "@shared/bank.ts";
 import { checkEntry, type JournalEntry } from "@shared/ledger.ts";
 import { AllocationPicker } from "../components/AllocationPicker";
+import { Attachments } from "../components/Attachments";
 import { Empty, Field, Segmented, Sheet, toast } from "../components/ui";
 import { Drill, booksPath } from "../lib/books-nav";
 import { money } from "../lib/building";
@@ -183,7 +184,9 @@ function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b: Books;
       <div className="row"><span className="grow">Total{totals.gst || totals.qst ? ` (dont taxes ${money(totals.gst + totals.qst)})` : ""}</span><b className="num">{money(totals.total)}</b></div>
       <p className="small muted">L'immeuble n'est pas inscrit aux taxes : la TPS et la TVQ font partie de la dépense.</p>
       {why && <p className="small" style={{ color: "var(--danger)" }}>{why}</p>}
-      <Field label="Lien vers le document"><input className="input" inputMode="url" value={f.document_url ?? ""} onChange={(e) => setF({ ...f, document_url: e.target.value })} placeholder="https://…" /></Field>
+      {f.id ? <Attachments buildingId={b.buildingId} kind="facture" link={{ bill_id: f.id }} title={`Facture ${supplier?.name ?? ""}${f.number ? ` n° ${f.number}` : ""}`.trim()} date={f.issued_on} />
+        : <span className="small muted">Enregistre la facture pour y joindre son PDF.</span>}
+      <Field label="Lien vers le document (ailleurs)"><input className="input" inputMode="url" value={f.document_url ?? ""} onChange={(e) => setF({ ...f, document_url: e.target.value })} placeholder="https://…" /></Field>
       <Field label="Note"><input className="input" value={f.note ?? ""} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
       {f.id && <Payments bill={bill as Bill} payments={payments} b={b} today={today} />}
     </Sheet>

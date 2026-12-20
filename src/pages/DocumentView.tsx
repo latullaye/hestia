@@ -1,0 +1,62 @@
+// Immeuble › a document, shown at its page (#/immeuble/piece/<id>?page=3): the statement a bank line is printed on, a
+// bill, a paper of the TAL. With what it backs: the statement lines on it, the bill, the TAL document.
+import { Download, ExternalLink } from "lucide-react";
+import { KINDS } from "@shared/documents.ts";
+import { Empty } from "../components/ui";
+import { Drill, booksPath } from "../lib/books-nav";
+import { money } from "../lib/building";
+import { download, fileOf, sizeText, useDocumentUrl } from "../lib/documents";
+import { plural } from "../lib/domain";
+import { useTable } from "../lib/hooks";
+import { Link, useSearchParams } from "react-router-dom";
+
+export function DocumentView({ id }: { id: string }) {
+  const documents = useTable("documents"), transactions = useTable("bank_transactions"), banks = useTable("bank_accounts");
+  const bills = useTable("bills"), suppliers = useTable("suppliers"), tal = useTable("tal_documents");
+  const [params] = useSearchParams(), page = Number(params.get("page")) || null;
+  const d = documents.find((x) => x.id === id);
+  const { url, error } = useDocumentUrl(d);
+  if (!d) return <Empty>Cette pièce n'est pas sur cet appareil.</Empty>;
+  const lines = transactions.filter((t) => t.document_id === d.id && !t.deleted_at).sort((a, b) => a.posted_on.localeCompare(b.posted_on) || (a.seq ?? 0) - (b.seq ?? 0));
+  const bill = d.bill_id ? bills.find((b) => b.id === d.bill_id) : undefined, talDoc = d.tal_document_id ? tal.find((t) => t.id === d.tal_document_id) : undefined;
+  const src = url ? `${url}#page=${page ?? 1}&view=FitH` : null;
+  return (
+    <>
+      <div className="card col" style={{ gap: 4 }}>
+        <div className="row wrap" style={{ gap: 8 }}>
+          <h2 className="grow">{d.title}</h2>
+          <button className="btn small" disabled={!url} onClick={() => void fileOf(d).then((b) => download(b, d.file_name))}><Download />Télécharger</button>
+          <button className="btn small" disabled={!url} onClick={() => url && window.open(`${url}#page=${page ?? 1}`, "_blank")}><ExternalLink />Fenêtre à part</button>
+        </div>
+        <span className="small muted">{KINDS[d.kind]}{d.period_start && d.period_end ? ` du ${d.period_start} au ${d.period_end}` : d.doc_date ? ` · ${d.doc_date}` : ""}
+          {page ? ` · page ${page}` : ""} · {sizeText(d.size)} · {d.file_name}</span>
+        {bill && <span className="small">Facture : <Drill to={booksPath.bill(bill.id)}>{suppliers.find((s) => s.id === bill.supplier_id)?.name ?? "?"}{bill.number ? ` n° ${bill.number}` : ""} du {bill.issued_on}</Drill></span>}
+        {talDoc && <span className="small">Document du TAL : {talDoc.title}</span>}
+      </div>
+      {error ? <Empty>{error}</Empty> : src
+        ? <iframe key={src} className="doc-frame" src={src} title={d.title} />
+        : <p className="small muted" role="status">Ouverture de la pièce…</p>}
+      {!!lines.length && (
+        <>
+          <div className="section-title"><h2>{plural(lines.length, "ligne de relevé", "lignes de relevé")} sur cette pièce</h2></div>
+          <div className="card flush scroll-x">
+            <table className="dense">
+              <thead><tr><th className="left">Date</th><th className="left">Compte</th><th className="left">Description</th><th>Page</th><th>Montant</th></tr></thead>
+              <tbody>
+                {lines.map((t) => (
+                  <tr key={t.id} className={t.page === page ? "marked" : undefined}>
+                    <td className="left">{t.posted_on}</td>
+                    <td className="left">{banks.find((b) => b.id === t.bank_account_id)?.code ?? ""}</td>
+                    <td className="left wrap"><Drill to={booksPath.bankLine(t.id)}>{t.description}</Drill></td>
+                    <td>{t.page ? <Link className="drill" to={booksPath.document(d.id, t.page)} replace>{t.page}</Link> : ""}</td>
+                    <td>{t.entry_id ? <Drill to={booksPath.entry(t.entry_id)}>{money(t.amount)}</Drill> : money(t.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </>
+  );
+}

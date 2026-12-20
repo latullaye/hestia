@@ -422,9 +422,20 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   de parts par logement (pi², radiateurs, ou des pourcentages). Offertes partout où un montant se répartit : saisie,
   règles de banque, factures. Une écriture garde ses pourcentages et le nom de sa clé : modifier une clé ne change pas
   le passé.
+- **Pièces** (relevés PDF, factures, papiers du TAL, baux) : gardées par Hestia dans un espace privé de Supabase (adultes
+  avec deux facteurs ; rien ne s'y modifie ni ne s'y efface), une fois par contenu. Un montant de la banque, une ligne du
+  grand livre (colonne « Pièce ») ou une écriture (section « Pièces ») ouvre son relevé **à la bonne page** ; une facture
+  ouvre son fichier. La visionneuse (`#/immeuble/piece/<id>?page=N`) montre aussi les lignes de relevé portées par la
+  pièce ; « Télécharger » et « Fenêtre à part ». Une pièce ouverte une fois reste sur l'appareil (lisible hors ligne) ;
+  la déconnexion l'efface. Envoyer une pièce demande le réseau (`src/lib/documents.ts`, `_shared/documents.ts`).
+- **Joindre un fichier** à une facture (enregistrée), à un papier du TAL : la pièce s'ajoute à sa liste, « Retirer » la
+  retire (au journal). Un relevé PDF lu par Claude est gardé avec ses lignes, chacune avec sa page.
+- **Pièces de Brique** (Immeuble › Aperçu › Pièces) : la reprise crée les fiches des relevés, factures et papiers du TAL ;
+  on choisit ensuite les fichiers du dossier préparé par le script, l'app reconnaît chacun à son contenu et l'envoie. La
+  carte dit combien de pièces sont gardées, la place prise sur 1 Go et ce qui attend.
 - La démo (`?demo`) a un petit immeuble fictif, avec un écart pour montrer à quoi il ressemble, et quelques lignes de
   banque à classer, deux locataires et leurs baux, deux fournisseurs (une facture payée depuis le relevé, une à payer
-  dont le retrait attend dans Banque), des travaux, une catégorie de DPA, deux taux, un dossier au TAL, une évaluation municipale, un loyer économique et une clé « Superficie » dont se sert la règle du gaz.
+  dont le retrait attend dans Banque), des travaux, une catégorie de DPA, deux taux, un dossier au TAL, une évaluation municipale, un loyer économique une clé « Superficie » dont se sert la règle du gaz, et deux pièces (le relevé de juillet, dont la page 2 porte les taxes, et la facture du balcon), dessinées par l'app.
 
 ## Kiosque
 

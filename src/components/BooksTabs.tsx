@@ -8,7 +8,7 @@ import { useTable } from "../lib/hooks";
 
 function useTitle() {
   const accounts = useTable("ledger_accounts"), entries = useTable("journal_entries"), transactions = useTable("bank_transactions");
-  const bills = useTable("bills"), suppliers = useTable("suppliers");
+  const bills = useTable("bills"), suppliers = useTable("suppliers"), documents = useTable("documents");
   return (path: string) => {
     const [pathname, search = ""] = path.split("?"), q = new URLSearchParams(search);
     const [, , section, id] = pathname.split("/");
@@ -21,6 +21,10 @@ function useTitle() {
     if (section === "ecriture") {
       const e = entries.find((x) => x.id === id);
       return e ? `${e.entry_date} · ${e.description}` : "Écriture";
+    }
+    if (section === "piece") {
+      const d = documents.find((x) => x.id === id);
+      return [d?.title ?? "Pièce", q.get("page") && `p. ${q.get("page")}`].filter(Boolean).join(" · ");
     }
     if (section === "saisie") {
       const e = entries.find((x) => x.id === (q.get("de") ?? q.get("corrige") ?? q.get("copie")));
