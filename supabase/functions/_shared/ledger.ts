@@ -1,0 +1,171 @@
+// The building's books: the rules of an entry and the reports, shared by the app (offline), Claude's tools and the tests.
+// An entry is one row whose lines are in `lines` (supabase/migrations/20261220120000_books_foundations.sql). The database
+// checks the same rules (private.v_journal_entry): checkEntry says no first, at once and offline, in the same words.
+// Amounts are in dollars with cents; every sum goes through cents (integers) so that 0.1 + 0.2 stays 0.30.
+
+export type AccountKind = "actif" | "passif" | "capitaux" | "revenu" | "depense";
+export type LedgerAccount = { id: string; code: string; name: string; kind: AccountKind; parent_id: string | null; allocatable: boolean; active: boolean };
+export type BuildingUnit = { id: string; building_id: string; code: string; label: string | null; owner_occupied: boolean; sort_order: number; active: boolean };
+export type Share = { unit_id: string; percent: number };
+export type Allocation = Share & { amount: number };
+export type EntryLine = { account_id: string; debit: number; credit: number; memo?: string | null; allocation?: Allocation[] | null };
+export type JournalEntry = {
+  id: string; building_id: string; entry_date: string; description: string; source: string; source_ref: string | null;
+  lines: EntryLine[]; reverses_id: string | null; note: string | null; deleted_at?: string | null;
+};
+export type FiscalPeriod = { id: string; start_date: string; end_date: string; closed_at: string | null; deleted_at?: string | null };
+
+export const cents = (x: number) => Math.round(x * 100);
+export const dollars = (c: number) => c / 100;
+const isCents = (x: number) => Number.isFinite(x) && Math.abs(x * 100 - Math.round(x * 100)) < 1e-6;
+
+// Splits an amount between units by their percents, to the cent: each gets its share rounded down, then the cents left go
+// to the largest remainders (ties: in the order given). The amounts always add up to the amount.
+export function allocate(amount: number, shares: Share[]): Allocation[] {
+  const total = cents(amount);
+  if (!shares.length) return [];
+  const sumPct = shares.reduce((s, x) => s + x.percent, 0);
+  const raw = shares.map((s) => (total * s.percent) / sumPct);
+  const base = raw.map((r) => Math.floor(r + 1e-9));
+  let left = total - base.reduce((s, x) => s + x, 0);
+  const order = raw.map((r, i) => ({ i, rem: r - base[i] })).sort((a, b) => b.rem - a.rem || a.i - b.i);
+  for (const o of order) { if (left <= 0) break; base[o.i] += 1; left -= 1; }
+  return shares.map((s, i) => ({ unit_id: s.unit_id, percent: s.percent, amount: dollars(base[i]) }));
+}
+
+// Equal shares between units, the percents to four decimals, the rest on the first (100 / 3 = 33.3334 + 33.3333 + 33.3333)
+export function equalShares(unitIds: string[]): Share[] {
+  if (!unitIds.length) return [];
+  const each = Math.floor(1_000_000 / unitIds.length) / 10_000;
+  const first = Math.round((100 - each * (unitIds.length - 1)) * 10_000) / 10_000;
+  return unitIds.map((unit_id, i) => ({ unit_id, percent: i === 0 ? first : each }));
+}
+
+export const inClosedPeriod = (date: string, periods: FiscalPeriod[]) =>
+  periods.some((p) => p.closed_at && !p.deleted_at && date >= p.start_date && date <= p.end_date);
+
+// Why an entry would be refused (the database's words), or null. `before`: the entry as it was, for a change.
+export function checkEntry(
+  e: Pick<JournalEntry, "building_id" | "entry_date" | "lines"> & { deleted_at?: string | null },
+  ctx: { accounts: Map<string, LedgerAccount>; units: BuildingUnit[]; periods: FiscalPeriod[] },
+  before?: Pick<JournalEntry, "entry_date"> | null,
+): string | null {
+  if (before && inClosedPeriod(before.entry_date, ctx.periods)) {
+    return `Exercice fermé : l'écriture du ${before.entry_date} ne peut plus être modifiée. Passe une écriture de correction dans un exercice ouvert.`;
+  }
+  if (inClosedPeriod(e.entry_date, ctx.periods)) return `Exercice fermé : impossible d'écrire au ${e.entry_date}.`;
+  if (e.deleted_at) return null;
+  if (!Array.isArray(e.lines) || e.lines.length < 2) return "Une écriture a au moins deux lignes.";
+  const units = new Set(ctx.units.filter((u) => u.building_id === e.building_id).map((u) => u.id));
+  let debits = 0, credits = 0;
+  for (const [k, l] of e.lines.entries()) {
+    const i = k + 1, acc = ctx.accounts.get(l.account_id);
+    if (!acc) return `Ligne ${i} : compte inconnu.`;
+    const d = l.debit || 0, c = l.credit || 0;
+    if (d < 0 || c < 0 || !isCents(d) || !isCents(c)) return `Ligne ${i} (${acc.code}) : montant invalide (positif, au cent).`;
+    if ((d > 0) === (c > 0)) return `Ligne ${i} (${acc.code}) : soit un débit, soit un crédit.`;
+    debits += cents(d); credits += cents(c);
+    const al = l.allocation || [];
+    if (acc.allocatable) {
+      if (!al.length) return `Ligne ${i} (${acc.code}) : dire comment elle se répartit entre les logements.`;
+      if (al.some((a) => !units.has(a.unit_id) || !(a.percent > 0) || !isCents(a.amount))) {
+        return `Ligne ${i} (${acc.code}) : répartition invalide (logement de cet immeuble, part positive, au cent).`;
+      }
+      if (new Set(al.map((a) => a.unit_id)).size !== al.length) return `Ligne ${i} (${acc.code}) : un logement apparaît deux fois dans la répartition.`;
+      const pct = al.reduce((s, a) => s + a.percent, 0);
+      if (Math.abs(pct - 100) > 0.01) return `Ligne ${i} (${acc.code}) : la répartition fait ${round4(pct)} %, pas 100 %.`;
+      const sum = al.reduce((s, a) => s + cents(a.amount), 0);
+      if (sum !== cents(d + c)) return `Ligne ${i} (${acc.code}) : la répartition fait ${fmt(dollars(sum))} $, la ligne ${fmt(d + c)} $.`;
+    } else if (al.length) {
+      return `Ligne ${i} (${acc.code}) : ce compte ne se répartit pas entre les logements.`;
+    }
+  }
+  if (debits !== credits) return `Écriture déséquilibrée : débits ${fmt(dollars(debits))} $, crédits ${fmt(dollars(credits))} $.`;
+  return null;
+}
+const round4 = (x: number) => Math.round(x * 10_000) / 10_000;
+const fmt = (x: number) => x.toFixed(2);
+
+// ---------- Reports ----------
+// Natural sign of an account: what it holds is positive (assets and expenses on the debit side, the rest on the credit side)
+export const debitNatured = (k: AccountKind) => k === "actif" || k === "depense";
+
+type Range = { from?: string | null; to?: string | null; building_id?: string | null };
+const live = (entries: JournalEntry[], r: Range) =>
+  entries.filter((e) => !e.deleted_at && (!r.building_id || e.building_id === r.building_id)
+    && (!r.from || e.entry_date >= r.from) && (!r.to || e.entry_date <= r.to));
+
+export type TrialRow = { account: LedgerAccount; debit: number; credit: number; balance: number };
+// Each account's debits, credits and natural balance over the range; accounts without movement left out
+export function trialBalance(entries: JournalEntry[], accounts: LedgerAccount[], r: Range = {}): TrialRow[] {
+  const sums = new Map<string, { d: number; c: number }>();
+  for (const e of live(entries, r)) for (const l of e.lines) {
+    const s = sums.get(l.account_id) ?? { d: 0, c: 0 };
+    s.d += cents(l.debit || 0); s.c += cents(l.credit || 0);
+    sums.set(l.account_id, s);
+  }
+  return accounts.filter((a) => sums.has(a.id)).sort((a, b) => a.code.localeCompare(b.code)).map((a) => {
+    const s = sums.get(a.id)!;
+    return { account: a, debit: dollars(s.d), credit: dollars(s.c), balance: dollars(debitNatured(a.kind) ? s.d - s.c : s.c - s.d) };
+  });
+}
+
+export type IncomeRow = { account: LedgerAccount; total: number; deductible: number; personal: number; byUnit: Record<string, number> };
+export type IncomeStatement = { revenue: IncomeRow[]; expenses: IncomeRow[]; totals: { revenue: number; expenses: number; net: number;
+  revenueDeductible: number; expensesDeductible: number; netDeductible: number } };
+// Income and expenses over the range, each split by unit; the part allocated to the units where the family lives is
+// "personal" (not deductible), the rest deductible. Amounts in their natural sign (an income is positive).
+export function incomeStatement(entries: JournalEntry[], accounts: LedgerAccount[], units: BuildingUnit[], r: Range = {}): IncomeStatement {
+  const byId = new Map(accounts.map((a) => [a.id, a]));
+  const personalUnits = new Set(units.filter((u) => u.owner_occupied).map((u) => u.id));
+  const rows = new Map<string, { total: number; personal: number; byUnit: Map<string, number> }>();
+  for (const e of live(entries, r)) for (const l of e.lines) {
+    const a = byId.get(l.account_id);
+    if (!a || (a.kind !== "revenu" && a.kind !== "depense")) continue;
+    const sign = (cents(l.debit || 0) > 0 ? 1 : -1) * (debitNatured(a.kind) ? 1 : -1);
+    const row = rows.get(a.id) ?? { total: 0, personal: 0, byUnit: new Map() };
+    row.total += sign * cents((l.debit || 0) + (l.credit || 0));
+    for (const al of l.allocation || []) {
+      const v = sign * cents(al.amount);
+      row.byUnit.set(al.unit_id, (row.byUnit.get(al.unit_id) ?? 0) + v);
+      if (personalUnits.has(al.unit_id)) row.personal += v;
+    }
+    rows.set(a.id, row);
+  }
+  const make = (kind: AccountKind) => accounts.filter((a) => a.kind === kind && rows.has(a.id)).sort((a, b) => a.code.localeCompare(b.code)).map((a) => {
+    const x = rows.get(a.id)!;
+    return { account: a, total: dollars(x.total), personal: dollars(x.personal), deductible: dollars(x.total - x.personal),
+      byUnit: Object.fromEntries([...x.byUnit].map(([k, v]) => [k, dollars(v)])) };
+  });
+  const revenue = make("revenu"), expenses = make("depense");
+  const sum = (xs: IncomeRow[], f: (x: IncomeRow) => number) => dollars(xs.reduce((s, x) => s + cents(f(x)), 0));
+  const rt = sum(revenue, (x) => x.total), et = sum(expenses, (x) => x.total);
+  const rd = sum(revenue, (x) => x.deductible), ed = sum(expenses, (x) => x.deductible);
+  return { revenue, expenses, totals: { revenue: rt, expenses: et, net: dollars(cents(rt) - cents(et)),
+    revenueDeductible: rd, expensesDeductible: ed, netDeductible: dollars(cents(rd) - cents(ed)) } };
+}
+
+export type BalanceSheet = {
+  assets: TrialRow[]; liabilities: TrialRow[]; equity: TrialRow[];
+  retained: number;         // results of the years before the current one (bénéfices non répartis)
+  current: number;          // result of the current year, up to the date
+  totals: { assets: number; liabilities: number; equity: number }; // equity includes retained and current
+  balanced: boolean;        // assets = liabilities + equity: false means the books are wrong somewhere
+};
+// The balance sheet at a date. Income and expenses are never closed into equity by an entry: the results are derived,
+// before the year that holds the date (yearStart) and since.
+export function balanceSheet(entries: JournalEntry[], accounts: LedgerAccount[], asOf: string, yearStart: string, building_id?: string | null): BalanceSheet {
+  const tb = trialBalance(entries, accounts, { to: asOf, building_id });
+  const pick = (k: AccountKind) => tb.filter((t) => t.account.kind === k);
+  const resultOf = (r: Range) => {
+    const rows = trialBalance(entries, accounts, { ...r, building_id });
+    return rows.reduce((s, t) => s + (t.account.kind === "revenu" ? cents(t.balance) : t.account.kind === "depense" ? -cents(t.balance) : 0), 0);
+  };
+  const dayBefore = new Date(Date.parse(`${yearStart}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  const retained = resultOf({ to: dayBefore }), current = resultOf({ from: yearStart, to: asOf });
+  const total = (rows: TrialRow[]) => rows.reduce((s, t) => s + cents(t.balance), 0);
+  const assets = pick("actif"), liabilities = pick("passif"), equity = pick("capitaux");
+  const a = total(assets), l = total(liabilities), q = total(equity) + retained + current;
+  return { assets, liabilities, equity, retained: dollars(retained), current: dollars(current),
+    totals: { assets: dollars(a), liabilities: dollars(l), equity: dollars(q) }, balanced: a === l + q };
+}

@@ -46,6 +46,10 @@ débuts ; les quelques emoji encore présents dans les données sont traduits à
 | `risk_scenarios`, `risk_scenario_members` | Groupes de risques qui arrivent ensemble. | `title`, `description` ; membres `scenario_id`, `risk_id`. |
 | `risk_reviews` | Revues des risques. | `reviewed_on`, `note`, `snapshot` (le registre, les scores des six vues, `model` : les hypothèses en dollars), `totals` (les six totaux en points, puis `el_`, `var_`, `cvar_`, `pover_` de brut, actuel et cible). |
 | `preparedness_items` | Trousse d'autonomie de 10 jours. | `name`, `kind` (`eau`, `nourriture`, `bebe`, `sante`, `energie`, `outils`, `documents`, `argent`, `autre`), `qty_target`, `qty_on_hand`, `unit`, `expires_on`, `mitigation_id`, `shopping_list_id`, `shopping_item_id` (la ligne de courses qu'il est devenu). |
+| `buildings`, `building_units` | Immeubles et leurs logements ([IMMEUBLE.md](IMMEUBLE.md)). | `building_units.code` (unique dans l'immeuble), `owner_occupied` : la famille y vit, ce qui lui est réparti n'est pas déductible. Un logement qui a des écritures ne change plus d'immeuble. Comme toutes les tables de l'immeuble : adultes avec double authentification (`private.is_adult_2fa`), jamais le kiosque. |
+| `ledger_accounts` | Plan comptable, commun aux immeubles. | `code` (unique), `kind` (`actif`, `passif`, `capitaux`, `revenu`, `depense`), `parent_id`, `allocatable` (ses lignes se répartissent entre les logements), `active`. Un compte qui a des écritures garde sa nature et sa répartition. |
+| `fiscal_periods` | Exercices. | `start_date`–`end_date` (sans chevauchement), `closed_at` : fermé, ses écritures ne bougent plus. Rouvrir = vider `closed_at`. |
+| `journal_entries` | Écritures en partie double, **une ligne par écriture**. | `building_id`, `entry_date`, `description`, `source` (`manual`, `bank`, `rent`, `bill`, `adjustment`, `opening`, `import`), `source_ref`, `lines` (JSON : `account_id`, `debit`, `credit`, `memo`, `allocation` : `unit_id`, `percent`, `amount`), `reverses_id` (correction d'une écriture fermée). Vérifiées par `private.v_journal_entry` (équilibre, au cent, répartition, exercice fermé). Vues `ledger_lines` et `ledger_allocations` (montant signé : + débit, − crédit) pour le SQL. |
 | `shopping_items` | Articles. | Un article reste dans sa liste ; `needed` dit s'il est à acheter. Cocher = `needed = false` + `purchased_at`. `purchase_count` tenu par déclencheur. |
 | `chores` | Règles des tâches régulières. | `schedule` (JSON, ci-dessous), `assignment` : `fixed` ou `rotate`. |
 | `chore_occurrences` | Ce qui est à faire un jour donné. | Générées depuis les règles ; `chore_id` nul = tâche ponctuelle. `due_until` : dernier jour possible (nul : reste jusqu'à ce que ce soit fait). `status` : `todo`, `done`, `skipped`. |
@@ -116,4 +120,7 @@ select at::date, actor from public.purchases where name_key = 'oeufs' order by a
 - `anon` : aucun droit sur aucune table.
 - `authenticated` : lecture et écriture seulement si le compte est un membre actif (`private.is_family()`) ; `members` et
   `settings` en écriture pour les adultes ; `activity_log` et `intercom_log` en lecture seule.
+- Un compte qui a une double authentification et ne l'a pas donnée (session `aal1`) n'est membre de rien
+  (`private.mfa_ok`).
+- L'immeuble : adultes connectés avec les deux facteurs (`private.is_adult_2fa`) ; leurs lignes du journal aussi.
 - Les fonctions passent par la connexion directe à la base (`SUPABASE_DB_URL`) et posent elles-mêmes `updated_by` / `updated_via`.
