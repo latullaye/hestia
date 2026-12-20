@@ -32,11 +32,21 @@ Deno.serve(async (req: Request) => {
   if (!candidates.length) return refuse("Jeton manquant : ajoute ?cle=<jeton> à l'adresse (Hestia › Réglages › Connecteur Claude).");
   const hashes = await Promise.all(candidates.map(sha256));
   const token = await db.one(
-    `select id, member_id, scopes from private.mcp_tokens
+    `select id, member_id, scopes, label from private.mcp_tokens
      where token_sha256 = any (string_to_array($1, ',')) and revoked_at is null and (expires_at is null or expires_at > now()) limit 1`,
     [hashes.join(",")],
   );
-  if (!token) return refuse("Jeton inconnu, expiré ou révoqué.");
+  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || null;
+  const device = req.headers.get("user-agent")?.slice(0, 300) ?? null;
+  if (!token) {
+    // A refused address is worth seeing (someone trying old or guessed tokens), once a minute per origin
+    await db.exec(
+      `insert into private.access_log (kind, via, what, device, ip, ok)
+       select 'refused', 'mcp', 'adresse du connecteur inconnue, expirée ou révoquée', $1, $2, false
+       where not exists (select 1 from private.access_log where kind = 'refused' and ip is not distinct from $2 and at > now() - interval '1 minute')`,
+      [device, ip]).catch(() => {});
+    return refuse("Jeton inconnu, expiré ou révoqué.");
+  }
   db.exec(`update private.mcp_tokens set last_used_at = now() where id = $1::uuid`, [token.id]).catch(() => {});
   await rememberFunctionsUrl(db, env);
 
@@ -47,6 +57,7 @@ Deno.serve(async (req: Request) => {
     tz: url.searchParams.get("tz") ? validTz(url.searchParams.get("tz")) : await householdTz(db),
     tmdb: await tmdbOf(),
     scopes: ((token.scopes as string[] | null) || []).filter((x): x is Scope => (SCOPES as readonly string[]).includes(x)),
+    source: { label: (token.label as string | null) ?? null, device, ip },
   };
   const server = new McpServer({ name: "hestia", title: "Hestia", version: "1.0.0" }, { instructions: await instructions(c) });
   for (const t of toolsFor(c)) { // the sensitive domains only for an adult's token that was given them

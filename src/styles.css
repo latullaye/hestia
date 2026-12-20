@@ -882,3 +882,4 @@ details.card > summary { cursor: pointer; list-style: revert; }
 
 /* A QR code stays black on white in both themes: phone cameras read it best that way */
 .qr { align-self: center; background: #fff; padding: 8px; border-radius: 8px; }
+.totp-key { display: block; user-select: all; -webkit-user-select: all; word-break: break-all; font-size: 1.05rem; letter-spacing: 0.02em; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }

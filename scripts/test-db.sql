@@ -702,6 +702,53 @@ end $$;
 reset role;
 select set_config('request.jwt.claim.sub', '', false);
 
+-- ---------- The access log (20261220140000) ----------
+-- What happened above: Sam's second factor switched on then off, Claude addresses made
+do $$ begin
+  assert exists (select 1 from private.access_log where kind = 'factor_on' and member_id = '10000000-0000-0000-0000-000000000002'), 'a second factor switched on is logged';
+  assert exists (select 1 from private.access_log where kind = 'factor_off' and member_id = '10000000-0000-0000-0000-000000000002'), 'and switched off';
+  assert exists (select 1 from private.access_log where kind = 'token_created' and what = 'immeuble' and area = 'immeuble'), 'a Claude address, with its domains';
+end $$;
+-- A sign-in, then its second factor; a refresh is not a sign-in
+insert into auth.sessions (user_id, user_agent, ip) values ('00000000-0000-0000-0000-0000000000a1', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1', '203.0.113.7');
+update auth.sessions set aal = 'aal2' where user_id = '00000000-0000-0000-0000-0000000000a1';
+update auth.sessions set user_agent = 'autre' where user_id = '00000000-0000-0000-0000-0000000000a1';
+insert into auth.sessions (user_id) values ('00000000-0000-0000-0000-0000000000a9');
+do $$ begin
+  assert (select count(*) from private.access_log where kind = 'signin' and member_id = '10000000-0000-0000-0000-000000000001' and ip = '203.0.113.7' and device like '%iPhone%') = 1, 'a sign-in: who, the device, the address';
+  assert (select count(*) from private.access_log where kind = 'second_factor' and member_id = '10000000-0000-0000-0000-000000000001') = 1, 'its second factor, once';
+  assert (select via from private.access_log where kind = 'signin' and member_id = '10000000-0000-0000-0000-000000000009') = 'kiosk', 'the kiosk signs in as the kiosk';
+end $$;
+-- Screens: the server stamps who and from where, once a quarter hour; adults read it, the kiosk does not
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select set_config('request.headers', '{"user-agent": "Test", "x-forwarded-for": "198.51.100.4, 10.0.0.1"}', false);
+do $$ begin
+  perform public.log_access('risques');
+  perform public.log_access('risques');
+  perform public.log_access('cadeaux', 'Pour Sam');
+  assert (select count(*) from public.access_log(30) where kind = 'view' and area = 'risques') = 1, 'one line per quarter hour and screen';
+  assert (select ip = '198.51.100.4' and device = 'Test' from public.access_log(30) where area = 'cadeaux'), 'the device and the address, from the request';
+  assert exists (select 1 from public.access_log(30) where kind = 'signin'), 'an adult reads the sign-ins';
+  begin
+    perform public.log_access('nimporte');
+    assert false, 'an unknown screen is refused';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform count(*) from private.access_log;
+    assert false, 'the table itself is closed';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a9', false);
+do $$ begin
+  assert not exists (select 1 from public.access_log(30)), 'the kiosk reads nothing';
+end $$;
+reset role;
+select set_config('request.headers', '', false);
+select set_config('request.jwt.claim.sub', '', false);
+
 -- ---------- A member removed for good: nothing blocks, their name leaves the rows ----------
 -- (rolled back: the tool tests that follow use the same family)
 begin;

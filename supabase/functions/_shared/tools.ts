@@ -20,6 +20,7 @@ export type Ctx = {
   place?: "app" | "kiosk";    // the intercom says where it was spoken: the family's risks are never read at the kiosk
   tmdb?: Tmdb | null;         // The Movie Database, when its key is set (films and series: tools-watch.ts)
   scopes?: Scope[];           // a Claude token's sensitive domains (mcp); undefined: an adult's own session (intercom)
+  source?: { label?: string | null; device?: string | null; ip?: string | null }; // where the request came from (access log)
 };
 // The sensitive domains a Claude token must be given one by one (Réglages › Connecteur Claude)
 export const SCOPES = ["risques", "cadeaux", "immeuble"] as const;

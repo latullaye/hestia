@@ -10,11 +10,13 @@ import { useHousehold, useMembers, useTable, useToday } from "../lib/hooks";
 import { useSession } from "../lib/session";
 import { store } from "../lib/store";
 import type { Gift, GiftKind, GiftPerson, Occasion } from "../lib/types";
+import { useLogAccess } from "../lib/log-access";
 
 type View = ReturnType<typeof giftView>;
 
 export function Gifts() {
   const { tz } = useHousehold(), today = useToday(tz), { me } = useSession();
+  useLogAccess("cadeaux");
   const people = [...useTable("gift_people")].sort((a, b) => a.name.localeCompare(b.name));
   const gifts = useTable("gifts"), birthdays = useTable("birthdays");
   const bdays = useMemo(() => new Map(birthdays.map((b) => [b.id, b])), [birthdays]);

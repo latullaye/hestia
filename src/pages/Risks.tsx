@@ -21,6 +21,7 @@ import { RiskWheel } from "./RiskWheel";
 import { RiskPlan } from "./RiskPlan";
 import { RiskLinks } from "./RiskLinks";
 import { RiskKit } from "./RiskKit";
+import { useLogAccess } from "../lib/log-access";
 
 const useWide = () => {
   const q = "(min-width: 1024px)";
@@ -31,6 +32,7 @@ const useWide = () => {
 
 export function Risks() {
   const { isAdult } = useSession(), { tab } = useParams(), m = useRiskModel(), wide = useWide();
+  useLogAccess("risques");
   const [open, setOpen] = useOpenRisk();
   // Keyboard on a computer: 1, 2, 3 for the views, A for the adjustment, arrows from one risk to the next
   useEffect(() => {

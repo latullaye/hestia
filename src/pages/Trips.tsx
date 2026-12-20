@@ -10,6 +10,7 @@ import { useSession } from "../lib/session";
 import { addDays, instant, partsIn } from "../lib/domain";
 import { store } from "../lib/store";
 import type { Arrival } from "../lib/types";
+import { useLogAccess } from "../lib/log-access";
 
 type Period = "30" | "90" | "all";
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
@@ -80,6 +81,7 @@ const line = (s: TripStat) => <>prévenu {clock(s.told)} · parti {clock(s.left)
 
 export function Trips() {
   const { tz } = useHousehold(), members = useMembers(), { me } = useSession(), today = useToday(tz);
+  useLogAccess("trajets");
   const rows = useTable("arrivals");
   const done = (r: (typeof rows)[number]) => !r.deleted_at && (!!r.arrived_at || Date.parse(r.eta) + 3_600_000 < Date.now()); // still on the way: not yet a trip to count
   const people = members.adults.filter((m) => m.id === me?.id || rows.some((r) => r.member_id === m.id && done(r)));

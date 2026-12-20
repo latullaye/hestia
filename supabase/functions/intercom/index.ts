@@ -45,7 +45,8 @@ Deno.serve(async (req: Request) => {
   const tz = await householdTz(db);
   const tmdbKey = await config(db, "tmdb_api_key", env);
   const c: Ctx = { db, members: who.members, actor, via: "intercom", tz, now: () => Date.now(), place: onKiosk ? "kiosk" : "app",
-    tmdb: tmdbKey ? tmdbClient(tmdbKey, fetch) : null };
+    tmdb: tmdbKey ? tmdbClient(tmdbKey, fetch) : null,
+    source: { device: req.headers.get("user-agent"), ip: (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || null } };
 
   const apiKey = await config(db, "anthropic_api_key", env);
   if (!apiKey) return json({ error: "key", reply: MESSAGES.key }, 503);
