@@ -9,6 +9,10 @@ Ce que fait chaque partie, et les règles qui ne se voient pas à l'écran. À t
   événement sans qu'un adulte l'accompagne. Le jour où il grandit, on décoche (Réglages › La famille).
 - **Kiosque** : un compte « appareil ». En haut de l'écran, on touche son avatar pour dire « c'est moi » (oublié après
   2 minutes) ; sinon l'action est notée au nom du kiosque.
+- **Double authentification** (Réglages › Sécurité, adultes) : une application d'authentification (code à six chiffres).
+  Une fois activée, le mot de passe seul n'ouvre plus rien : l'app demande le code après le mot de passe, et la base
+  traite une session sans le code comme un inconnu (`private.mfa_ok`), y compris par l'interphone. Les autres appareils
+  déjà connectés demandent le code dans l'heure. La comptabilité de l'immeuble (à venir) l'exigera (`private.is_adult_2fa`).
 
 ## Calendrier
 

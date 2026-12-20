@@ -378,6 +378,16 @@ describe("the family's risks", () => {
     expect([r.error, r.text]).toEqual([true, "Cet outil n'est pas disponible ici."]);
     expect(await instructions(kiosk)).not.toContain("Risques de la famille");
   });
+  it("come through Claude only with a token given them", async () => {
+    const token = (scopes: Ctx["scopes"]) => ({ ...c, via: "mcp" as const, scopes });
+    expect(toolsFor(token([])).some((t) => t.name.startsWith("risque") || t.name.startsWith("cadeau"))).toBe(false);
+    expect(toolsFor(token(["risques"])).some((t) => t.name === "risques")).toBe(true);
+    expect(toolsFor(token(["risques"])).some((t) => t.name === "cadeaux")).toBe(false);
+    expect((await run(token(["cadeaux"]), "risques")).text).toBe("Cet outil n'est pas disponible ici.");
+    expect(await instructions(token([]))).not.toContain("Risques de la famille");
+    expect(await instructions(token([]))).not.toContain("cadeaux");
+    expect(toolsFor(token([])).some((t) => t.name === "courses")).toBe(true); // the rest of the house stays
+  });
   it("list, add and detail risks with the shared engine", async () => {
     expect(await ok(c, "risques")).toContain("R1 · Panne prolongée en hiver");
     expect(await ok(c, "risque_ajouter", { titre: "Hameçonnage", sous_categorie: "num.fraude", p: 3, i: 2 })).toContain("R3 · Hameçonnage");

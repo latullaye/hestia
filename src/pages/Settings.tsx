@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Glyph, IconPicker } from "../components/icons";
 import { NotifyPrefsCard } from "../components/NotifyPrefs";
 import { OwnTracksCard } from "../components/OwnTracks";
+import { TwoFactorCard } from "../components/Security";
 import { PosterLookCard, TvPosterCard } from "../components/TvPoster";
 import { Avatar, Field, Segmented, Sheet, SyncPill, toast } from "../components/ui";
 import { APP_VERSION, BUILD_TIME, FUNCTIONS_URL } from "../config";
@@ -32,7 +33,8 @@ export function Settings() {
   const [countdown, setCountdown] = useState<Countdown | "new" | null>(null);
   const [gcal, setGcal] = useState<{ configured: boolean; last?: any } | null>(null);
   const [syncing, setSyncing] = useState(false);
-  const [tokens, setTokens] = useState<{ id: string; label: string | null; created_at: string; last_used_at: string | null; member_id: string }[]>([]);
+  const [tokens, setTokens] = useState<{ id: string; label: string | null; created_at: string; last_used_at: string | null; member_id: string; scopes: string[]; expires_at: string | null }[]>([]);
+  const [newToken, setNewToken] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null);
   const [place, setPlace] = useState(household.weather);
   const [rem, setRem] = useState({ morning: household.reminders.morning ?? "07:30", evening: household.reminders.evening ?? "20:00", before: String(household.reminders.event_minutes_before ?? 60) });
@@ -59,9 +61,10 @@ export function Settings() {
     catch (e) { toast(`Erreur : ${(e as Error).message}`); }
     setSyncing(false);
   };
-  const createToken = async () => {
-    const { data, error } = await supabase.rpc("create_mcp_token", { p_label: `Claude · ${new Date().toLocaleDateString("fr-CA")}` });
+  const createToken = async (scopes: string[], days: number | null) => {
+    const { data, error } = await supabase.rpc("create_mcp_token", { p_label: `Claude · ${new Date().toLocaleDateString("fr-CA")}`, p_scopes: scopes, p_days: days });
     if (error) return toast(error.message);
+    setNewToken(false);
     setFresh(`${FUNCTIONS_URL}/mcp?cle=${data}`);
     void loadTokens();
   };
@@ -99,6 +102,11 @@ export function Settings() {
         <Field label="Apparence"><Segmented value={theme} onChange={(t) => { setTheme(t); if (t === "auto") localStorage.removeItem("hestia-theme"); else localStorage.setItem("hestia-theme", t); applyTheme(); }}
           options={[{ value: "auto", label: "Comme l'appareil" }, { value: "light", label: "Clair" }, { value: "dark", label: "Sombre" }]} /></Field>
       </div>
+
+      {isAdult && me && !demo && <>
+        <span className="label">Sécurité</span>
+        <TwoFactorCard />
+      </>}
 
       {isAdult && me && <>
         <span className="label">Mes notifications</span>
@@ -158,9 +166,10 @@ export function Settings() {
         <span className="label">Connecteur Claude (MCP)</span>
         <div className="card col">
           <span className="small muted">Pour parler à Hestia depuis Claude (« ajoute des œufs à l'épicerie », « qu'est-ce qu'on mange jeudi ? »). Chaque adulte crée son adresse : elle dit qui demande. Voir docs/MCP.md.</span>
-          {tokens.filter((t) => t.member_id === me?.id).map((t) => <div key={t.id} className="row"><span className="grow small">{t.label}<span className="muted"> · {t.last_used_at ? `utilisé le ${new Date(t.last_used_at).toLocaleDateString("fr-CA")}` : "jamais utilisé"}</span></span>
+          {tokens.filter((t) => t.member_id === me?.id).map((t) => <div key={t.id} className="row"><span className="grow small">{t.label}<span className="muted"> · {t.last_used_at ? `utilisé le ${new Date(t.last_used_at).toLocaleDateString("fr-CA")}` : "jamais utilisé"}
+            {" · "}{t.scopes.length ? t.scopes.map((x) => SCOPE_LABELS[x] ?? x).join(", ") : "sans domaine sensible"}{t.expires_at ? ` · jusqu'au ${new Date(t.expires_at).toLocaleDateString("fr-CA")}` : ""}</span></span>
             <button className="icon-btn plain" aria-label="Révoquer" onClick={async () => { if (confirm("Révoquer cette adresse ? Le connecteur qui l'utilise cessera de fonctionner.")) { await supabase.rpc("revoke_mcp_token", { p_id: t.id }); void loadTokens(); } }}><Trash2 /></button></div>)}
-          {!demo && <button className="btn" onClick={createToken}><Plus />Créer une adresse de connecteur</button>}
+          {!demo && <button className="btn" onClick={() => setNewToken(true)}><Plus />Créer une adresse de connecteur</button>}
         </div>
       </>}
 
@@ -173,6 +182,7 @@ export function Settings() {
 
       {member && <MemberSheet member={member} onClose={() => setMember(null)} />}
       {countdown && <CountdownSheet countdown={countdown === "new" ? undefined : countdown} onClose={() => setCountdown(null)} />}
+      {newToken && <NewTokenSheet onCreate={createToken} onClose={() => setNewToken(false)} />}
       {fresh && (
         <Sheet title="Adresse du connecteur" onClose={() => setFresh(null)}>
           <p>Copie cette adresse maintenant : elle ne sera plus affichée. Elle donne accès aux données de la famille, ne la partage pas.</p>
@@ -182,6 +192,23 @@ export function Settings() {
         </Sheet>
       )}
     </div>
+  );
+}
+
+// The sensitive domains a connector may be given (private.mcp_tokens.scopes; the tools: _shared/tools.ts, SCOPES)
+const SCOPE_LABELS: Record<string, string> = { risques: "Risques de la famille", cadeaux: "Cadeaux", immeuble: "Immeuble" };
+function NewTokenSheet({ onCreate, onClose }: { onCreate: (scopes: string[], days: number | null) => void; onClose: () => void }) {
+  const [scopes, setScopes] = useState<string[]>([]), [life, setLife] = useState<"90" | "365" | "never">("365");
+  const toggle = (x: string) => setScopes((s) => (s.includes(x) ? s.filter((y) => y !== x) : [...s, x]));
+  return (
+    <Sheet title="Nouvelle adresse de connecteur" onClose={onClose}
+      footer={<button className="btn primary" onClick={() => onCreate(scopes, life === "never" ? null : Number(life))}>Créer l'adresse</button>}>
+      <p className="small muted">Le connecteur voit toujours la maison (agenda, repas, courses, tâches, films). Les domaines sensibles ne viennent que si tu les coches.</p>
+      <Field label="Domaines sensibles"><div className="col">
+        {["risques", "cadeaux"].map((x) => <label key={x} className="switch"><input type="checkbox" checked={scopes.includes(x)} onChange={() => toggle(x)} />{SCOPE_LABELS[x]}</label>)}
+      </div></Field>
+      <Field label="Durée"><Segmented value={life} onChange={setLife} options={[{ value: "90", label: "90 jours" }, { value: "365", label: "Un an" }, { value: "never", label: "Sans fin" }]} /></Field>
+    </Sheet>
   );
 }
 

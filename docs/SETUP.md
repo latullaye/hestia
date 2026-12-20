@@ -60,7 +60,8 @@ autre projet : changer ces deux valeurs, ou définir `VITE_SUPABASE_URL` et `VIT
 Supabase › **Authentication** :
 
 1. *Sign In / Providers* : désactiver **Allow new users to sign up** (personne d'autre ne doit pouvoir créer de compte ; même
-   ouvert, un compte inconnu ne verrait rien, mais autant fermer).
+   ouvert, un compte inconnu ne verrait rien, mais autant fermer). Dans *Email*, activer **Prevent use of leaked
+   passwords** (mots de passe connus des fuites refusés ; plan Pro). La double authentification (TOTP) est active par défaut.
 2. *Users › Add user › Create new user*, en cochant **Auto Confirm User**, pour :
    - chaque adulte (son courriel, un mot de passe) ;
    - la tablette de la cuisine (une adresse à vous, par exemple un alias `+kiosque`, et un mot de passe long).
@@ -203,6 +204,7 @@ Voir [KIOSK.md](KIOSK.md) et [MCP.md](MCP.md).
 | Symptôme | Piste |
 |---|---|
 | « Ce compte n'est pas relié à un membre » | Étape 4 : `members.auth_user_id` n'est pas rempli pour ce compte. |
+| Application d'authentification perdue | Supabase › *Authentication › Users* › le compte › retirer son facteur MFA (ou `delete from auth.mfa_factors where user_id = '<id>'`), puis la réactiver dans Réglages › Sécurité. |
 | Pas de notification | Notifications activées sur cet appareil ? Extensions `pg_net` et `pg_cron` actives ? `select * from private.config where key = 'functions_url'` doit rendre une ligne (sinon, ouvrir *Réglages* dans l'app, ou relancer le flux de déploiement). |
 | L'interphone dit que la clé manque | Secret `ANTHROPIC_API_KEY` (étape 5). |
 | Films : « la recherche n'est pas encore branchée » | Secret `TMDB_API_KEY` (étape 5). |

@@ -24,7 +24,7 @@ import { Trips } from "./pages/Trips";
 import { Risks } from "./pages/Risks";
 import { Poster } from "./pages/Poster";
 import { TripSharer } from "./components/TripSharer";
-import { Login, NotLinked } from "./pages/Login";
+import { Login, NotLinked, SecondFactor } from "./pages/Login";
 import { Meals } from "./pages/Meals";
 import { Journal, More } from "./pages/More";
 import { Settings } from "./pages/Settings";
@@ -66,9 +66,10 @@ function Shell() {
 }
 
 function Routed() {
-  const { loading, signedIn, me, isKiosk, demo } = useSession();
+  const { loading, signedIn, needsCode, me, isKiosk, demo } = useSession();
   if (loading) return <div className="login"><div className="logo"><Wordmark /></div></div>;
   if (!signedIn) return <Login />;
+  if (needsCode) return <SecondFactor />;
   if (!me) return <NotLinked />;
   const home = isKiosk ? <Navigate to="/kiosk" replace /> : <Today />;
   return (

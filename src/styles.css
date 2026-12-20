@@ -879,3 +879,6 @@ details.card > summary { cursor: pointer; list-style: revert; }
 .journal .journal-line { align-items: flex-start; gap: 12px; }
 .journal-icon { color: var(--muted); display: inline-flex; padding-top: 2px; flex: none; }
 .journal-icon svg { width: 18px; height: 18px; }
+
+/* A QR code stays black on white in both themes: phone cameras read it best that way */
+.qr { align-self: center; background: #fff; padding: 8px; border-radius: 8px; }
