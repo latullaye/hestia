@@ -392,8 +392,21 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   (`_shared/reports.ts`, `tests/reports.test.ts`).
 - **Avec Claude** (MCP et interphone, adultes avec le domaine *Immeuble* ou la double authentification, jamais au
   kiosque) : `immeuble`, `immeuble_rapport`, `immeuble_ecritures`, en lecture seule (docs/IMMEUBLE.md).
-- **Journal** (Immeuble › Journal) : toutes les écritures, les plus récentes d'abord, ou celles d'un compte avec leur
-  montant sur ce compte ; une écriture ouverte montre ses lignes et leur répartition par logement.
+- **Sur ordinateur, un poste de travail** : Immeuble s'ouvre en sous-menu dans la barre latérale (comme Risques), et
+  chaque chiffre mène à ce qui le compose : un total du rapport au grand livre du compte, une ligne du grand livre à son
+  écriture, l'écriture à sa ligne de relevé, à sa facture ou à l'écriture qu'elle corrige. Un clic ouvre le détail dans
+  un nouvel onglet en haut de l'écran (gardés d'une séance à l'autre, sur l'appareil) ; Ctrl+clic ou le bouton du milieu
+  l'ouvre dans une fenêtre à part. Chaque détail a son adresse, filtres compris (`src/lib/books-nav.tsx`). Sur téléphone,
+  un lien va simplement à sa page.
+- **Journal** (Immeuble › Journal) : toutes les écritures en tableau, filtrées par période, compte, origine (banque,
+  loyer, facture, saisie, reprise) ou recherche (mots, ou un montant : « 1262,53 »).
+- **Grand livre** (Immeuble › Grand livre) : un compte ligne par ligne sur une période, du solde reporté au solde de fin,
+  avec la contrepartie de chaque ligne ; pour un compte réparti, la part d'un seul logement (`accountLedger`,
+  `_shared/ledger.ts`).
+- **Balance** (Immeuble › Balance) : les soldes au 31 décembre (les résultats des années passées calculés) ou les
+  mouvements de l'année, équilibrée ou non ; chaque montant mène au grand livre.
+- **Une écriture** (`#/immeuble/ecriture/…`) : ses lignes, une colonne par logement pour la répartition, et ce qui s'y
+  rattache (lignes de relevé, factures, paiements, corrections).
 - La démo (`?demo`) a un petit immeuble fictif, avec un écart pour montrer à quoi il ressemble, et quelques lignes de
   banque à classer, deux locataires et leurs baux, deux fournisseurs (une facture payée depuis le relevé, une à payer
   dont le retrait attend dans Banque), des travaux, une catégorie de DPA, deux taux, un dossier au TAL, une évaluation municipale et un loyer économique.

@@ -42,6 +42,7 @@ document dit ce qui existe, les règles, et ce qui vient.
 | 5 | Fournisseurs, factures (TPS/TVQ), travaux et DPA, hypothèque | Fait |
 | 6 | Dossiers du TAL et leurs échéances (calendrier, notifications) | Fait (calendrier téléchargé ; pas encore de notifications) |
 | 7 | Rapports, analyse, archives téléchargeables, outils de Claude | Fait (outils en lecture seule) |
+| 7b | Poste de travail sur ordinateur : chiffres cliquables et onglets ; éditeur d'écriture et clés de répartition ; pièces PDF | En cours (chiffres et onglets faits) |
 | 8 | Écarts des années passées, fermeture des exercices | À venir |
 
 ## Reprendre les données de Brique
@@ -198,3 +199,22 @@ seulement depuis une session ouverte avec les deux facteurs. `immeuble` : ce qui
 payer, ce que doit chaque logement, échéances du TAL, résultat de l'an passé) ; `immeuble_rapport` : les revenus de
 location, le bilan et l'analyse d'une année ; `immeuble_ecritures` : les écritures, par compte, période ou mots. Une
 écriture se fait dans l'app, où ses règles sont vérifiées avant de partir.
+
+## Sur ordinateur : naviguer par les chiffres
+
+La comptabilité est un outil de travail : sur ordinateur, elle a ses écrans denses et chaque chiffre est un lien vers
+ce qui le compose (`Drill`, `src/lib/books-nav.tsx`). Chaque détail a son adresse, ses filtres compris :
+
+| Adresse | Ce qu'elle montre |
+|---|---|
+| `#/immeuble/grand-livre?compte=5400&du=2025-01-01&au=2025-12-31&logement=…&q=…` | un compte sur une période, d'un logement, une recherche |
+| `#/immeuble/balance?annee=2025&vue=mouvements` | la balance d'une année |
+| `#/immeuble/journal?du=…&au=…&compte=…&source=bank&q=…` | les écritures |
+| `#/immeuble/ecriture/<id>` | une écriture, sa répartition, ses pièces et ce qui s'y rattache |
+| `#/immeuble/banque?ligne=<id>` | une ligne de relevé, marquée dans son compte |
+| `#/immeuble/factures?facture=<id>` | une facture, ouverte |
+| `#/immeuble/rapports?annee=2025` | les rapports d'une année |
+
+Un clic ouvre le détail dans un nouvel onglet (`bookTabs`, gardés dans le navigateur de l'appareil) ; la barre latérale
+change l'onglet actif. Le téléphone garde les écrans simples : un lien y va à sa page.
+

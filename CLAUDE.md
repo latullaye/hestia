@@ -48,6 +48,7 @@ src/                      l'app web (React + TypeScript + Vite)
   lib/session.tsx         qui utilise l'app (adulte, kiosque, démo)
   lib/domain.ts           ce que les écrans affichent, calculé depuis les tables
   lib/demo.ts             la famille fictive de ?demo
+  lib/books-nav.tsx       l'immeuble : une adresse par détail, chiffres cliquables (Drill), onglets sur ordinateur
   pages/                  un fichier par écran (Kiosk.tsx : la tablette)
   components/             feuilles d'édition, interphone, bannière d'installation
   sw.ts                   service worker : hors ligne et notifications

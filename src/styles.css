@@ -907,3 +907,34 @@ table.report td { text-align: right; padding: 3px 0 3px 12px; }
 table.report td:first-child, table.report th:first-child { text-align: left; padding-left: 0; white-space: normal; }
 table.report tr.sum td { border-top: 1px solid var(--line); font-weight: 700; padding-top: 5px; }
 table.report td { font-weight: 400; }
+/* The books on a computer (Journal, Grand livre, Balance, an entry): dense tables whose figures lead to their detail */
+a.drill { color: var(--accent); text-decoration: none; }
+a.drill:hover { text-decoration: underline; }
+table.report a.drill, table.dense td:not(.left) a.drill { font-variant-numeric: tabular-nums; }
+.scroll-x { overflow-x: auto; }
+table.dense { width: 100%; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+table.dense th { position: sticky; top: 0; background: var(--surface); text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: 0.78rem; color: var(--muted); font-weight: 700; white-space: nowrap; }
+table.dense td { text-align: right; padding: 5px 10px; border-top: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+table.dense .left { text-align: left; }
+table.dense td.wrap { white-space: normal; min-width: 200px; }
+table.dense tbody tr:hover td { background: var(--group); }
+table.dense tr.group td { background: var(--group); font-weight: 700; color: var(--muted); font-size: 0.78rem; }
+table.dense tfoot tr.sum td { border-top: 2px solid var(--line); font-weight: 700; }
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.filter { display: flex; flex-direction: column; gap: 3px; font-size: 0.78rem; color: var(--muted); font-weight: 700; }
+.filter .input { min-width: 150px; font-weight: 400; color: var(--ink); }
+.filter.grow .input { width: 100%; }
+.marked { background: var(--accent-soft); border-radius: 8px; }
+.book-tabs { display: none; }
+@media (min-width: 1024px) {
+  .books .books-seg { display: none; } /* the sidebar lists the screens of the books */
+  .book-tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--line); margin: -8px 0 0; scrollbar-width: thin; }
+  .book-tab { display: flex; align-items: center; max-width: 240px; flex: 0 0 auto; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; }
+  .book-tab.active { background: var(--surface); border-color: var(--line); margin-bottom: -1px; }
+  .book-tab .name { padding: 7px 4px 7px 12px; font-size: 0.84rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: none; border: 0; cursor: pointer; min-height: 34px; }
+  .book-tab.active .name { color: var(--ink); font-weight: 700; }
+  .book-tab .close { display: grid; place-items: center; width: 26px; height: 26px; margin-right: 4px; border-radius: 6px; background: none; border: 0; color: var(--muted); cursor: pointer; }
+  .book-tab .close:hover { background: var(--group); }
+  .book-tab .close svg { width: 14px; height: 14px; }
+}
+table.dense th:first-child, table.dense td:first-child { text-align: left; }

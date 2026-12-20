@@ -205,3 +205,47 @@ export function compareYears(
     return { year: c.year, revenue: mine.revenue, expenses: mine.expenses, net: inc.totals.net, personalExpenses: mine.personal_expenses, balanced: bs.balanced, gaps };
   });
 }
+
+// ---------- One account, line by line (the general ledger) ----------
+// Every line that moves the account over the range, oldest first, with the balance after it in the account's natural
+// sign, from the balance carried in before the range. With a unit, only that unit's part of each line counts (a line
+// not allocated to it is left out): the books seen from one dwelling. `search` keeps the lines whose entry, memo or
+// note holds the words, or whose amount is the number typed (1262.53, 1 262,53).
+export type LedgerRow = {
+  entry: JournalEntry; line: number; date: string; description: string; memo: string | null;
+  debit: number; credit: number; balance: number; others: string[]; // the other accounts of the entry (their ids)
+};
+export type AccountLedger = { account: LedgerAccount; opening: number; rows: LedgerRow[]; debit: number; credit: number; closing: number };
+export const amountOf = (text: string): number | null => {
+  const t = text.replace(/[\s\u00a0$]/g, "").replace(",", ".");
+  return /^-?\d+(\.\d{1,2})?$/.test(t) ? Math.abs(Number(t)) : null;
+};
+export function accountLedger(
+  entries: JournalEntry[], account: LedgerAccount, r: Range & { unit_id?: string | null; search?: string | null } = {},
+): AccountLedger {
+  const sign = debitNatured(account.kind) ? 1 : -1;
+  const part = (l: EntryLine) => {
+    const total = cents((l.debit || 0) + (l.credit || 0));
+    if (!r.unit_id) return total;
+    const al = (l.allocation || []).find((a) => a.unit_id === r.unit_id);
+    return al ? cents(al.amount) : null;
+  };
+  const all = live(entries, { building_id: r.building_id, to: r.to }).sort((a, b) => a.entry_date.localeCompare(b.entry_date) || a.id.localeCompare(b.id));
+  const words = (r.search ?? "").trim().toLowerCase(), amount = words ? amountOf(words) : null;
+  const rows: LedgerRow[] = [];
+  let opening = 0, balance = 0, debit = 0, credit = 0;
+  for (const e of all) e.lines.forEach((l, i) => {
+    if (l.account_id !== account.id) return;
+    const v = part(l);
+    if (v == null) return;
+    const d = cents(l.debit || 0) > 0 ? v : 0, c = d ? 0 : v;
+    if (r.from && e.entry_date < r.from) { opening += sign * (d - c); balance = opening; return; }
+    balance += sign * (d - c); // the account's real balance after the line, whatever the search shows
+    if (words && !(amount != null ? d === cents(amount) || c === cents(amount)
+      : [e.description, l.memo, e.note].some((x) => x?.toLowerCase().includes(words)))) return;
+    debit += d; credit += c;
+    rows.push({ entry: e, line: i, date: e.entry_date, description: e.description, memo: l.memo ?? null, debit: dollars(d), credit: dollars(c),
+      balance: dollars(balance), others: [...new Set(e.lines.filter((x) => x.account_id !== account.id).map((x) => x.account_id))] });
+  });
+  return { account, opening: dollars(opening), rows, debit: dollars(debit), credit: dollars(credit), closing: dollars(balance) };
+}

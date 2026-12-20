@@ -3,9 +3,11 @@
 // to download onto a trusted device (_shared/reports.ts). Everything is computed on the device, from the books.
 import { Download, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { type Books, type OwnerRent, type PropertyValuation, analysis, journalCsv, rentalYear, yearBalance } from "@shared/reports.ts";
 import type { IncomeRow, TrialRow } from "@shared/ledger.ts";
 import { Empty, Field, Segmented, Sheet, toast } from "../components/ui";
+import { Drill, booksPath } from "../lib/books-nav";
 import { money } from "../lib/building";
 import { useHousehold, useTable, useToday } from "../lib/hooks";
 import { useSession } from "../lib/session";
@@ -27,12 +29,19 @@ function useReportBooks(buildingId: string): Books {
 export function ReportsView({ buildingId }: { buildingId: string }) {
   const b = useReportBooks(buildingId), { tz } = useHousehold(), today = useToday(tz);
   const years = useMemo(() => [...new Set(b.entries.filter((e) => e.building_id === buildingId).map((e) => e.entry_date.slice(0, 4)))].sort(), [b.entries, buildingId]);
-  const [year, setYear] = useState(() => String(Math.min(Number(today.slice(0, 4)) - 1, Number(years.at(-1) ?? today.slice(0, 4)))));
-  const y = Number(year);
+  // the year is in the address (?annee=), so that a link or a tab shows the same one
+  const [params, setParams] = useSearchParams();
+  const year = params.get("annee") ?? String(Math.min(Number(today.slice(0, 4)) - 1, Number(years.at(-1) ?? today.slice(0, 4))));
+  const setYear = (v: string) => { const p = new URLSearchParams(params); p.set("annee", v); setParams(p, { replace: true }); };
+  const y = Number(year), period = booksPath.year(y);
+  const family = b.units.filter((u) => u.building_id === buildingId && u.owner_occupied);
   const r = useMemo(() => rentalYear(b, y), [b, y]), bs = useMemo(() => yearBalance(b, y), [b, y]), an = useMemo(() => analysis(b, y, r), [b, y, r]);
   if (!years.length) return <Empty>Aucune écriture.</Empty>;
   const rows = (xs: IncomeRow[]) => xs.map((x) => (
-    <tr key={x.account.id}><td>{x.account.code} {x.account.name}</td><td>{money(x.total)}</td><td>{x.personal ? money(x.personal) : ""}</td><td>{money(x.deductible)}</td></tr>));
+    <tr key={x.account.id}><td><Drill to={booksPath.ledger({ compte: x.account.code, ...period })}>{x.account.code} {x.account.name}</Drill></td>
+      <td><Drill to={booksPath.ledger({ compte: x.account.code, ...period })}>{money(x.total)}</Drill></td>
+      <td>{x.personal ? family.length === 1 ? <Drill to={booksPath.ledger({ compte: x.account.code, logement: family[0].code, ...period })}>{money(x.personal)}</Drill> : money(x.personal) : ""}</td>
+      <td>{money(x.deductible)}</td></tr>));
   const t = r.statement.totals;
 
   return (
@@ -73,9 +82,10 @@ export function ReportsView({ buildingId }: { buildingId: string }) {
       <div className="card col" style={{ gap: 8 }}>
         <div className="row"><b className="grow">Bilan au 31 décembre {y}</b>
           {bs.balanced ? <span className="small muted">Équilibré</span> : <span className="small" style={{ color: "var(--danger)" }}>Déséquilibré : à corriger</span>}</div>
-        <BalanceRows title="Actif" rows={bs.assets} total={bs.totals.assets} />
-        <BalanceRows title="Passif" rows={bs.liabilities} total={bs.totals.liabilities} />
-        <BalanceRows title="Capitaux propres" rows={bs.equity} total={bs.totals.equity} extra={[["Résultats des années passées", bs.retained], [`Résultat ${y}`, bs.current]]} />
+        <BalanceRows title="Actif" rows={bs.assets} total={bs.totals.assets} end={period.au} />
+        <BalanceRows title="Passif" rows={bs.liabilities} total={bs.totals.liabilities} end={period.au} />
+        <BalanceRows title="Capitaux propres" rows={bs.equity} total={bs.totals.equity} end={period.au} extra={[["Résultats des années passées", bs.retained], [`Résultat ${y}`, bs.current]]} />
+        <span className="small muted">Chaque solde mène au grand livre du compte ; la <Drill to={booksPath.balance({ annee: y })}>balance {y}</Drill> les donne tous.</span>
       </div>
 
       <Analysis b={b} an={an} y={y} buildingId={buildingId} />
@@ -84,11 +94,14 @@ export function ReportsView({ buildingId }: { buildingId: string }) {
   );
 }
 
-function BalanceRows({ title, rows, total, extra = [] }: { title: string; rows: TrialRow[]; total: number; extra?: [string, number][] }) {
+function BalanceRows({ title, rows, total, end, extra = [] }: { title: string; rows: TrialRow[]; total: number; end: string; extra?: [string, number][] }) {
   return (
     <table className="report small num">
       <tbody>
-        {rows.filter((x) => Math.abs(x.balance) > 0.004).map((x) => <tr key={x.account.id}><td>{x.account.code} {x.account.name}</td><td>{money(x.balance)}</td></tr>)}
+        {rows.filter((x) => Math.abs(x.balance) > 0.004).map((x) => {
+          const to = booksPath.ledger({ compte: x.account.code, au: end });
+          return <tr key={x.account.id}><td><Drill to={to}>{x.account.code} {x.account.name}</Drill></td><td><Drill to={to}>{money(x.balance)}</Drill></td></tr>;
+        })}
         {extra.map(([k, v]) => <tr key={k}><td>{k}</td><td>{money(v)}</td></tr>)}
         <tr className="sum"><td>{title}</td><td>{money(total)}</td></tr>
       </tbody>

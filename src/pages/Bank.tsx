@@ -1,14 +1,16 @@
-// Immeuble › Banque and Immeuble › Journal. The bank: a statement's lines (Desjardins' CSV read in the browser, or a PDF read by Claude), each
+// Immeuble › Banque. The bank: a statement's lines (Desjardins' CSV read in the browser, or a PDF read by Claude), each
 // waiting for the entry that records it; the first rule that matches drafts it, the adult accepts, changes or sets it
 // aside. Everything goes through the store: it works offline and is sent when the network comes back.
 import { FileUp } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { type BankRule, type BankTransaction, type RuleAllocation, type RuleTemplate, type SectionCheck, type StatementLine, checkStatement, describeTemplate, draftEntry, matchRule, newLines, parseDesjardinsCsv } from "@shared/bank.ts";
 import { checkEntry, type JournalEntry } from "@shared/ledger.ts";
 import { tenantFor } from "@shared/rent.ts";
 import { type Bill, billState, paymentEntry, supplierFor } from "@shared/bills.ts";
 import { Empty, Field, Segmented, Sheet, toast } from "../components/ui";
 import { readPdf } from "../lib/bank-pdf";
+import { Drill, booksPath } from "../lib/books-nav";
 import { money } from "../lib/building";
 import { plural } from "../lib/domain";
 import { useTable } from "../lib/hooks";
@@ -44,14 +46,23 @@ function record(d: { entry: Omit<JournalEntry, "id">; links: string[] }) {
 export function BankView({ buildingId }: { buildingId: string }) {
   const books = useBooks(buildingId);
   const current = books.banks.filter((b) => b.kind === "courant");
-  const [bankId, setBankId] = useState<string | null>(null);
+  // ?ligne=<id>: the line a figure led to, shown in its account and its list, marked
+  const [params] = useSearchParams(), target = books.transactions.find((t) => t.id === params.get("ligne"));
+  const [bankId, setBankId] = useState<string | null>(target?.bank_account_id ?? null);
   const bank = books.banks.find((b) => b.id === bankId) ?? current[0] ?? books.banks[0];
-  const [filter, setFilter] = useState<Filter>("todo");
+  const [filter, setFilter] = useState<Filter>(target ? (target.entry_id ? "done" : target.ignored_at ? "aside" : "todo") : "todo");
+  useEffect(() => {
+    if (!target) return;
+    setBankId(target.bank_account_id);
+    setFilter(target.entry_id ? "done" : target.ignored_at ? "aside" : "todo");
+  }, [target?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [open, setOpen] = useState<BankTransaction | null>(null);
   const mine = useMemo(() => books.transactions.filter((t) => t.bank_account_id === bank?.id).sort((a, b) => b.posted_on.localeCompare(a.posted_on) || (b.seq ?? 0) - (a.seq ?? 0)), [books.transactions, bank?.id]);
   const todo = mine.filter((t) => !t.entry_id && !t.ignored_at), done = mine.filter((t) => t.entry_id), aside = mine.filter((t) => t.ignored_at);
   const shown = filter === "todo" ? todo : filter === "done" ? done : aside;
+  const at = target ? shown.findIndex((t) => t.id === target.id) : -1;
   const [limit, setLimit] = useState(60);
+  useEffect(() => { if (at >= 0) document.getElementById(`tx-${target!.id}`)?.scrollIntoView({ block: "center" }); }, [at, target?.id]);
 
   if (!books.banks.length) return <><Empty>Aucun compte bancaire. Ils arrivent avec la reprise des données de Brique.</Empty><ImportStatement buildingId={buildingId} /></>;
   return (
@@ -62,7 +73,7 @@ export function BankView({ buildingId }: { buildingId: string }) {
       <Segmented value={filter} onChange={(f) => { setFilter(f); setLimit(60); }} options={[
         { value: "todo", label: `À classer (${todo.length})` }, { value: "done", label: `Classées (${done.length})` }, { value: "aside", label: `De côté (${aside.length})` }]} />
       <div className="card flush list">
-        {shown.slice(0, limit).map((t) => <Line key={t.id} tx={t} books={books} onOpen={() => setOpen(t)} />)}
+        {shown.slice(0, Math.max(limit, at + 20)).map((t) => <Line key={t.id} tx={t} books={books} marked={t.id === target?.id} onOpen={() => setOpen(t)} />)}
         {!shown.length && <Empty>{filter === "todo" ? "Tout est classé." : "Rien ici."}</Empty>}
       </div>
       {shown.length > limit && <button className="btn" onClick={() => setLimit((n) => n + 120)}>Voir plus ({shown.length - limit})</button>}
@@ -83,21 +94,21 @@ function suggestion(tx: BankTransaction, books: ReturnType<typeof useBooks>): { 
   return unit ? { name: `Loyer de ${tenant!.name}`, template: { kind: "rent", unit: unit.code } } : null;
 }
 
-function Line({ tx, books, onOpen }: { tx: BankTransaction; books: ReturnType<typeof useBooks>; onOpen: () => void }) {
+function Line({ tx, books, marked, onOpen }: { tx: BankTransaction; books: ReturnType<typeof useBooks>; marked?: boolean; onOpen: () => void }) {
   const rule = !tx.entry_id && !tx.ignored_at ? suggestion(tx, books) : null;
   const bill = !rule && !tx.entry_id && !tx.ignored_at ? billsFor(tx, books)[0] : undefined;
   const draft = draftFor(tx, rule?.template ?? null, books);
   const entry = tx.entry_id ? books.entries.find((e) => e.id === tx.entry_id) : undefined;
   const accountsOf = (e: JournalEntry) => [...new Set(e.lines.map((l) => books.accounts.find((a) => a.id === l.account_id)?.code ?? "?"))].join(", ");
   return (
-    <div className="col" style={{ alignItems: "stretch", gap: 4 }}>
+    <div id={`tx-${tx.id}`} className={`col${marked ? " marked" : ""}`} style={{ alignItems: "stretch", gap: 4 }}>
       <div className="row" style={{ gap: 10 }}>
         <span className="small muted num" style={{ minWidth: 86 }}>{tx.posted_on}</span>
         <span className="grow">{tx.description}</span>
         <b className="num" style={{ color: tx.amount < 0 ? undefined : "var(--accent)" }}>{money(tx.amount)}</b>
       </div>
       <div className="row wrap" style={{ gap: 8 }}>
-        {entry && <span className="grow small muted">Écriture : {accountsOf(entry)}</span>}
+        {entry && <span className="grow small muted">Écriture : <Drill to={booksPath.entry(entry.id)}>{accountsOf(entry)}</Drill></span>}
         {tx.entry_id && !entry && <span className="grow small muted">Écriture absente de cet appareil</span>}
         {tx.ignored_at && <span className="grow small muted">Mise de côté{tx.note ? ` : ${tx.note}` : ""}</span>}
         {!tx.entry_id && !tx.ignored_at && (
@@ -296,49 +307,5 @@ function ImportStatement({ buildingId }: { buildingId: string }) {
         <button className="btn primary" disabled={!adding} onClick={add}>Ajouter {plural(adding, "ligne")}</button>
       </>}
     </div>
-  );
-}
-
-// Immeuble › Journal: every entry, newest first, by account if one is chosen
-export function JournalView({ buildingId }: { buildingId: string }) {
-  const entries = useTable("journal_entries"), accounts = useTable("ledger_accounts"), units = useTable("building_units");
-  const [account, setAccount] = useState(""), [limit, setLimit] = useState(80), [open, setOpen] = useState<JournalEntry | null>(null);
-  const acc = accounts.find((a) => a.id === account);
-  const list = useMemo(() => entries.filter((e) => e.building_id === buildingId && (!account || e.lines.some((l) => l.account_id === account)))
-    .sort((a, b) => b.entry_date.localeCompare(a.entry_date)), [entries, buildingId, account]);
-  const total = (e: JournalEntry) => e.lines.reduce((s, l) => s + Math.round((l.debit || 0) * 100), 0) / 100;
-  const onAccount = (e: JournalEntry) => e.lines.filter((l) => l.account_id === account).reduce((s, l) => s + Math.round(((l.debit || 0) - (l.credit || 0)) * 100), 0) / 100;
-  const name = (id: string) => { const a = accounts.find((x) => x.id === id); return a ? `${a.code} ${a.name}` : "?"; };
-  return (
-    <>
-      <Field label="Compte"><select className="input" value={account} onChange={(e) => { setAccount(e.target.value); setLimit(80); }}>
-        <option value="">Toutes les écritures</option>
-        {[...accounts].sort((a, b) => a.code.localeCompare(b.code)).map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select></Field>
-      <div className="card flush list">
-        {list.slice(0, limit).map((e) => (
-          <button key={e.id} onClick={() => setOpen(e)}>
-            <span className="small muted num" style={{ minWidth: 86 }}>{e.entry_date}</span>
-            <span className="grow">{e.description}</span>
-            <span className="num">{money(acc ? onAccount(e) : total(e))}</span>
-          </button>
-        ))}
-        {!list.length && <Empty>Aucune écriture.</Empty>}
-      </div>
-      {list.length > limit && <button className="btn" onClick={() => setLimit((n) => n + 200)}>Voir plus ({list.length - limit})</button>}
-      {open && (
-        <Sheet title={open.description} onClose={() => setOpen(null)}>
-          <p className="small muted">{open.entry_date} · {open.source}{open.note ? ` · ${open.note}` : ""}</p>
-          <div className="card flush list">
-            {open.lines.map((l, k) => (
-              <div key={k} className="col" style={{ alignItems: "stretch", gap: 2 }}>
-                <div className="row"><span className="grow">{name(l.account_id)}</span><span className="num">{l.debit ? `Débit ${money(l.debit)}` : `Crédit ${money(l.credit)}`}</span></div>
-                {l.memo && <span className="small muted">{l.memo}</span>}
-                {!!l.allocation?.length && <span className="small muted">{l.allocation.map((a) => `${units.find((u) => u.id === a.unit_id)?.code ?? "?"} ${money(a.amount)}`).join(" · ")}</span>}
-              </div>
-            ))}
-          </div>
-        </Sheet>
-      )}
-    </>
   );
 }

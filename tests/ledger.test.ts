@@ -2,7 +2,7 @@
 // A fictional building: units A and B rented, C where the family lives.
 import { describe, expect, it } from "vitest";
 import {
-  allocate, balanceSheet, checkEntry, compareYears, equalShares, incomeStatement, trialBalance,
+  accountLedger, allocate, amountOf, balanceSheet, checkEntry, compareYears, equalShares, incomeStatement, trialBalance,
   type BuildingUnit, type FiscalPeriod, type JournalEntry, type LedgerAccount,
 } from "../supabase/functions/_shared/ledger.ts";
 
@@ -74,6 +74,23 @@ describe("the reports", () => {
     entry("2025-03-01", [{ account_id: "repair", debit: 300, credit: 0, allocation: allocate(300, equalShares(["a", "b", "c"])) }, { account_id: "cash", debit: 0, credit: 300 }]),
     { ...entry("2025-04-01", [{ account_id: "repair", debit: 999, credit: 0, allocation: allocate(999, [{ unit_id: "a", percent: 100 }]) }, { account_id: "cash", debit: 0, credit: 999 }]), deleted_at: "2025-04-02" },
   ];
+  it("give an account line by line, from the balance carried in, and from one unit's side", () => {
+    const cash = accounts.find((a) => a.code === "1110")!, rent = accounts.find((a) => a.code === "4100")!;
+    const l = accountLedger(year, cash, { from: "2025-01-01", to: "2025-12-31" });
+    expect(l.opening).toBe(1000);
+    expect(l.rows.map((r) => [r.date, r.debit, r.credit, r.balance])).toEqual([["2025-02-01", 1500, 0, 2500], ["2025-03-01", 0, 300, 2200]]);
+    expect([l.debit, l.credit, l.closing]).toEqual([1500, 300, 2200]);
+    expect(l.rows[0].others).toEqual(["rent"]);
+    // unit A: its part of each line, the lines not allocated to it left out
+    const a = accountLedger(year, rent, { unit_id: "a" });
+    expect(a.rows.map((r) => [r.date, r.credit, r.balance])).toEqual([["2024-06-01", 1000, 1000], ["2025-02-01", 750, 1750]]);
+    expect(accountLedger(year, rent, { unit_id: "c" }).rows).toEqual([]);
+    // a search by amount keeps the running balance of the whole account
+    const s = accountLedger(year, cash, { search: "300,00 $" });
+    expect(s.rows.map((r) => [r.date, r.balance])).toEqual([["2025-03-01", 2200]]);
+    expect([s.credit, s.closing]).toEqual([300, 2200]);
+    expect([amountOf("1 262,53"), amountOf("-40"), amountOf("loyer")]).toEqual([1262.53, 40, null]);
+  });
   it("balance every account in its natural sign, removed entries left out", () => {
     const tb = trialBalance(year, accounts);
     expect(Object.fromEntries(tb.map((t) => [t.account.code, t.balance]))).toEqual({ 1110: 2200, 1310: 500_000, 2300: 400_000, 3100: 100_000, 4100: 2500, 5400: 300 });
