@@ -17,13 +17,17 @@ export type References = Record<string, Reference>;
 
 type Row<T> = T & { note: string | null };
 export type BriqueExport = {
-  format: "brique-export/1" | "brique-export/2"; exported_at: string;
+  format: string; exported_at: string; // brique-export/1, /2 (the bank), /3 (renting, bills, the TAL…)
   building: { id: string; name: string; address: string | null; acquired_on: string | null; note: string | null };
   units: Row<BuildingUnit>[]; accounts: Row<LedgerAccount>[]; entries: JournalEntry[];
   controls: Control[]; anomalies: Anomaly[];
   // since brique-export/2: the bank
   bank_accounts?: (BankAccount & { note: string | null })[]; bank_transactions?: BankTransaction[]; bank_rules?: (BankRule & { note: string | null })[];
-};
+  // since brique-export/3: the other tables, sent in this order (a row refers to rows sent before it)
+} & Partial<Record<(typeof MORE)[number][0], object[]>>;
+
+// The tables after the entries and the bank, in the order the import sends them, with their name on screen
+export const MORE = [["tenants", "Locataires"], ["leases", "Baux"]] as const;
 
 const MONEY = new Intl.NumberFormat("fr-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const money = (x: number) => `${MONEY.format(x)} $`;
@@ -32,7 +36,7 @@ export const money = (x: number) => `${MONEY.format(x)} $`;
 export function readExport(text: string): { data: BriqueExport } | { error: string } {
   let x: any;
   try { x = JSON.parse(text); } catch { return { error: "Ce fichier n'est pas du JSON." }; }
-  if (x?.format !== "brique-export/1" && x?.format !== "brique-export/2") return { error: "Ce n'est pas un export de Brique (format attendu : brique-export/2)." };
+  if (!/^brique-export\/[1-3]$/.test(x?.format ?? "")) return { error: "Ce n'est pas un export de Brique, ou il vient d'une version plus récente du script (format attendu : brique-export/3)." };
   for (const k of ["units", "accounts", "entries", "controls", "anomalies"]) if (!Array.isArray(x[k])) return { error: `Export incomplet : « ${k} » manque.` };
   if (!x.building?.id || !x.building?.name) return { error: "Export incomplet : l'immeuble manque." };
   return { data: x as BriqueExport };
@@ -88,6 +92,7 @@ export async function importExport(x: BriqueExport, onStep: (text: string) => vo
   await send("bank_accounts", x.bank_accounts ?? [], "Comptes bancaires");
   await send("bank_transactions", x.bank_transactions ?? [], "Lignes de relevés");
   await send("bank_rules", x.bank_rules ?? [], "Règles");
+  for (const [table, label] of MORE) await send(table, x[table] ?? [], label);
   onStep("Mise à jour de l'appareil");
   await store.sync();
 }

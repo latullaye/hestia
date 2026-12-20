@@ -49,7 +49,7 @@ create table public.bank_rules (
   name text not null check (btrim(name) <> ''),
   pattern text not null check (btrim(pattern) <> ''),
   match text not null default 'contains' check (match in ('contains', 'exact', 'regex')),
-  -- { "account": "5500", "allocation": "all" | "rented" | [{ "unit": "1979", "percent": 45 }, …] }
+  -- { "account": "5500", "allocation": "all" | "rented" | [{ "unit": "101", "percent": 45 }, …] }
   -- { "kind": "mortgage", "interest": "5100", "capital": "2300", "allocation": … }   (_shared/bank.ts)
   template jsonb not null check (jsonb_typeof(template) = 'object'),
   priority int not null default 100,

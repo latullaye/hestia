@@ -366,10 +366,15 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   sinon la section est montrée avec ses ruptures et n'est pas ajoutée), sans doublon, chaque compte du relevé vers le
   compte choisi. Tout marche hors ligne, sauf la lecture d'un PDF (`_shared/bank.ts`, `tests/bank.test.ts`,
   docs/IMMEUBLE.md).
+- **Baux** (Immeuble › Baux) : chaque logement loué, son bail et ses locataires, ce qu'il doit ou son crédit, et ses
+  mois de l'année (payé, partiel, dû), lus dans les livres : les virements reçus pour le logement soldent les mois les plus
+  anciens. « Constater les loyers » écrit les mois dus (loyer à recevoir), « Appliquer les avances » solde des mois
+  entiers avec un crédit. Ajouter, renouveler, terminer un bail ; les locataires et les mots de leurs virements, qui font
+  proposer à la banque le classement de leur loyer, avec le trop-perçu en avance (`_shared/rent.ts`, `tests/rent.test.ts`).
 - **Journal** (Immeuble › Journal) : toutes les écritures, les plus récentes d'abord, ou celles d'un compte avec leur
   montant sur ce compte ; une écriture ouverte montre ses lignes et leur répartition par logement.
 - La démo (`?demo`) a un petit immeuble fictif, avec un écart pour montrer à quoi il ressemble, et quelques lignes de
-  banque à classer.
+  banque à classer, deux locataires et leurs baux.
 
 ## Kiosque
 

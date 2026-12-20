@@ -2,6 +2,7 @@
 // matches. Pure (the app, offline, and later Claude's tools). Tables: supabase/migrations/20261220190000_books_bank.sql.
 // A rule only drafts: the entry is checked (checkEntry) and shown before anything is written.
 import { type BuildingUnit, type JournalEntry, type LedgerAccount, type Share, allocate, cents, dollars, equalShares } from "./ledger.ts";
+import { type Lease, RENT_ACCOUNTS, leaseOn, splitRentPayment } from "./rent.ts";
 
 export type BankAccountKind = "courant" | "pret" | "parts";
 export type BankAccount = { id: string; building_id: string; code: string; label: string; kind: BankAccountKind; ledger_account_id: string; active: boolean };
@@ -14,7 +15,9 @@ export type BankTransaction = {
 export type RuleAllocation = "all" | "rented" | { unit: string; percent: number }[];
 export type RuleTemplate =
   | { kind?: "account"; account: string; allocation?: RuleAllocation }
-  | { kind: "mortgage"; interest: string; capital: string; allocation?: RuleAllocation };
+  | { kind: "mortgage"; interest: string; capital: string; allocation?: RuleAllocation }
+  // A unit's rent: credits the receivable (or `account`), what is over by less than a month to the prepaid account
+  | { kind: "rent"; unit: string; account?: string; prepaid?: string };
 export type BankRule = {
   id: string; building_id: string; name: string; pattern: string; match: "contains" | "exact" | "regex";
   template: RuleTemplate; priority: number; active: boolean; deleted_at?: string | null;
@@ -210,7 +213,7 @@ export function sharesFor(spec: RuleAllocation | undefined, units: BuildingUnit[
 }
 
 export type Draft = { entry: Omit<JournalEntry, "id">; links: string[] };
-type DraftCtx = { bank: BankAccount; banks: BankAccount[]; accounts: LedgerAccount[]; units: BuildingUnit[]; transactions: BankTransaction[] };
+type DraftCtx = { bank: BankAccount; banks: BankAccount[]; accounts: LedgerAccount[]; units: BuildingUnit[]; transactions: BankTransaction[]; leases?: Lease[] };
 
 // The entry a line would make with this template: the line's amount between the template's account and the bank's.
 // A mortgage payment takes its interest and capital from the loan's line of the same day, which it records too.
@@ -243,6 +246,17 @@ export function draftEntry(tx: BankTransaction, template: RuleTemplate, ctx: Dra
       ];
       return { entry: entry(lines), links: [tx.id, loan.id] };
     }
+    if (template.kind === "rent") {
+      const unit = ctx.units.find((u) => u.building_id === b && u.code.toLowerCase() === template.unit.toLowerCase());
+      if (!unit) return { error: `Logement inconnu dans la règle : ${template.unit}.` };
+      if (out) return { error: "Un remboursement de loyer se classe à la main (Autrement)." };
+      const rentAcc = byCode.get(template.account ?? RENT_ACCOUNTS.receivable), prepaid = byCode.get(template.prepaid ?? RENT_ACCOUNTS.prepaid);
+      if (!rentAcc || !prepaid) return { error: "Règle de loyer : compte inconnu." };
+      const lease = leaseOn(ctx.leases ?? [], unit.id, tx.posted_on);
+      const { rent, overpayment } = splitRentPayment(amount, lease?.monthly_rent ?? 0);
+      const to = (acc: LedgerAccount, v: number) => ({ account_id: acc.id, debit: 0, credit: v, ...(acc.allocatable ? { allocation: [{ unit_id: unit.id, percent: 100, amount: v }] } : {}) });
+      return { entry: entry([line(bankAccount, amount, true), to(rentAcc, rent), ...(overpayment ? [{ ...to(prepaid, overpayment), memo: `Trop-perçu, logement ${unit.code}` }] : [])]), links: [tx.id] };
+    }
     const acc = byCode.get(template.account);
     if (!acc) return { error: `Compte inconnu dans la règle : ${template.account}.` };
     return { entry: entry([line(acc, amount, out, template.allocation), line(bankAccount, amount, !out)]), links: [tx.id] };
@@ -256,6 +270,7 @@ export function describeTemplate(t: RuleTemplate, accounts: LedgerAccount[]): st
   const name = (code: string) => { const a = accounts.find((x) => x.code === code); return a ? `${a.code} ${a.name}` : code; };
   const split = (s?: RuleAllocation) => !s || s === "all" ? "entre tous les logements" : s === "rented" ? "entre les logements loués"
     : s.map((x) => `${x.unit} ${x.percent} %`).join(", ");
+  if (t.kind === "rent") return `Loyer du logement ${t.unit} : ${name(t.account ?? RENT_ACCOUNTS.receivable)} (trop-perçu ${name(t.prepaid ?? RENT_ACCOUNTS.prepaid)})`;
   if (t.kind === "mortgage") return `Hypothèque : intérêts ${name(t.interest)} (${split(t.allocation)}), capital ${name(t.capital)}`;
   const acc = accounts.find((x) => x.code === t.account);
   return acc?.allocatable ? `${name(t.account)}, ${split(t.allocation)}` : name(t.account);

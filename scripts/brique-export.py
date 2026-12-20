@@ -129,12 +129,37 @@ def main(db_path, out_path):
     rules = []
     for r in q("select id, name, pattern, match_type, entry_template, priority, active from categorization_rules order by priority, id"):
         t = json.loads(r["entry_template"])
-        if t["type"] == "loyer": template = {"account": t["credit"], "allocation": [{"unit": t["unit"], "percent": 100}]}
+        if t["type"] == "loyer": template = {"kind": "rent", "unit": t["unit"], "account": t["credit"], "prepaid": t.get("overpaymentAccount") or "2210"}
         elif t["type"] == "expense": template = {"account": t["debit"], "allocation": share(t.get("allocation"))}
         elif t["type"] == "mortgage": template = {"kind": "mortgage", "interest": t["debitInterest"], "capital": t["debitCapital"], "allocation": share(t.get("interestAllocation"))}
         else: template = {"account": t["credit"] if t["debit"] in bank_ledger else t["debit"]}
         rules.append({"id": sid("rule", r["id"]), "building_id": building_id, "name": r["name"], "pattern": r["pattern"],
                       "match": r["match_type"], "template": template, "priority": r["priority"], "active": bool(r["active"]), "note": None})
+
+    # Renting: the tenants (one name), the leases (their tenants, the main contact first). What is owed is read from
+    # the books in Hestia: Brique's rent_payments (mostly flags without amounts) are not carried over.
+    tenants = [{"id": sid("tenant", r["id"]), "building_id": building_id, "name": f"{r['first_name']} {r['last_name']}".strip(),
+                "phone": r["phone"], "email": r["email"], "bank_pattern": r["bank_pattern"], "active": bool(r["active"]), "note": r["notes"]}
+               for r in q("select * from tenants order by id")]
+    who = {}
+    for r in q("select lease_id, tenant_id from lease_tenants order by is_primary desc, id"):
+        who.setdefault(r["lease_id"], []).append(sid("tenant", r["tenant_id"]))
+    code_of = {r["id"]: r["code"] for r in q("select id, code from units")}
+    leases = []
+    for r in q("select * from leases order by start_date, id"):
+        code = code_of.get(r["unit_id"]) or r["unit"]
+        if code not in unit_ids:
+            anomalies.append({"kind": "lease_without_unit", "date": r["start_date"], "detail": f"Bail du {r['start_date']} sur le logement {code}, inconnu : laissé de côté."})
+            continue
+        ids = who.get(r["id"]) or [sid("tenant", r["tenant_id"])]
+        main = sid("tenant", r["tenant_id"])
+        ids = [main] + [i for i in ids if i != main]
+        leases.append({"id": sid("lease", r["id"]), "building_id": building_id, "unit_id": unit_ids[code], "tenant_ids": ids,
+                       "start_date": r["start_date"], "end_date": r["end_date"], "monthly_rent": cents(r["monthly_rent"]) / 100,
+                       "kind": r["type"] if r["type"] in ("initial", "renouvellement", "cession", "nouveau") else "renouvellement",
+                       "previous_id": sid("lease", r["previous_lease_id"]) if r["previous_lease_id"] else None,
+                       "terminated_on": r["terminated_at"], "termination_reason": r["termination_reason"],
+                       "conditions": r["conditions"], "note": None})
 
     # Brique's figures, from its own tables: balances at each year end, and each year's income statement
     years = [int(y[0]) for y in q("select distinct substr(date, 1, 4) from journal_entries order by 1")]
@@ -159,12 +184,12 @@ def main(db_path, out_path):
             else: er["personal_expenses"] = cents(r["s"]) / 100
         controls.append({"year": y, "end": end, "balances": bal, **er})
 
-    out = {"format": "brique-export/2", "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    out = {"format": "brique-export/3", "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "building": building, "units": units, "accounts": accounts, "entries": entries,
-           "bank_accounts": banks, "bank_transactions": transactions, "bank_rules": rules,
+           "bank_accounts": banks, "bank_transactions": transactions, "bank_rules": rules, "tenants": tenants, "leases": leases,
            "controls": controls, "anomalies": anomalies,
            "counts": {"units": len(units), "accounts": len(accounts), "entries": len(entries), "bank_accounts": len(banks),
-                      "bank_transactions": len(transactions), "bank_rules": len(rules)}}
+                      "bank_transactions": len(transactions), "bank_rules": len(rules), "tenants": len(tenants), "leases": len(leases)}}
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     print(json.dumps({"counts": out["counts"], "years": years, "anomalies": len(anomalies)}))

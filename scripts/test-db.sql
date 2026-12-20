@@ -824,6 +824,25 @@ do $$ begin
   end;
   assert (select count(*) from public.activity_log where entity_type = 'bank_transactions') = 1, 'bank lines in the journal';
 end $$;
+-- Leases (20261220200000): a tenant and a lease, the dates checked, nothing deleted for good
+insert into public.tenants (id, building_id, name, bank_pattern) values
+  ('b6000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'Locataire fictif', 'FICTIF');
+insert into public.leases (building_id, unit_id, tenant_ids, start_date, end_date, monthly_rent, kind) values
+  ('b0000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000001', '{b6000000-0000-0000-0000-000000000001}', '2025-07-01', '2026-06-30', 1000, 'initial');
+do $$ begin
+  begin
+    insert into public.leases (building_id, unit_id, start_date, end_date, monthly_rent) values
+      ('b0000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000001', '2025-07-01', '2025-06-30', 1000);
+    assert false, 'a lease ends after it starts';
+  exception when check_violation then null;
+  end;
+  begin
+    delete from public.tenants;
+    assert false, 'no hard delete of a tenant';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select count(*) from public.activity_log where entity_type = 'leases') = 1, 'leases in the journal';
+end $$;
 -- Closing 2025: its entries no longer move; nothing goes in; reopening is allowed
 insert into public.fiscal_periods (id, start_date, end_date, closed_at) values ('b4000000-0000-0000-0000-000000002025', '2025-01-01', '2025-12-31', now());
 do $$ begin
@@ -863,6 +882,8 @@ select set_config('request.jwt.claims', '{"aal": "aal1"}', false);
 do $$ begin
   assert (select count(*) from public.journal_entries) = 0 and (select count(*) from public.ledger_lines) = 0, 'no books without two factors';
   assert (select count(*) from public.bank_transactions) = 0 and (select count(*) from public.bank_rules) = 0, 'nor the bank';
+  assert (select count(*) from public.tenants) = 0 and (select count(*) from public.leases) = 0, 'nor the tenants';
+  assert not exists (select 1 from public.activity_log where entity_type = 'tenants'), 'nor their journal lines';
   assert not exists (select 1 from public.activity_log where entity_type = 'bank_transactions'), 'nor its journal lines';
   assert not exists (select 1 from public.activity_log where entity_type = 'journal_entries'), 'nor their journal';
 end $$;

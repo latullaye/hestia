@@ -5,6 +5,7 @@ import { FileUp } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type BankRule, type BankTransaction, type RuleAllocation, type RuleTemplate, type SectionCheck, type StatementLine, checkStatement, describeTemplate, draftEntry, matchRule, newLines, parseDesjardinsCsv } from "@shared/bank.ts";
 import { checkEntry, type JournalEntry } from "@shared/ledger.ts";
+import { tenantFor } from "@shared/rent.ts";
 import { Empty, Field, Segmented, Sheet, toast } from "../components/ui";
 import { readPdf } from "../lib/bank-pdf";
 import { money } from "../lib/building";
@@ -18,15 +19,15 @@ function useBooks(buildingId: string) {
   const banks = useTable("bank_accounts").filter((b) => b.building_id === buildingId && !b.deleted_at);
   const accounts = useTable("ledger_accounts"), units = useTable("building_units"), periods = useTable("fiscal_periods");
   const transactions = useTable("bank_transactions"), rules = useTable("bank_rules").filter((r) => r.building_id === buildingId);
-  const entries = useTable("journal_entries");
-  return { banks, accounts, units, periods, transactions, rules, entries };
+  const entries = useTable("journal_entries"), leases = useTable("leases"), tenants = useTable("tenants");
+  return { banks, accounts, units, periods, transactions, rules, entries, leases, tenants };
 }
 
 // The draft a line gets: from its rule, or from a template given by hand; with why it would be refused, if it would
 function draftFor(tx: BankTransaction, template: RuleTemplate | null, books: ReturnType<typeof useBooks>) {
   const bank = books.banks.find((b) => b.id === tx.bank_account_id);
   if (!bank || !template) return null;
-  const d = draftEntry(tx, template, { bank, banks: books.banks, accounts: books.accounts, units: books.units, transactions: books.transactions });
+  const d = draftEntry(tx, template, { bank, banks: books.banks, accounts: books.accounts, units: books.units, transactions: books.transactions, leases: books.leases });
   if ("error" in d) return { error: d.error };
   const why = checkEntry(d.entry, { accounts: new Map(books.accounts.map((a) => [a.id, a])), units: books.units, periods: books.periods });
   return why ? { error: why } : d;
@@ -68,8 +69,19 @@ export function BankView({ buildingId }: { buildingId: string }) {
   );
 }
 
+// The rule for a line, or, without one, the rent of the tenant whose transfers it reads like
+function suggestion(tx: BankTransaction, books: ReturnType<typeof useBooks>): { name: string; template: RuleTemplate } | null {
+  const rule = matchRule(tx.description, books.rules);
+  if (rule) return rule;
+  const tenant = tx.amount > 0 ? tenantFor(tx.description, books.tenants) : null;
+  const lease = tenant && books.leases.filter((l) => !l.deleted_at && l.tenant_ids.includes(tenant.id) && l.start_date <= tx.posted_on)
+    .sort((a, b) => b.start_date.localeCompare(a.start_date))[0];
+  const unit = lease && books.units.find((u) => u.id === lease.unit_id);
+  return unit ? { name: `Loyer de ${tenant!.name}`, template: { kind: "rent", unit: unit.code } } : null;
+}
+
 function Line({ tx, books, onOpen }: { tx: BankTransaction; books: ReturnType<typeof useBooks>; onOpen: () => void }) {
-  const rule = !tx.entry_id && !tx.ignored_at ? matchRule(tx.description, books.rules) : null;
+  const rule = !tx.entry_id && !tx.ignored_at ? suggestion(tx, books) : null;
   const draft = draftFor(tx, rule?.template ?? null, books);
   const entry = tx.entry_id ? books.entries.find((e) => e.id === tx.entry_id) : undefined;
   const accountsOf = (e: JournalEntry) => [...new Set(e.lines.map((l) => books.accounts.find((a) => a.id === l.account_id)?.code ?? "?"))].join(", ");
@@ -97,6 +109,7 @@ function Line({ tx, books, onOpen }: { tx: BankTransaction; books: ReturnType<ty
 }
 
 type Hand = { account: string; allocation: "all" | "rented" | string }; // a unit's code for one unit
+const RENT = "__rent"; // the "account" choice for a unit's rent (kind "rent": receivable, and prepaid for what is over)
 
 function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: ReturnType<typeof useBooks>; onClose: () => void }) {
   const bank = books.banks.find((b) => b.id === tx.bank_account_id)!;
@@ -107,7 +120,9 @@ function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: Ret
   const [note, setNote] = useState(tx.note ?? "");
   const acc = books.accounts.find((a) => a.code === hand.account);
   const allocation: RuleAllocation = hand.allocation === "all" || hand.allocation === "rented" ? hand.allocation : [{ unit: hand.allocation, percent: 100 }];
-  const template: RuleTemplate = acc?.allocatable ? { account: hand.account, allocation } : { account: hand.account };
+  const rentUnit = hand.account === RENT ? (units.find((u) => u.code === hand.allocation) ?? units.find((u) => !u.owner_occupied)) : undefined;
+  const template: RuleTemplate = hand.account === RENT ? { kind: "rent", unit: rentUnit?.code ?? "" }
+    : acc?.allocatable ? { account: hand.account, allocation } : { account: hand.account };
   const draft = draftFor(tx, template, books);
   const entry = tx.entry_id ? books.entries.find((e) => e.id === tx.entry_id) : undefined;
   const name = (id: string) => { const a = books.accounts.find((x) => x.id === id); return a ? `${a.code} ${a.name}` : "?"; };
@@ -148,8 +163,11 @@ function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: Ret
         </div>
       ) : !tx.ignored_at && <>
         <Field label="Compte"><select className="input" value={hand.account} onChange={(e) => setHand({ ...hand, account: e.target.value })}>
+          {tx.amount > 0 && <option value={RENT}>Loyer d'un logement (avec trop-perçu)</option>}
           {choices.map((a) => <option key={a.id} value={a.code}>{a.code} {a.name}</option>)}</select></Field>
-        {acc?.allocatable && <Field label="Répartition"><select className="input" value={hand.allocation} onChange={(e) => setHand({ ...hand, allocation: e.target.value })}>
+        {hand.account === RENT && <Field label="Logement"><select className="input" value={rentUnit?.code ?? ""} onChange={(e) => setHand({ ...hand, allocation: e.target.value })}>
+          {units.filter((u) => !u.owner_occupied).map((u) => <option key={u.id} value={u.code}>{u.code}</option>)}</select></Field>}
+        {hand.account !== RENT && acc?.allocatable && <Field label="Répartition"><select className="input" value={hand.allocation} onChange={(e) => setHand({ ...hand, allocation: e.target.value })}>
           <option value="all">Entre tous les logements</option><option value="rented">Entre les logements loués</option>
           {units.map((u) => <option key={u.id} value={u.code}>Seulement {u.code}{u.owner_occupied ? " (la famille)" : ""}</option>)}</select></Field>}
         {draft && "error" in draft && <p className="small" style={{ color: "var(--danger)" }}>{draft.error}</p>}

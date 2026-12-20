@@ -248,19 +248,25 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   const acc = (code: string, name: string, kind: Tables["ledger_accounts"]["kind"], allocatable = false) =>
     ({ id: `a-${code}`, code, name, kind, parent_id: null, allocatable, active: true, note: null, ...sync });
   const ledger_accounts = [acc("1110", "Encaisse", "actif"), acc("1310", "Bâtiment", "actif"), acc("2300", "Hypothèque", "passif"),
-    acc("3100", "Mise de fonds", "capitaux"), acc("4100", "Loyers", "revenu", true), acc("5400", "Entretien et réparations", "depense", true), acc("5600", "Taxes municipales", "depense", true)];
+    acc("3100", "Mise de fonds", "capitaux"), acc("1210", "Loyers à recevoir", "actif", true), acc("2210", "Loyers payés d'avance", "passif", true), acc("4100", "Loyers", "revenu", true), acc("5400", "Entretien et réparations", "depense", true), acc("5600", "Taxes municipales", "depense", true)];
   let k = 0;
-  const entry = (entry_date: string, description: string, lines: Tables["journal_entries"]["lines"]) =>
-    ({ id: `je-${++k}`, building_id: b, entry_date, description, source: "import", source_ref: null, lines, reverses_id: null, note: null, ...sync });
+  const entry = (entry_date: string, description: string, lines: Tables["journal_entries"]["lines"], source = "import") =>
+    ({ id: `je-${++k}`, building_id: b, entry_date, description, source, source_ref: null, lines, reverses_id: null, note: null, ...sync });
   const all = units.map((u) => u.id), rented = ["u-101", "u-102"];
   const journal_entries = [
     entry("2025-01-01", "Ouverture", [{ account_id: "a-1310", debit: 600_000, credit: 0 }, { account_id: "a-1110", debit: 5_000, credit: 0 },
       { account_id: "a-2300", debit: 0, credit: 450_000 }, { account_id: "a-3100", debit: 0, credit: 155_000 }]),
     ...Array.from({ length: 12 }, (_, m) => entry(`2025-${String(m + 1).padStart(2, "0")}-01`, "Loyers du mois",
-      [{ account_id: "a-1110", debit: 2_300, credit: 0 }, { account_id: "a-4100", debit: 0, credit: 2_300, allocation: allocate(2_300, [{ unit_id: "u-101", percent: 52.1739 }, { unit_id: "u-102", percent: 47.8261 }]) }])),
+      [{ account_id: "a-1110", debit: 2_300, credit: 0 }, { account_id: "a-4100", debit: 0, credit: 2_300, allocation: allocate(2_300, [{ unit_id: "u-101", percent: 52.1739 }, { unit_id: "u-102", percent: 47.8261 }]) }], "bank")),
     entry("2025-03-14", "Réparation du balcon", [{ account_id: "a-5400", debit: 1_250.5, credit: 0, allocation: allocate(1_250.5, equalShares(all)) }, { account_id: "a-1110", debit: 0, credit: 1_250.5 }]),
     entry("2025-07-02", "Taxes municipales", [{ account_id: "a-5600", debit: 4_800, credit: 0, allocation: allocate(4_800, equalShares(all)) }, { account_id: "a-1110", debit: 0, credit: 4_800 }]),
     entry("2025-09-20", "Peinture du 102", [{ account_id: "a-5400", debit: 640, credit: 0, allocation: allocate(640, equalShares(rented.slice(1))) }, { account_id: "a-1110", debit: 0, credit: 640 }]),
+    // 2026: 101 paid up to May (its lease ended in June), 102 up to November
+    ...Array.from({ length: 11 }, (_, m) => {
+      const day = `2026-${String(m + 1).padStart(2, "0")}-02`, both = m < 5, amount = both ? 2_300 : 1_100;
+      return entry(day, both ? "Loyers du mois" : "Virement Interac N. GAGNON", [{ account_id: "a-1110", debit: amount, credit: 0 },
+        { account_id: "a-4100", debit: 0, credit: amount, allocation: both ? [{ unit_id: "u-101", percent: 52.1739, amount: 1_200 }, { unit_id: "u-102", percent: 47.8261, amount: 1_100 }] : [{ unit_id: "u-102", percent: 100, amount: 1_100 }] }], "bank");
+    }),
   ];
   const control = { year: 2025, end: "2025-12-31", revenue: 27_600, expenses: 6_690.5, personal_revenue: 0, personal_expenses: 2_016.83,
     balances: { 1110: 25_909.5, 1310: 600_000, 2300: 450_000, 3100: 155_000, 4100: 27_600, 5400: 1_890.5, 5600: 4_800 } };
@@ -279,12 +285,22 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     line("2025-03-14", "Paiement facture Balcons inc.", -1_250.5, "je-14"), line("2025-07-02", "Taxes municipales", -4_800, "je-15"),
     line("2025-12-01", "Dépôt des loyers de décembre", 2_300, "je-13"),
     line("2026-01-05", "Quincaillerie du coin", -86.23), line("2026-01-06", "Virement Interac loyer 101", 1_200), line("2026-01-09", "Frais de service", -6.95),
+    line("2026-01-03", "Virement Interac N. GAGNON", 1_150),
   ];
   const bank_rules = [
-    { id: "br-1", building_id: b, name: "Loyer 101", pattern: "LOYER 101", match: "contains" as const, template: { account: "4100", allocation: [{ unit: "101", percent: 100 }] }, priority: 10, active: true, note: null, ...sync },
+    { id: "br-1", building_id: b, name: "Loyer 101", pattern: "LOYER 101", match: "contains" as const, template: { kind: "rent" as const, unit: "101" }, priority: 10, active: true, note: null, ...sync },
     { id: "br-2", building_id: b, name: "Quincaillerie", pattern: "QUINCAILLERIE", match: "contains" as const, template: { account: "5400", allocation: "rented" as const }, priority: 30, active: true, note: null, ...sync },
   ];
-  return { buildings, building_units: units, ledger_accounts, journal_entries, bank_accounts, bank_transactions, bank_rules };
+  // Renting: two tenants, the first renewed in July
+  const tenants = [
+    { id: "tn-1", building_id: b, name: "Camille Fortin", phone: null, email: null, bank_pattern: "FORTIN", active: true, note: null, ...sync },
+    { id: "tn-2", building_id: b, name: "Noé Gagnon", phone: null, email: null, bank_pattern: "GAGNON", active: true, note: null, ...sync },
+  ];
+  const lease = (id: string, unit_id: string, tenant: string, start_date: string, end_date: string | null, monthly_rent: number, kind: Tables["leases"]["kind"], previous_id: string | null = null) =>
+    ({ id, building_id: b, unit_id, tenant_ids: [tenant], start_date, end_date, monthly_rent, kind, previous_id, terminated_on: null, termination_reason: null, conditions: null, note: null, ...sync });
+  const leases = [lease("ls-1", "u-101", "tn-1", "2025-01-01", "2025-06-30", 1_200, "initial"), lease("ls-2", "u-101", "tn-1", "2025-07-01", "2026-06-30", 1_200, "renouvellement", "ls-1"),
+    lease("ls-3", "u-102", "tn-2", "2025-01-01", null, 1_100, "initial")];
+  return { buildings, building_units: units, ledger_accounts, journal_entries, bank_accounts, bank_transactions, bank_rules, tenants, leases };
 }
 
 // The add sheet's search, in the demo: a few fictional titles that match what is typed

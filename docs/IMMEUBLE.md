@@ -37,8 +37,8 @@ document dit ce qui existe, les règles, et ce qui vient.
 | 0 | Sécurité : double authentification, jetons Claude par domaine | Fait |
 | 1 | Fondations : immeubles, logements, plan comptable, écritures, exercices, rapports de base (`_shared/ledger.ts`) | Fait |
 | 2 | Reprise des données de l'ancienne app (script local, rien dans le dépôt), contrôles au cent près, sauvegarde chiffrée | Fait (sauvegarde : Réglages › Sécurité) |
-| 3 | Banque : import des relevés CSV dans le navigateur, règles de classement, journal (PDF si besoin, plus tard) | Fait |
-| 4 | Gestion locative : locataires, baux, loyers, rapprochement des virements | À venir |
+| 3 | Banque : import des relevés CSV dans le navigateur ou PDF lus par Claude, règles de classement, journal | Fait |
+| 4 | Gestion locative : locataires, baux, loyers, rapprochement des virements | Fait |
 | 5 | Fournisseurs, factures (TPS/TVQ), travaux et DPA, hypothèque | À venir |
 | 6 | Dossiers du TAL et leurs échéances (calendrier, notifications) | À venir |
 | 7 | Rapports, analyse, archives téléchargeables, outils de Claude | À venir |
@@ -46,7 +46,7 @@ document dit ce qui existe, les règles, et ce qui vient.
 
 ## Reprendre les données de Brique
 
-1. Sur le portable, avec Python 3 (format `brique-export/2` : avec la banque) (aucune bibliothèque à installer) :
+1. Sur le portable, avec Python 3 (format `brique-export/3` : avec la banque, les baux et la suite) (aucune bibliothèque à installer) :
    `python scripts/brique-export.py <chemin de brique.db> brique-export.json`. Le script ouvre la base en lecture seule
    et écrit un fichier : immeuble, logements (celui de la famille compris, pris dans les réglages de Brique), plan
    comptable, écritures (lignes au cent, répartitions), et les chiffres de Brique pour chaque année, calculés de ses
@@ -86,7 +86,7 @@ Le fichier contient toute la comptabilité : il reste sur un appareil de confian
   certitude est affiché. Le fichier passe par l'API d'Anthropic et n'est gardé ni par la fonction ni dans la base ; il
   faut le réseau (le CSV, lui, se lit hors ligne). Seul un adulte avec ses deux facteurs peut appeler la fonction.
 - **Règles** (`bank_rules`) : motif (`contains`, `exact`, `regex`, sans égard aux majuscules), priorité (la plus petite
-  d'abord), modèle : `{ "account": "5500", "allocation": "all" | "rented" | [{ "unit": "1979", "percent": 45 }] }`, ou
+  d'abord), modèle : `{ "account": "5500", "allocation": "all" | "rented" | [{ "unit": "101", "percent": 45 }] }`, ou
   `{ "kind": "mortgage", "interest": "5100", "capital": "2300", "allocation": "all" }`. Le sens vient de la ligne : une
   sortie débite le compte de la règle et crédite la banque, une entrée l'inverse. Un paiement hypothécaire prend ses
   intérêts et son capital à la ligne du prêt du même jour, et la classe aussi. Une règle ne fait que **proposer** :
@@ -95,3 +95,31 @@ Le fichier contient toute la comptabilité : il reste sur un appareil de confian
 - Reprise de Brique : ses comptes, ses 946 lignes avec leur écriture, ses 14 règles traduites dans ce modèle. Ce qui ne
   se traduit pas est signalé dans « À revoir ».
 
+## La gestion locative
+
+- **Locataires** (`tenants`) et **baux** (`leases`) : un logement, ses locataires (le contact d'abord), le loyer mensuel,
+  les dates, le genre (initial, renouvellement, cession, nouveau), le bail précédent, une fin anticipée et sa raison.
+  Un renouvellement est un nouveau bail (le lendemain de la fin, un an, mêmes locataires et loyer, à ajuster).
+- **Ce que doit un logement n'est pas stocké : il se lit dans les livres** (`tenantLedger`, `_shared/rent.ts`). Chaque
+  mois d'un bail est dû (le bail en vigueur le premier du mois, ou celui qui commence pendant). Est un paiement ce que
+  la banque a reçu pour ce logement : une écriture venue d'un relevé (`source = 'bank'`) qui crédite le loyer à recevoir
+  (1210), les loyers payés d'avance (2210) ou les loyers (4100), pour la part du logement ; un rabais (débit de 4150)
+  compte aussi. Les paiements soldent les mois les plus anciens d'abord : chaque mois est payé, partiel ou dû, et le
+  logement doit (solde positif) ou a un crédit. Une écriture de constatation ou une avance appliquée n'est pas un
+  paiement : rien n'est compté deux fois, que les loyers soient tenus en caisse ou en engagement.
+- **Depuis quand** (`buildings.rent_tracking_from`) : le compte part du premier bail, ou d'un mois choisi. Les anciennes
+  écritures de Brique répartissaient parfois un dépôt de plusieurs loyers entre les logements sans dire à qui il était :
+  avant 2025, le compte par logement ne veut alors rien dire. L'écran dit aussi jusqu'où vont les relevés importés : un
+  mois après le dernier relevé paraît dû tant que son relevé n'est pas là.
+- **Le virement d'un loyer** : la règle `{ "kind": "rent", "unit": "101" }` (ou, sans règle, les mots du locataire au
+  relevé, `bank_pattern`) propose l'écriture : la banque au débit, le loyer à recevoir au crédit, et ce qui dépasse le
+  loyer du bail de moins d'un mois aux loyers payés d'avance (`splitRentPayment`, comme Brique). Plus d'un mois de plus :
+  plusieurs mois payés d'un coup, tout au loyer.
+- **Constater les loyers** : pour chaque mois dû sans constatation, loyer à recevoir au débit, loyers au crédit, le
+  premier du mois (`accrualsToMake`). Jamais en arrière : à partir du premier mois déjà constaté de l'immeuble (sinon le
+  mois en cours), et jamais un mois dont le loyer est déjà entré aux revenus directement depuis la banque (tenue en
+  caisse), qui serait compté deux fois. La liste s'affiche avant d'écrire.
+- **Appliquer les avances** : un crédit gardé pour un logement (2210) qui couvre des mois entiers de ce qu'il doit au
+  loyer à recevoir (1210) les solde (2210 au débit, 1210 au crédit). Un petit crédit reste en attente (`prepaidToApply`).
+- Reprise de Brique (format `brique-export/3`) : ses 7 locataires et 21 baux. Ses `rent_payments` (des mois cochés
+  payés, presque toujours sans montant) ne sont pas repris : Hestia recompte à partir de la banque.
