@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { demoTables } from "./demo";
 import { useMembers, useSyncStatus } from "./hooks";
 import { store } from "./store";
+import { forgetDocuments } from "./documents";
 import { supabase } from "./supabase";
 import type { Member } from "./types";
 
@@ -86,7 +87,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     loading: loading || (!!userId && !needsCode && !status.ready),
     signedIn: !!userId, demo: demo !== null, me, isKiosk, isAdult: me?.role === "adult", needsCode, acting,
     setActing: (m) => setActingId(m?.id ?? null), email,
-    signOut: async () => { await supabase.auth.signOut(); await store.clear(); setUserId(null); setNeedsCode(false); },
+    signOut: async () => { await supabase.auth.signOut(); await store.clear(); await forgetDocuments(); setUserId(null); setNeedsCode(false); },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

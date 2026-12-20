@@ -4,8 +4,9 @@
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type BuildingUnit, checkEntry, type JournalEntry } from "@shared/ledger.ts";
-import { type Lease, type LeaseKind, type Tenant, accrualEntry, accrualsToMake, leaseEnd, leaseState, monthOf, prepaidToApply, tenantLedger } from "@shared/rent.ts";
+import { type Lease, type LeaseKind, type Tenant, RENT_ACCOUNTS, accrualEntry, accrualsToMake, leaseEnd, leaseState, monthOf, prepaidToApply, tenantLedger } from "@shared/rent.ts";
 import { Empty, Field, Segmented, Sheet, confirmDialog, toast } from "../components/ui";
+import { Drill, booksPath } from "../lib/books-nav";
 import { money } from "../lib/building";
 import { plural } from "../lib/domain";
 import { useHousehold, useTable, useToday } from "../lib/hooks";
@@ -141,7 +142,8 @@ function UnitCard({ unit, r, ledger, year, today, onLease }: { unit: BuildingUni
         <div className="col" style={{ gap: 4 }}>
           {mine.map((l) => <button key={l.id} className="tap small" style={{ textAlign: "left" }} onClick={() => onLease(l)}>{KINDS[l.kind]} · {l.start_date} → {leaseEnd(l) ?? "…"} · {money(l.monthly_rent)} · {names(l)}</button>)}
           <span className="small muted">Reçu en tout : {money(ledger.paid)} sur {money(ledger.due)} dus depuis le début.</span>
-          {ledger.payments.slice(-8).reverse().map((p) => <span key={p.entry_id + p.discount} className="small muted">{p.date} · {p.description} · {money(p.amount)}{p.discount ? " (rabais)" : ""}</span>)}
+          {ledger.payments.slice(-8).reverse().map((p) => <span key={p.entry_id + p.discount} className="small muted"><Drill to={booksPath.entry(p.entry_id)}>{p.date} · {p.description} · {money(p.amount)}</Drill>{p.discount ? " (rabais)" : ""}</span>)}
+          <span className="small"><Drill to={booksPath.ledger({ compte: RENT_ACCOUNTS.revenue, logement: unit.code, ...booksPath.year(Number(year)) })}>Loyers {year} du {unit.code} au grand livre</Drill></span>
         </div>
       )}
     </div>

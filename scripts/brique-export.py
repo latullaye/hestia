@@ -3,16 +3,19 @@
 in the app (Immeuble › Reprendre les données de Brique), signed in with both factors: nothing goes through a server
 key, and the data never enters this repository.
 
-    python3 scripts/brique-export.py <path to brique.db> <output.json>
+    python3 scripts/brique-export.py <path to brique.db> <output.json> [<folder for the documents>]
 
 Standard library only. Every row gets a stable id (uuid5 of Brique's table and id): importing twice updates, never
 duplicates. The file also carries Brique's own figures, computed here straight from its tables (balances at each year
 end, income statement per year), so that Hestia can check, after the import, that its reports say the same.
-Format brique-export/6: the books, the bank, renting, bills and works, the mortgage rates, the TAL, the building's
-valuations and the economic rent of the family's own unit.
+Format brique-export/7: the books, the bank, renting, bills and works, the mortgage rates, the TAL, the building's
+valuations, the economic rent of the family's own unit, and the documents: the PDF statements (each statement line with
+the page it is printed on, found in the PDF's text when pdfplumber is installed), the bills' files and the TAL's
+papers. Given a folder, the files are copied into it, to be sent from the app (Immeuble › Aperçu › Pièces): the JSON only
+describes them (name, size, sha256).
 Anything that does not fit Hestia's rules is reported in `anomalies`, never silently changed.
 """
-import json, math, sqlite3, sys, uuid
+import hashlib, json, math, os, shutil, sqlite3, sys, uuid
 from datetime import datetime, timezone
 
 NS = uuid.UUID("6f1c1e0a-3c55-4f7e-9d0b-6b0f2f0c4b1a")  # Hestia's namespace for ids coming from Brique
@@ -25,7 +28,43 @@ SOURCES = {"import_csv": "bank", "import_pdf": "bank", "manual": "manual", "leas
 NATURAL_DEBIT = ("actif", "depense")
 
 
-def main(db_path, out_path):
+MIME = {".pdf": "application/pdf", ".eml": "message/rfc822", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+        ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+MAX_SIZE = 52_428_800  # Supabase's free plan: 50 Mo a file
+
+
+def pdf_pages(path):
+    """Each page's text, or None without pdfplumber (the lines then have no page)."""
+    try:
+        import pdfplumber
+    except ImportError:
+        return None
+    try:
+        with pdfplumber.open(path) as pdf:
+            return [p.extract_text() or "" for p in pdf.pages]
+    except Exception:
+        return None
+
+
+def money_forms(x):
+    """An amount as a Desjardins statement prints it: 1 262.53 (and 1 262,53, to be safe)."""
+    i, d = f"{abs(x):.2f}".split(".")
+    sp = f"{int(i):,}".replace(",", " ")
+    return (f"{sp}.{d}", f"{sp},{d}")
+
+
+def page_of(pages, amount, balance):
+    """The page where the line's amount is printed (with its balance, when several pages have the amount)."""
+    if not pages or not amount:
+        return None
+    hit = [k for k, t in enumerate(pages) if any(f in t for f in money_forms(amount))]
+    if balance is not None and len(hit) > 1:
+        both = [k for k in hit if any(f in pages[k] for f in money_forms(balance))]
+        hit = both or hit
+    return hit[0] + 1 if hit else None
+
+
+def main(db_path, out_path, pieces_dir=None):
     db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     db.row_factory = sqlite3.Row
     q = lambda sql, *a: db.execute(sql, a).fetchall()
@@ -116,7 +155,7 @@ def main(db_path, out_path):
                              "interest": abs(cents(r["interest"])) / 100 if loan and r["interest"] else None,
                              "capital": w / 100 if loan and w else None,
                              "entry_id": sid("entry", r["entry_id"]) if r["entry_id"] in entry_set else None,
-                             "ignored_at": None, "file": f"brique:{r['file_id']}", "note": None})
+                             "ignored_at": None, "file": f"brique:{r['file_id']}", "note": None, "document_id": None, "page": None})
         if r["status"] == "categorized" and r["entry_id"] is None:
             anomalies.append({"kind": "categorized_without_entry", "date": r["date"], "account": r["folio"],
                               "detail": f"Ligne du {r['date']} ({r['folio']}) marquée classée dans Brique, sans écriture : reprise « à classer »."})
@@ -228,8 +267,6 @@ def main(db_path, out_path):
                       "document_url": None, "note": r["notes"]})
         if mode == "accrual" and r["entry_id"] not in entry_set:
             anomalies.append({"kind": "accrual_bill_without_entry", "date": r["issue_date"], "detail": f"Facture du {r['issue_date']} aux fournisseurs sans écriture dans Brique."})
-        if r["document_path"]:
-            anomalies.append({"kind": "bill_document", "date": r["issue_date"], "detail": f"Facture du {r['issue_date']} : son document est un fichier du portable, pas repris (Hestia garde un lien)."})
     tx_set = {t["id"] for t in transactions}
     payments = []
     for r in q("select * from bill_payments order by payment_date, id"):
@@ -274,9 +311,68 @@ def main(db_path, out_path):
     reminders = [{"id": sid("tal_reminder", r["id"]), "case_id": case_ids[r["case_id"]], "due_on": r["due_date"], "description": r["description"],
                   "done_on": r["due_date"] if r["status"] != "a_faire" else None, "note": r["notes"]}
                  for r in q("select * from tal_reminders order by id") if r["case_id"] in case_ids]
-    files = q("select count(distinct document_id) from tal_document_versions")[0][0]
-    if files:
-        anomalies.append({"kind": "tal_files", "detail": f"{files} documents du TAL ont leur fichier dans Brique (sur le portable) : pas repris. Hestia garde un lien : à mettre dans un dossier partagé, puis coller le lien."})
+
+    # The documents: Brique's files, described (and copied if a folder is given); the app sends them afterwards
+    data_dir = os.path.dirname(os.path.abspath(db_path))
+    docs, doc_by_sha = [], {}
+    if pieces_dir:
+        os.makedirs(pieces_dir, exist_ok=True)
+
+    def document(path, kind, title, **links):
+        if not os.path.isfile(path):
+            anomalies.append({"kind": "document_missing", "detail": f"{title} : fichier introuvable dans Brique ({os.path.basename(path)}), pas repris."})
+            return None
+        size = os.path.getsize(path)
+        if not size or size > MAX_SIZE:
+            anomalies.append({"kind": "document_size", "detail": f"{title} : fichier vide ou de plus de 50 Mo, pas repris."})
+            return None
+        with open(path, "rb") as f:
+            sha = hashlib.sha256(f.read()).hexdigest()
+        if sha in doc_by_sha:  # the same file twice: one document
+            d = doc_by_sha[sha]
+            for k, v in links.items():
+                d[k] = d.get(k) or v
+            return d["id"]
+        name = os.path.basename(path)
+        if pieces_dir:
+            shutil.copyfile(path, os.path.join(pieces_dir, name))
+        d = {"id": sid("document", sha), "building_id": building_id, "kind": kind, "title": title, "file_name": name,
+             "mime": MIME.get(os.path.splitext(name)[1].lower(), "application/octet-stream"), "size": size, "sha256": sha,
+             "storage_path": f"{building_id}/{sha}", "uploaded_at": None, "page_count": None, "doc_date": None, "period_start": None, "period_end": None,
+             "bill_id": None, "tal_document_id": None, "lease_id": None, "note": "Repris de Brique", **links}
+        docs.append(d)
+        doc_by_sha[sha] = d
+        return d["id"]
+
+    by_tx = {t["id"]: t for t in transactions}
+    unpaged = 0
+    for r in q("select id, renamed_name, period from imported_files order by period, id"):
+        y, m = int(r["period"][:4]), int(r["period"][5:7])
+        last = (datetime(y + (m == 12), m % 12 + 1, 1) - datetime(y, m, 1)).days
+        path = os.path.join(data_dir, "statements", r["period"][:4], r["renamed_name"])
+        doc_id = document(path, "releve", f"Relevé {r['period']}", period_start=f"{r['period']}-01", period_end=f"{r['period']}-{last:02d}", doc_date=f"{r['period']}-{last:02d}")
+        if not doc_id:
+            continue
+        pages = pdf_pages(path) if path.lower().endswith(".pdf") else None
+        if pages:
+            doc_by_sha[next(s for s, d in doc_by_sha.items() if d["id"] == doc_id)]["page_count"] = len(pages)
+        for t in q("select id, withdrawal, deposit, balance from imported_transactions where file_id = ?", r["id"]):
+            tx = by_tx.get(sid("transaction", t["id"]))
+            if not tx:
+                continue
+            tx["document_id"] = doc_id
+            tx["page"] = page_of(pages, t["withdrawal"] or t["deposit"], t["balance"])
+            unpaged += tx["page"] is None
+    if unpaged:
+        anomalies.append({"kind": "statement_page", "detail": f"{unpaged} lignes de relevé sans page trouvée dans leur PDF : elles ouvrent le relevé à sa première page."})
+    for r in q("select b.id, b.issue_date, b.invoice_number, b.document_path, s.name from bills b join suppliers s on s.id = b.supplier_id where b.document_path is not null"):
+        document(os.path.join(data_dir, "bills", r["document_path"]), "facture", f"Facture {r['name']}{' n° ' + r['invoice_number'] if r['invoice_number'] else ''}",
+                 bill_id=bill_ids.get(r["id"]), doc_date=r["issue_date"])
+    tal_titles = {d["id"]: d for d in documents}
+    for r in q("select document_id, stored_name, original_name from tal_document_versions where is_current order by id"):
+        td = tal_titles.get(sid("tal_document", r["document_id"]))
+        if td:
+            document(os.path.join(data_dir, "tal-documents", r["stored_name"]), "tal", td["title"], tal_document_id=td["id"], doc_date=td["doc_date"])
 
     # The analysis: the building's valuations, and the economic rent of the family's own unit
     valuations = [{"id": sid("valuation", r["id"]), "building_id": building_id, "kind": pick(r["kind"], ("externe", "municipale"), "autre"),
@@ -314,25 +410,26 @@ def main(db_path, out_path):
             else: er["personal_expenses"] = cents(r["s"]) / 100
         controls.append({"year": y, "end": end, "balances": bal, **er})
 
-    out = {"format": "brique-export/6", "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    out = {"format": "brique-export/7", "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "building": building, "units": units, "accounts": accounts, "entries": entries,
            "bank_accounts": banks, "bank_transactions": transactions, "bank_rules": rules, "tenants": tenants, "leases": leases,
            "suppliers": suppliers, "capital_projects": projects, "bills": bills, "bill_payments": payments, "cca_classes": cca, "mortgage_rates": rates,
            "tal_cases": cases, "tal_parties": parties, "tal_documents": documents, "tal_reminders": reminders,
-           "property_valuations": valuations, "owner_rents": owner_rents,
+           "property_valuations": valuations, "owner_rents": owner_rents, "documents": docs,
            "controls": controls, "anomalies": anomalies,
            "counts": {"units": len(units), "accounts": len(accounts), "entries": len(entries), "bank_accounts": len(banks),
                       "bank_transactions": len(transactions), "bank_rules": len(rules), "tenants": len(tenants), "leases": len(leases),
                       "suppliers": len(suppliers), "capital_projects": len(projects), "bills": len(bills), "bill_payments": len(payments),
                       "cca_classes": len(cca), "mortgage_rates": len(rates),
                       "tal_cases": len(cases), "tal_parties": len(parties), "tal_documents": len(documents), "tal_reminders": len(reminders),
-                      "property_valuations": len(valuations), "owner_rents": len(owner_rents)}}
+                      "property_valuations": len(valuations), "owner_rents": len(owner_rents), "documents": len(docs),
+                      "document_bytes": sum(d["size"] for d in docs)}}
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     print(json.dumps({"counts": out["counts"], "years": years, "anomalies": len(anomalies)}))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2])
+    main(*sys.argv[1:])

@@ -1,10 +1,18 @@
-// The building's books. For now: taking over the former app's data, and checking, year by year, that the books say what
-// it said. Adults signed in with both factors only; the rest of the module comes step by step (docs/IMMEUBLE.md).
+// The building's books: its screens, and on a computer its tabs (src/lib/books-nav.tsx). The overview takes over the
+// former app's data and checks, year by year, that the books say what it said. Adults signed in with both factors only
+// (docs/IMMEUBLE.md).
 import { FileUp, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { AllocationKeys } from "../components/AllocationKeys";
+import { BooksTabs } from "../components/BooksTabs";
+import { DocumentsCard } from "../components/DocumentsCard";
 import { Empty, Field, Segmented, SyncPill, confirmDialog, toast } from "../components/ui";
-import { BankView, JournalView } from "./Bank";
+import { BOOKS_TABS, Drill, booksPath } from "../lib/books-nav";
+import { BankView } from "./Bank";
+import { DocumentView } from "./DocumentView";
+import { EntryEditor } from "./EntryEditor";
+import { EntryView, JournalView, LedgerView, TrialView } from "./Ledger";
 import { BillsView } from "./Bills";
 import { LeasesView } from "./Leases";
 import { ReportsView } from "./Reports";
@@ -16,14 +24,33 @@ import { useSyncStatus, useTable } from "../lib/hooks";
 import { useLogAccess } from "../lib/log-access";
 import { useSession } from "../lib/session";
 
+type Section = "apercu" | "journal" | "grand-livre" | "balance" | "banque" | "baux" | "factures" | "travaux" | "tal" | "rapports" | "ecriture" | "saisie" | "piece";
+const SECTIONS = new Set<string>(["journal", "grand-livre", "balance", "banque", "baux", "factures", "travaux", "tal", "rapports", "ecriture", "saisie", "piece"]);
+
 export function Building() {
-  const { isAdult } = useSession(), twoFactors = useTwoFactors();
-  const tab = (useParams().tab ?? "apercu") as "apercu" | "baux" | "factures" | "travaux" | "tal" | "rapports" | "banque" | "journal", navigate = useNavigate();
+  const { isAdult } = useSession(), twoFactors = useTwoFactors(), navigate = useNavigate();
+  const [first, id] = (useParams()["*"] ?? "").split("/");
+  const tab = (SECTIONS.has(first) ? first : "apercu") as Section;
   useLogAccess("immeuble", tab === "apercu" ? null : tab);
   const buildings = [...useTable("buildings")].sort((a, b) => a.name.localeCompare(b.name));
   if (!isAdult) return <div className="page"><Empty>Réservé aux adultes.</Empty></div>;
+  const view = (b: string) => {
+    switch (tab) {
+      case "journal": return <JournalView key={b} buildingId={b} />;
+      case "grand-livre": return <LedgerView key={b} buildingId={b} />;
+      case "balance": return <TrialView key={b} buildingId={b} />;
+      case "banque": return <BankView key={b} buildingId={b} />;
+      case "baux": return <LeasesView key={b} buildingId={b} />;
+      case "factures": return <BillsView key={b} buildingId={b} />;
+      case "travaux": return <WorksView key={b} buildingId={b} />;
+      case "tal": return <TalView key={b} buildingId={b} />;
+      case "rapports": return <ReportsView key={b} buildingId={b} />;
+      default: return <Overview key={b} id={b} />;
+    }
+  };
   return (
-    <div className="page desk-wide">
+    <div className="page desk-wide books">
+      {twoFactors && buildings.length > 0 && <BooksTabs />}
       <div className="top"><h1 className="grow">Immeuble</h1><SyncPill /></div>
       {twoFactors === false ? (
         <div className="card col" style={{ gap: 10 }}>
@@ -34,12 +61,9 @@ export function Building() {
         </div>
       ) : twoFactors === null ? null : buildings.length ? (
         <>
-          <div className="tabs-scroll"><Segmented value={tab} onChange={(t) => navigate(t === "apercu" ? "/immeuble" : `/immeuble/${t}`)}
-            options={[{ value: "apercu", label: "Aperçu" }, { value: "baux", label: "Baux" }, { value: "factures", label: "Factures" }, { value: "travaux", label: "Travaux" }, { value: "tal", label: "TAL" }, { value: "rapports", label: "Rapports" },
-              { value: "banque", label: "Banque" }, { value: "journal", label: "Journal" }]} /></div>
-          {buildings.map((b) => tab === "baux" ? <LeasesView key={b.id} buildingId={b.id} /> : tab === "factures" ? <BillsView key={b.id} buildingId={b.id} />
-            : tab === "travaux" ? <WorksView key={b.id} buildingId={b.id} /> : tab === "tal" ? <TalView key={b.id} buildingId={b.id} /> : tab === "rapports" ? <ReportsView key={b.id} buildingId={b.id} /> : tab === "banque" ? <BankView key={b.id} buildingId={b.id} />
-            : tab === "journal" ? <JournalView key={b.id} buildingId={b.id} /> : <Overview key={b.id} id={b.id} />)}
+          <div className="tabs-scroll books-seg"><Segmented value={tab === "ecriture" || tab === "saisie" ? "journal" : tab === "piece" ? "banque" : tab} onChange={(t) => navigate(t === "apercu" ? "/immeuble" : `/immeuble/${t}`)}
+            options={BOOKS_TABS.map((t) => ({ value: (t.to.split("/")[2] ?? "apercu") as Section, label: t.label }))} /></div>
+          {tab === "ecriture" ? <EntryView id={id ?? ""} /> : tab === "piece" ? <DocumentView id={id ?? ""} /> : tab === "saisie" ? <EntryEditor buildingId={buildings[0].id} /> : buildings.map((b) => view(b.id))}
         </>
       ) : (
         <ImportCard />
@@ -70,6 +94,8 @@ function Overview({ id }: { id: string }) {
           {units.map((u) => <span key={u.id} className={`tag ${u.owner_occupied ? "accent" : ""}`} title={u.label ?? undefined}>{u.code}{u.owner_occupied ? " · la famille" : ""}</span>)}
         </div>
       </div>
+      <AllocationKeys buildingId={id} />
+      <DocumentsCard buildingId={id} />
 
       {brique && (
         <>
@@ -81,10 +107,10 @@ function Overview({ id }: { id: string }) {
               <tbody>
                 {years.map((y) => (
                   <tr key={y.year}>
-                    <td data-label="Année"><b>{y.year}</b></td>
-                    <td data-label="Revenus">{money(y.revenue)}</td>
-                    <td data-label="Dépenses">{money(y.expenses)}</td>
-                    <td data-label="Résultat">{money(y.net)}</td>
+                    <td data-label="Année"><b><Drill to={booksPath.balance({ annee: y.year })}>{y.year}</Drill></b></td>
+                    <td data-label="Revenus"><Drill to={booksPath.report(y.year)}>{money(y.revenue)}</Drill></td>
+                    <td data-label="Dépenses"><Drill to={booksPath.report(y.year)}>{money(y.expenses)}</Drill></td>
+                    <td data-label="Résultat"><Drill to={booksPath.report(y.year)}>{money(y.net)}</Drill></td>
                     <td data-label="Dépenses de la famille">{money(y.personalExpenses)}</td>
                     <td data-label="Bilan">{y.balanced ? "Équilibré" : <span className="tag danger">Déséquilibré</span>}</td>
                     <td data-label="Écarts">{y.gaps.length ? <span className="tag danger">{y.gaps.length}</span> : "Aucun"}</td>

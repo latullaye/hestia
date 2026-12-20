@@ -3,8 +3,9 @@
 // The DPA claimed is the family's own figure (their tax return): Hestia shows the maximum, it never decides the claim.
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
-import { type CapitalProject, type CcaClass, type MortgageRate, CCA_CLASSES, ccaSchedule, mortgageYears, projectCost, rateOn } from "@shared/bills.ts";
+import { type CapitalProject, type CcaClass, type MortgageRate, CCA_CLASSES, MORTGAGE_ACCOUNTS, ccaSchedule, mortgageYears, projectCost, rateOn } from "@shared/bills.ts";
 import { Empty, Field, Sheet, toast } from "../components/ui";
+import { Drill, booksPath } from "../lib/books-nav";
 import { money } from "../lib/building";
 import { useHousehold, useTable, useToday } from "../lib/hooks";
 import { store } from "../lib/store";
@@ -66,7 +67,13 @@ export function WorksView({ buildingId }: { buildingId: string }) {
         {mortgage.length > 0 && (<div style={{ overflowX: "auto" }}>
           <table className="small num" style={{ width: "100%", borderCollapse: "collapse", whiteSpace: "nowrap" }}>
             <thead><tr style={{ textAlign: "right" }}><th style={{ textAlign: "left" }}>Année</th><th>Intérêts</th><th>Capital remboursé</th><th>Solde au 31 déc.</th></tr></thead>
-            <tbody>{mortgage.map((m) => <tr key={m.year} style={{ textAlign: "right" }}><td style={{ textAlign: "left" }}>{m.year}</td><td>{money(m.interest)}</td><td>{money(m.repaid)}</td><td>{money(m.balance)}</td></tr>)}</tbody>
+            <tbody>{mortgage.map((m) => {
+              const y = booksPath.year(m.year);
+              return <tr key={m.year} style={{ textAlign: "right" }}><td style={{ textAlign: "left" }}>{m.year}</td>
+                <td><Drill to={booksPath.ledger({ compte: MORTGAGE_ACCOUNTS.interest, ...y })}>{money(m.interest)}</Drill></td>
+                <td><Drill to={booksPath.ledger({ compte: MORTGAGE_ACCOUNTS.loan, ...y })}>{money(m.repaid)}</Drill></td>
+                <td><Drill to={booksPath.ledger({ compte: MORTGAGE_ACCOUNTS.loan, au: y.au })}>{money(m.balance)}</Drill></td></tr>;
+            })}</tbody>
           </table></div>
         )}
         <span className="small muted">Intérêts et capital lus dans les livres (comptes 5100 et 2300).</span>

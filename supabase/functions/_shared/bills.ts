@@ -2,7 +2,7 @@
 // Claude's tools, the tests. A bill is one row with its lines (like an entry); its taxes are computed here, line by line.
 // The building is not registered for GST/QST: the taxes stay in the cost, on the line's own account.
 import { type RuleAllocation, sharesFor } from "./bank.ts";
-import { type Allocation, type BuildingUnit, type EntryLine, type JournalEntry, type LedgerAccount, allocate, cents, dollars } from "./ledger.ts";
+import { type Allocation, type AllocationKey, type BuildingUnit, type EntryLine, type JournalEntry, type LedgerAccount, allocate, cents, dollars } from "./ledger.ts";
 
 export const GST_RATE = 0.05;
 export const QST_RATE = 0.09975;
@@ -56,7 +56,7 @@ export function computeTotals(lines: BillLine[]) {
 }
 
 // ---------- Entries ----------
-type Ctx = { accounts: LedgerAccount[]; units: BuildingUnit[] };
+type Ctx = { accounts: LedgerAccount[]; units: BuildingUnit[]; keys?: AllocationKey[] };
 type Group = { account: LedgerAccount; total: number; perUnit: Map<string, number>; memo: string[] }; // cents
 
 // The bill's lines grouped by account, each line split between its units (taxes included)
@@ -69,7 +69,7 @@ function groups(bill: Bill, ctx: Ctx): Group[] | string {
     const g = out.get(acc.id) ?? { account: acc, total: 0, perUnit: new Map<string, number>(), memo: [] as string[] };
     g.total += cents(amount); g.memo.push(l.description);
     if (acc.allocatable) {
-      const shares = sharesFor(l.allocation, ctx.units, bill.building_id);
+      const shares = sharesFor(l.allocation, ctx.units, bill.building_id, ctx.keys);
       if (typeof shares === "string") return `Ligne ${i + 1} : ${shares}`;
       if (!shares.length) return `Ligne ${i + 1} : aucun logement à qui la répartir.`;
       for (const a of allocate(amount, shares)) g.perUnit.set(a.unit_id, (g.perUnit.get(a.unit_id) ?? 0) + cents(a.amount));

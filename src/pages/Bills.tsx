@@ -2,11 +2,15 @@
 // books until it is paid, then the expenses as they are paid) or "aux fournisseurs" (the expenses on its date, against
 // accounts payable, settled by the payments). A payment from a statement line is recorded from Banque.
 import { Plus, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { type Bill, type BillLine, type BillPayment, type PaymentMethod, type Supplier, billEntry, billState, computeLine, computeTotals, paymentEntry } from "@shared/bills.ts";
 import type { RuleAllocation } from "@shared/bank.ts";
 import { checkEntry, type JournalEntry } from "@shared/ledger.ts";
+import { AllocationPicker } from "../components/AllocationPicker";
+import { Attachments } from "../components/Attachments";
 import { Empty, Field, Segmented, Sheet, toast } from "../components/ui";
+import { Drill, booksPath } from "../lib/books-nav";
 import { money } from "../lib/building";
 import { useHousehold, useTable, useToday } from "../lib/hooks";
 import { store } from "../lib/store";
@@ -21,8 +25,8 @@ export function useBills(buildingId: string) {
   const projects = useTable("capital_projects").filter((p) => p.building_id === buildingId);
   const accounts = useTable("ledger_accounts"), units = useTable("building_units").filter((u) => u.building_id === buildingId && u.active);
   const periods = useTable("fiscal_periods"), entries = useTable("journal_entries"), banks = useTable("bank_accounts").filter((b) => b.building_id === buildingId);
-  const transactions = useTable("bank_transactions");
-  return { buildingId, suppliers, bills, payments, projects, accounts, units, periods, entries, banks, transactions };
+  const transactions = useTable("bank_transactions"), keys = useTable("allocation_keys");
+  return { buildingId, suppliers, bills, payments, projects, accounts, units, periods, entries, banks, transactions, keys };
 }
 type Books = ReturnType<typeof useBills>;
 const check = (b: Books, e: Omit<JournalEntry, "id">, before?: JournalEntry) =>
@@ -33,6 +37,10 @@ export function BillsView({ buildingId }: { buildingId: string }) {
   const [filter, setFilter] = useState<"todo" | "paid" | "suppliers">("todo");
   const [bill, setBill] = useState<Partial<Bill> | null>(null), [supplier, setSupplier] = useState<Partial<Supplier> | null>(null);
   const [limit, setLimit] = useState(40);
+  // ?facture=<id>: a bill a figure led to opens at once
+  const [params, setParams] = useSearchParams(), asked = params.get("facture");
+  useEffect(() => { const x = asked && b.bills.find((y) => y.id === asked); if (x) setBill(x); }, [asked, b.bills.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const close = () => { setBill(null); if (asked) { const p = new URLSearchParams(params); p.delete("facture"); setParams(p, { replace: true }); } };
   const rows = useMemo(() => b.bills.map((x) => ({ bill: x, state: billState(x, b.payments), supplier: b.suppliers.find((s) => s.id === x.supplier_id) }))
     .sort((x, y) => y.bill.issued_on.localeCompare(x.bill.issued_on)), [b.bills, b.payments, b.suppliers]);
   const todo = rows.filter((r) => r.state.state === "a_payer" || r.state.state === "partielle"), paid = rows.filter((r) => !todo.includes(r));
@@ -82,7 +90,7 @@ export function BillsView({ buildingId }: { buildingId: string }) {
           {shown.length > limit && <button className="small" onClick={() => setLimit(limit + 80)}>Voir plus ({shown.length - limit})</button>}
         </div>
       )}
-      {bill && <BillSheet bill={bill} b={b} today={today} onClose={() => setBill(null)} />}
+      {bill && <BillSheet bill={bill} b={b} today={today} onClose={close} />}
       {supplier && <SupplierSheet supplier={supplier} b={b} onClose={() => setSupplier(null)} />}
     </>
   );
@@ -90,8 +98,6 @@ export function BillsView({ buildingId }: { buildingId: string }) {
 
 const blank = (building_id: string, today: string): Partial<Bill> => ({ building_id, issued_on: today, mode: "cash", lines: [], project_id: null });
 const newLine = (account = ""): BillLine => ({ description: "", quantity: 1, unit_price: 0, gst: true, qst: true, account, allocation: "all" });
-const allocValue = (a: RuleAllocation | undefined) => (!a || a === "all" ? "all" : a === "rented" ? "rented" : a.length === 1 ? a[0].unit : "all");
-const toAlloc = (v: string): RuleAllocation => (v === "all" || v === "rented" ? v : [{ unit: v, percent: 100 }]);
 
 function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b: Books; today: string; onClose: () => void }) {
   const [f, setF] = useState<Partial<Bill>>(() => ({ ...bill, lines: bill.lines?.length ? bill.lines.map((l) => ({ ...l })) : [newLine(b.suppliers.find((s) => s.id === bill.supplier_id)?.default_account ?? "")] }));
@@ -99,7 +105,7 @@ function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b: Books;
   const payments = b.payments.filter((p) => p.bill_id === f.id).sort((x, y) => x.paid_on.localeCompare(y.paid_on));
   const choices = b.accounts.filter((a) => a.active && (a.kind === "depense" || (a.kind === "actif" && !b.banks.some((k) => k.ledger_account_id === a.id))))
     .sort((x, y) => x.code.localeCompare(y.code));
-  const ctx = { accounts: b.accounts, units: b.units };
+  const ctx = { accounts: b.accounts, units: b.units, keys: b.keys };
   const was = f.entry_id ? b.entries.find((e) => e.id === f.entry_id) : undefined;
   const full = { ...f, ...totals } as Bill;
   const draft = f.mode === "accrual" && lines.length ? billEntry(full, supplier, ctx) : null;
@@ -148,6 +154,7 @@ function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b: Books;
       <Field label="Comptabilisée" hint={payments.length ? "Elle a déjà des paiements : sa façon d'être comptabilisée ne change plus." : "Au comptant : rien n'entre aux livres avant le paiement. Aux fournisseurs : la dépense à la date de la facture, le paiement solde le compte fournisseurs."}>
         <select className="input" value={f.mode} disabled={!!payments.length} onChange={(e) => setF({ ...f, mode: e.target.value as Bill["mode"] })}>
           <option value="cash">Au comptant (au paiement)</option><option value="accrual">Aux fournisseurs (à sa date)</option></select></Field>
+      {f.entry_id && <span className="small">Son écriture : <Drill to={booksPath.entry(f.entry_id)}>{f.issued_on} · {money(bill.total ?? 0)}</Drill></span>}
       {b.projects.length > 0 && <Field label="Travaux"><select className="input" value={f.project_id ?? ""} onChange={(e) => setF({ ...f, project_id: e.target.value || null })}>
         <option value="">Aucun</option>{b.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
 
@@ -167,9 +174,8 @@ function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b: Books;
             </div>
             <Field label="Compte"><select className="input" value={l.account} onChange={(e) => setLine(i, { account: e.target.value })}>
               <option value="" disabled>Choisir</option>{choices.map((a) => <option key={a.id} value={a.code}>{a.code} {a.name}</option>)}</select></Field>
-            {acc?.allocatable && <Field label="Répartition"><select className="input" value={allocValue(l.allocation)} onChange={(e) => setLine(i, { allocation: toAlloc(e.target.value) })}>
-              <option value="all">Entre tous les logements</option><option value="rented">Entre les logements loués</option>
-              {b.units.map((u) => <option key={u.id} value={u.code}>Seulement {u.code}{u.owner_occupied ? " (la famille)" : ""}</option>)}</select></Field>}
+            {acc?.allocatable && <AllocationPicker value={l.allocation ?? "all"} onChange={(s) => setLine(i, { allocation: s as RuleAllocation })} units={b.units} keys={b.keys}
+              buildingId={b.buildingId} amount={c.total} noAmounts />}
             <span className="small muted num">{money(c.subtotal)}{c.gst ? ` + TPS ${money(c.gst)}` : ""}{c.qst ? ` + TVQ ${money(c.qst)}` : ""} = {money(c.total)}</span>
           </div>
         );
@@ -178,7 +184,9 @@ function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b: Books;
       <div className="row"><span className="grow">Total{totals.gst || totals.qst ? ` (dont taxes ${money(totals.gst + totals.qst)})` : ""}</span><b className="num">{money(totals.total)}</b></div>
       <p className="small muted">L'immeuble n'est pas inscrit aux taxes : la TPS et la TVQ font partie de la dépense.</p>
       {why && <p className="small" style={{ color: "var(--danger)" }}>{why}</p>}
-      <Field label="Lien vers le document"><input className="input" inputMode="url" value={f.document_url ?? ""} onChange={(e) => setF({ ...f, document_url: e.target.value })} placeholder="https://…" /></Field>
+      {f.id ? <Attachments buildingId={b.buildingId} kind="facture" link={{ bill_id: f.id }} title={`Facture ${supplier?.name ?? ""}${f.number ? ` n° ${f.number}` : ""}`.trim()} date={f.issued_on} />
+        : <span className="small muted">Enregistre la facture pour y joindre son PDF.</span>}
+      <Field label="Lien vers le document (ailleurs)"><input className="input" inputMode="url" value={f.document_url ?? ""} onChange={(e) => setF({ ...f, document_url: e.target.value })} placeholder="https://…" /></Field>
       <Field label="Note"><input className="input" value={f.note ?? ""} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
       {f.id && <Payments bill={bill as Bill} payments={payments} b={b} today={today} />}
     </Sheet>
@@ -191,7 +199,7 @@ function Payments({ bill, payments, b, today }: { bill: Bill; payments: BillPaym
   const from = b.banks.filter((k) => k.ledger_account_id);
   const [p, setP] = useState<{ paid_on: string; amount: number; method: PaymentMethod; bank: string; note: string } | null>(null);
   const id = useMemo(() => crypto.randomUUID(), [p === null]); // the payment's id, known before its entry
-  const draft = p ? paymentEntry(bill, { id, ...p }, supplier, b.banks.find((k) => k.id === p.bank)?.ledger_account_id ?? null, { accounts: b.accounts, units: b.units }) : null;
+  const draft = p ? paymentEntry(bill, { id, ...p }, supplier, b.banks.find((k) => k.id === p.bank)?.ledger_account_id ?? null, { accounts: b.accounts, units: b.units, keys: b.keys }) : null;
   const why = !draft ? null : "error" in draft ? draft.error : check(b, draft);
   const add = () => {
     if (!p || !draft || "error" in draft || why) return;
@@ -212,8 +220,8 @@ function Payments({ bill, payments, b, today }: { bill: Bill; payments: BillPaym
       <div className="row"><b className="grow">Paiements</b><span className="small muted">{STATES[state.state]}{state.left > 0 ? ` · reste ${money(state.left)}` : ""}</span></div>
       {payments.map((x) => (
         <div key={x.id} className="row" style={{ gap: 8 }}>
-          <span className="grow small">{x.paid_on} · {METHODS[x.method]}{x.bank_transaction_id ? " · ligne de relevé" : ""}{x.entry_id ? "" : " · sans écriture"}</span>
-          <span className="num">{money(x.amount)}</span>
+          <span className="grow small">{x.paid_on} · {METHODS[x.method]}{x.bank_transaction_id ? <> · <Drill to={booksPath.bankLine(x.bank_transaction_id)}>ligne de relevé</Drill></> : ""}{x.entry_id ? "" : " · sans écriture"}</span>
+          <span className="num">{x.entry_id ? <Drill to={booksPath.entry(x.entry_id)}>{money(x.amount)}</Drill> : money(x.amount)}</span>
           <button className="icon-btn" aria-label={`Retirer le paiement du ${x.paid_on}`} onClick={() => remove(x)}><Trash2 /></button>
         </div>
       ))}

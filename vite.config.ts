@@ -4,12 +4,13 @@ import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 // The built pages only talk to the Supabase project, the weather service, and for "Je rentre" the bike router and the
-// map tiles (not applied in dev: Vite needs inline scripts)
+// map tiles. The building's documents open in a frame from the device's copy (blob:). Not applied in dev: Vite needs
+// inline scripts.
 const csp = (): Plugin => ({
   name: "hestia-csp",
   apply: "build",
   transformIndexHtml: (html) => html.replace("<!--csp-->",
-    `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://image.tmdb.org; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.open-meteo.com https://routing.openstreetmap.de; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'">`),
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://image.tmdb.org; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.open-meteo.com https://routing.openstreetmap.de; worker-src 'self'; frame-src blob:; object-src 'none'; manifest-src 'self'; base-uri 'self'; form-action 'none'">`),
 });
 
 const shortcutIcons = (name: string) => [96, 192].map((n) => ({ src: `icons/shortcut-${name}-${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose: "any" }));

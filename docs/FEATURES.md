@@ -392,11 +392,50 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   (`_shared/reports.ts`, `tests/reports.test.ts`).
 - **Avec Claude** (MCP et interphone, adultes avec le domaine *Immeuble* ou la double authentification, jamais au
   kiosque) : `immeuble`, `immeuble_rapport`, `immeuble_ecritures`, en lecture seule (docs/IMMEUBLE.md).
-- **Journal** (Immeuble › Journal) : toutes les écritures, les plus récentes d'abord, ou celles d'un compte avec leur
-  montant sur ce compte ; une écriture ouverte montre ses lignes et leur répartition par logement.
+- **Sur ordinateur, un poste de travail** : Immeuble s'ouvre en sous-menu dans la barre latérale (comme Risques), et
+  chaque chiffre mène à ce qui le compose : un total du rapport au grand livre du compte, une ligne du grand livre à son
+  écriture, l'écriture à sa ligne de relevé, à sa facture ou à l'écriture qu'elle corrige. Un clic ouvre le détail dans
+  un nouvel onglet en haut de l'écran (gardés d'une séance à l'autre, sur l'appareil) ; Ctrl+clic ou le bouton du milieu
+  l'ouvre dans une fenêtre à part. Chaque détail a son adresse, filtres compris (`src/lib/books-nav.tsx`). Sur téléphone,
+  un lien va simplement à sa page.
+- **Journal** (Immeuble › Journal) : toutes les écritures en tableau, filtrées par période, compte, origine (banque,
+  loyer, facture, saisie, reprise) ou recherche (mots, ou un montant : « 1262,53 »).
+- **Grand livre** (Immeuble › Grand livre) : un compte ligne par ligne sur une période, du solde reporté au solde de fin,
+  avec la contrepartie de chaque ligne ; pour un compte réparti, la part d'un seul logement (`accountLedger`,
+  `_shared/ledger.ts`).
+- **Balance** (Immeuble › Balance) : les soldes au 31 décembre (les résultats des années passées calculés) ou les
+  mouvements de l'année, équilibrée ou non ; chaque montant mène au grand livre.
+- **Une écriture** (`#/immeuble/ecriture/…`) : ses lignes, une colonne par logement pour la répartition (et la clé dont
+  elle vient), et ce qui s'y rattache (lignes de relevé, factures, paiements, corrections). Boutons : Modifier (exercice
+  ouvert), Corriger ou Contrepasser (exercice fermé), Copier, Supprimer (une saisie sans relevé ni facture). Une écriture
+  de facture se modifie avec la facture.
+- **Saisir une écriture** (Journal › Nouvelle écriture, `#/immeuble/saisie`) : autant de lignes qu'il faut, débit ou
+  crédit, un mémo ; chaque ligne de revenu ou de dépense se répartit entre les logements : tous, les loués, une clé, un
+  seul logement, ou à la main en pourcentages ou en montants (au cent, `allocate`). L'écart s'affiche et une nouvelle
+  ligne le reprend ; les règles de la base sont vérifiées pendant la saisie (`checkEntry`). Corriger une écriture d'un
+  exercice fermé passe deux écritures datées du jour : sa contrepassation et la bonne, qui renvoient à l'originale
+  (`src/lib/entry-form.ts`).
+- **Partager une ligne de banque** (Banque › Autrement › « Partager entre plusieurs comptes ») : l'éditeur s'ouvre avec la
+  ligne du compte bancaire telle que le relevé la donne, et le montant se partage entre autant de comptes qu'il faut ;
+  la ligne de relevé est classée avec l'écriture.
+- **Clés de répartition** (Immeuble › Aperçu) : une façon de partager gardée sous un nom (Superficie, Chauffage…), à partir
+  de parts par logement (pi², radiateurs, ou des pourcentages). Offertes partout où un montant se répartit : saisie,
+  règles de banque, factures. Une écriture garde ses pourcentages et le nom de sa clé : modifier une clé ne change pas
+  le passé.
+- **Pièces** (relevés PDF, factures, papiers du TAL, baux) : gardées par Hestia dans un espace privé de Supabase (adultes
+  avec deux facteurs ; rien ne s'y modifie ni ne s'y efface), une fois par contenu. Un montant de la banque, une ligne du
+  grand livre (colonne « Pièce ») ou une écriture (section « Pièces ») ouvre son relevé **à la bonne page** ; une facture
+  ouvre son fichier. La visionneuse (`#/immeuble/piece/<id>?page=N`) montre aussi les lignes de relevé portées par la
+  pièce ; « Télécharger » et « Fenêtre à part ». Une pièce ouverte une fois reste sur l'appareil (lisible hors ligne) ;
+  la déconnexion l'efface. Envoyer une pièce demande le réseau (`src/lib/documents.ts`, `_shared/documents.ts`).
+- **Joindre un fichier** à une facture (enregistrée), à un papier du TAL : la pièce s'ajoute à sa liste, « Retirer » la
+  retire (au journal). Un relevé PDF lu par Claude est gardé avec ses lignes, chacune avec sa page.
+- **Pièces de Brique** (Immeuble › Aperçu › Pièces) : la reprise crée les fiches des relevés, factures et papiers du TAL ;
+  on choisit ensuite les fichiers du dossier préparé par le script, l'app reconnaît chacun à son contenu et l'envoie. La
+  carte dit combien de pièces sont gardées, la place prise sur 1 Go et ce qui attend.
 - La démo (`?demo`) a un petit immeuble fictif, avec un écart pour montrer à quoi il ressemble, et quelques lignes de
   banque à classer, deux locataires et leurs baux, deux fournisseurs (une facture payée depuis le relevé, une à payer
-  dont le retrait attend dans Banque), des travaux, une catégorie de DPA, deux taux, un dossier au TAL, une évaluation municipale et un loyer économique.
+  dont le retrait attend dans Banque), des travaux, une catégorie de DPA, deux taux, un dossier au TAL, une évaluation municipale, un loyer économique une clé « Superficie » dont se sert la règle du gaz, et deux pièces (le relevé de juillet, dont la page 2 porte les taxes, et la facture du balcon), dessinées par l'app.
 
 ## Kiosque
 

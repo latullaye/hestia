@@ -48,6 +48,9 @@ src/                      l'app web (React + TypeScript + Vite)
   lib/session.tsx         qui utilise l'app (adulte, kiosque, démo)
   lib/domain.ts           ce que les écrans affichent, calculé depuis les tables
   lib/demo.ts             la famille fictive de ?demo
+  lib/books-nav.tsx       l'immeuble : une adresse par détail, chiffres cliquables (Drill), onglets sur ordinateur
+  lib/entry-form.ts       l'immeuble : l'éditeur d'écriture (lignes saisies → lignes d'écriture, répartition au cent)
+  lib/documents.ts        l'immeuble : envoyer une pièce au stockage privé, la garder sur l'appareil ; lib/zip.ts l'archive
   pages/                  un fichier par écran (Kiosk.tsx : la tablette)
   components/             feuilles d'édition, interphone, bannière d'installation
   sw.ts                   service worker : hors ligne et notifications
@@ -62,6 +65,7 @@ supabase/
     tal.ts                l'immeuble : dossiers du TAL et leurs échéances (RN, notifications), calendrier .ics
     reports.ts            l'immeuble : revenus de location (T776, DPA dans sa limite), analyse, grand livre en CSV
     tools-building.ts     l'immeuble pour Claude (lecture seule, domaine « immeuble », deux facteurs à l'interphone)
+    documents.ts          l'immeuble : pièces (relevés, factures), à quelle écriture elles servent, archive d'une année
     bills.ts              l'immeuble : factures (TPS/TVQ, écritures au comptant ou aux fournisseurs), travaux et DPA, hypothèque
     ledger.ts             l'immeuble : règles d'une écriture (comme private.v_journal_entry), répartition au cent, rapports
     risks.ts, tools-risks.ts  le moteur des risques de la famille et ses outils (adultes seulement, docs/RISKS.md)

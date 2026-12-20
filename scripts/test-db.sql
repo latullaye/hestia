@@ -910,6 +910,78 @@ do $$ begin
   exception when check_violation then null;
   end;
 end $$;
+-- Allocation keys (20261221090000): units of the building, positive shares, 100 %, a name used once
+insert into public.allocation_keys (id, building_id, name, shares, basis) values ('b5000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'Superficie',
+  '[{"unit_id": "b1000000-0000-0000-0000-000000000001", "percent": 60, "weight": 900}, {"unit_id": "b1000000-0000-0000-0000-000000000002", "percent": 40, "weight": 600}]', 'pi²');
+do $$
+declare
+  bad jsonb[] := array[
+    '[]', '{"a": 1}',
+    '[{"unit_id": "b1000000-0000-0000-0000-000000000001", "percent": 90}]',
+    '[{"unit_id": "b1000000-0000-0000-0000-000000000009", "percent": 100}]',
+    '[{"unit_id": "b1000000-0000-0000-0000-000000000001", "percent": 50}, {"unit_id": "b1000000-0000-0000-0000-000000000001", "percent": 50}]',
+    '[{"unit_id": "b1000000-0000-0000-0000-000000000001", "percent": 150}, {"unit_id": "b1000000-0000-0000-0000-000000000002", "percent": -50}]',
+    '[{"unit_id": "b1000000-0000-0000-0000-000000000001", "percent": 100, "weight": 0}]'];
+  b jsonb; n int := 0;
+begin
+  foreach b in array bad loop
+    n := n + 1;
+    begin
+      insert into public.allocation_keys (building_id, name, shares) values ('b0000000-0000-0000-0000-000000000001', format('Refusée %s', n), b);
+      assert false, format('bad key %s must be refused', n);
+    exception when check_violation then null;
+    end;
+  end loop;
+  begin
+    insert into public.allocation_keys (building_id, name, shares) values ('b0000000-0000-0000-0000-000000000001', ' superficie ',
+      '[{"unit_id": "b1000000-0000-0000-0000-000000000001", "percent": 100}]');
+    assert false, 'a name is used once per building';
+  exception when unique_violation then null;
+  end;
+  update public.allocation_keys set deleted_at = now(), shares = '[]' where id = 'b5000000-0000-0000-0000-000000000001'; -- a removed key is not checked
+  update public.allocation_keys set deleted_at = null, shares = '[{"unit_id": "b1000000-0000-0000-0000-000000000001", "percent": 100}]' where id = 'b5000000-0000-0000-0000-000000000001';
+  begin
+    delete from public.allocation_keys;
+    assert false, 'no hard delete of a key';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select count(*) from public.activity_log where entity_type = 'allocation_keys') = 3, 'keys in the journal';
+end $$;
+-- Documents (20261221100000): named after their content, in a private bucket read and added to with both factors only
+insert into public.documents (id, building_id, kind, title, file_name, size, sha256, storage_path, period_start, period_end, uploaded_at) values
+  ('b6000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'releve', 'Relevé de juin 2025', 'releve.pdf', 1000, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+   'b0000000-0000-0000-0000-000000000001/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '2025-06-01', '2025-06-30', now());
+update public.bank_transactions set document_id = 'b6000000-0000-0000-0000-000000000001', page = 2 where description = 'Réparation';
+insert into storage.objects (bucket_id, name) values ('books', 'b0000000-0000-0000-0000-000000000001/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+do $$ begin
+  assert (select count(*) from storage.objects where bucket_id = 'books') = 1, 'an adult with both factors reads the files';
+  begin
+    insert into public.documents (building_id, kind, title, file_name, size, sha256, storage_path) values
+      ('b0000000-0000-0000-0000-000000000001', 'releve', 'Ailleurs', 'x.pdf', 1, 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'autre/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+    assert false, 'a file is stored under its building and its content';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.documents (building_id, kind, title, file_name, size, sha256, storage_path) values
+      ('b0000000-0000-0000-0000-000000000001', 'facture', 'Même fichier', 'y.pdf', 1000, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'b0000000-0000-0000-0000-000000000001/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    assert false, 'the same file once';
+  exception when unique_violation then null;
+  end;
+  begin
+    update public.bank_transactions set page = 0 where description = 'Réparation';
+    assert false, 'a page counts from 1';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into storage.objects (bucket_id, name) values ('autre', 'x');
+    assert false, 'only the books bucket';
+  exception when insufficient_privilege or foreign_key_violation then null;
+  end;
+  update storage.objects set name = 'remplacé' where bucket_id = 'books';
+  delete from storage.objects where bucket_id = 'books';
+  assert (select count(*) from storage.objects where bucket_id = 'books' and name like '%/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa') = 1, 'a file is never replaced nor deleted';
+  assert (select count(*) from public.activity_log where entity_type = 'documents') = 1, 'documents in the journal';
+end $$;
 -- Closing 2025: its entries no longer move; nothing goes in; reopening is allowed
 insert into public.fiscal_periods (id, start_date, end_date, closed_at) values ('b4000000-0000-0000-0000-000000002025', '2025-01-01', '2025-12-31', now());
 do $$ begin
@@ -954,6 +1026,13 @@ do $$ begin
   assert (select count(*) from public.bills) = 0 and (select count(*) from public.suppliers) = 0 and (select count(*) from public.mortgage_rates) = 0, 'nor the bills';
   assert (select count(*) from public.tal_cases) = 0 and (select count(*) from public.tal_documents) = 0, 'nor the TAL';
   assert (select count(*) from public.property_valuations) = 0 and (select count(*) from public.owner_rents) = 0, 'nor the analysis';
+  assert (select count(*) from public.allocation_keys) = 0, 'nor the allocation keys';
+  assert (select count(*) from public.documents) = 0 and (select count(*) from storage.objects) = 0, 'nor the documents, nor their files';
+  begin
+    insert into storage.objects (bucket_id, name) values ('books', 'b0000000-0000-0000-0000-000000000001/x');
+    assert false, 'nor add a file';
+  exception when insufficient_privilege then null;
+  end;
   assert not exists (select 1 from public.activity_log where entity_type = 'bank_transactions'), 'nor its journal lines';
   assert not exists (select 1 from public.activity_log where entity_type = 'journal_entries'), 'nor their journal';
 end $$;

@@ -25,12 +25,12 @@ const DEMO_STATEMENT: PdfStatement = {
   period_start: "2026-02-01", period_end: "2026-02-28",
   sections: [
     { code: "EOP", kind: "courant", title: "Compte avec opérations", opening_balance: 4_210.4, closing_balance: 4_947.15, lines: [
-      { date: "2026-02-02", description: "Virement Interac loyer 102", withdrawal: null, deposit: 1_100, interest: null, capital: null, advance: null, balance: 5_310.4 },
-      { date: "2026-02-05", description: "Quincaillerie du coin", withdrawal: 356.3, deposit: null, interest: null, capital: null, advance: null, balance: 4_954.1 },
-      { date: "2026-02-27", description: "Frais de service", withdrawal: 6.95, deposit: null, interest: null, capital: null, advance: null, balance: 4_947.15 },
+      { date: "2026-02-02", description: "Virement Interac loyer 102", withdrawal: null, deposit: 1_100, interest: null, capital: null, advance: null, balance: 5_310.4, page: 1 },
+      { date: "2026-02-05", description: "Quincaillerie du coin", withdrawal: 356.3, deposit: null, interest: null, capital: null, advance: null, balance: 4_954.1, page: 1 },
+      { date: "2026-02-27", description: "Frais de service", withdrawal: 6.95, deposit: null, interest: null, capital: null, advance: null, balance: 4_947.15, page: 2 },
     ] },
     { code: "CS", kind: "courant", title: "Compte d'épargne", opening_balance: 1_000, closing_balance: 1_002.1, lines: [
-      { date: "2026-02-28", description: "Intérêts", withdrawal: null, deposit: 2.01, interest: null, capital: null, advance: null, balance: 1_002.1 },
+      { date: "2026-02-28", description: "Intérêts", withdrawal: null, deposit: 2.01, interest: null, capital: null, advance: null, balance: 1_002.1, page: 2 },
     ] },
   ],
   notes: ["Le 2026-02-28, « Intérêts » : le montant est à moitié effacé."],

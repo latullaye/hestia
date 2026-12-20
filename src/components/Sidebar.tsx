@@ -5,6 +5,7 @@ import { Bike, Building2, Cake, CalendarDays, Clapperboard, CookingPot, Gift, Hi
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { RISK_TABS } from "../lib/risks";
+import { BOOKS_TABS } from "../lib/books-nav";
 import { useSession } from "../lib/session";
 import { Wordmark } from "./icons";
 import { Avatar, SyncPill } from "./ui";
@@ -22,7 +23,7 @@ export function Sidebar({ badge }: { badge: number }) {
     { to: "/inbox", icon: <InboxIcon />, label: "Boîte de réception", count: badge },
     { to: "/birthdays", icon: <Cake />, label: "Anniversaires" },
     { to: "/films", icon: <Clapperboard />, label: "Films et séries" },
-    ...(isAdult ? [{ to: "/leaving", icon: <House />, label: "Je rentre" }, { to: "/trajets", icon: <Bike />, label: "Mes trajets" }, { to: "/gifts", icon: <Gift />, label: "Cadeaux" }, { to: "/immeuble", icon: <Building2 />, label: "Immeuble" }] : []),
+    ...(isAdult ? [{ to: "/leaving", icon: <House />, label: "Je rentre" }, { to: "/trajets", icon: <Bike />, label: "Mes trajets" }, { to: "/gifts", icon: <Gift />, label: "Cadeaux" }] : []),
   ];
   const tools: Item[] = [
     { to: "/journal", icon: <History />, label: "Journal" },
@@ -35,7 +36,7 @@ export function Sidebar({ badge }: { badge: number }) {
       {i.icon}<span className="grow">{i.label}</span>{!!i.count && <span className="count">{i.count}</span>}
     </NavLink>
   );
-  const inRisks = pathname.startsWith("/risques");
+  const inRisks = pathname.startsWith("/risques"), inBooks = pathname.startsWith("/immeuble");
   return (
     <aside className="sidebar" aria-label="Navigation">
       <div className="sidebar-logo"><Wordmark /></div>
@@ -47,6 +48,8 @@ export function Sidebar({ badge }: { badge: number }) {
           <>
             <NavLink to="/risques" className={inRisks ? "active" : ""}><ShieldCheck /><span className="grow">Risques</span></NavLink>
             {inRisks && <div className="sidebar-sub">{RISK_TABS.map((t) => <NavLink key={t.to} to={t.to} end className={({ isActive }) => (isActive ? "active" : "")}>{t.label}</NavLink>)}</div>}
+            <NavLink to="/immeuble" className={inBooks ? "active" : ""}><Building2 /><span className="grow">Immeuble</span></NavLink>
+            {inBooks && <div className="sidebar-sub">{BOOKS_TABS.map((t) => <NavLink key={t.to} to={t.to} end className={() => (booksSection(pathname) === t.to ? "active" : "")}>{t.label}</NavLink>)}</div>}
           </>
         )}
         <span className="sidebar-label">Outils</span>
@@ -56,3 +59,9 @@ export function Sidebar({ badge }: { badge: number }) {
     </aside>
   );
 }
+
+// The screen of the books an address belongs to (an entry belongs to the journal)
+const booksSection = (pathname: string) => {
+  const s = pathname.split("/")[2];
+  return !s ? "/immeuble" : s === "ecriture" || s === "saisie" ? "/immeuble/journal" : s === "piece" ? "/immeuble/banque" : `/immeuble/${s}`;
+};
