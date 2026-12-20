@@ -7,8 +7,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { config, householdTz } from "../_shared/db.ts";
 import { tmdbClient } from "../_shared/tmdb.ts";
-import { json, memberFromToken, preflight, rememberFunctionsUrl } from "../_shared/http.ts";
+import { aalOf, json, memberFromToken, preflight, rememberFunctionsUrl } from "../_shared/http.ts";
 import { type Ctx, anthropicTools, instructions, runTool } from "../_shared/registry.ts";
+import { SCOPES } from "../_shared/tools.ts";
 import { db, env } from "../_shared/runtime.ts";
 import { fmtDay, fmtTime, partsIn } from "../_shared/time.ts";
 
@@ -46,7 +47,9 @@ Deno.serve(async (req: Request) => {
   const tmdbKey = await config(db, "tmdb_api_key", env);
   const c: Ctx = { db, members: who.members, actor, via: "intercom", tz, now: () => Date.now(), place: onKiosk ? "kiosk" : "app",
     tmdb: tmdbKey ? tmdbClient(tmdbKey, fetch) : null,
-    source: { device: req.headers.get("user-agent"), ip: (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || null } };
+    source: { device: req.headers.get("user-agent"), ip: (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || null },
+    // the building's books want a session opened with two factors, as in the app (private.is_adult_2fa)
+    scopes: aalOf((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "")) === "aal2" ? undefined : SCOPES.filter((s) => s !== "immeuble") };
 
   const apiKey = await config(db, "anthropic_api_key", env);
   if (!apiKey) return json({ error: "key", reply: MESSAGES.key }, 503);

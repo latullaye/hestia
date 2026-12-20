@@ -366,10 +366,37 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   sinon la section est montrée avec ses ruptures et n'est pas ajoutée), sans doublon, chaque compte du relevé vers le
   compte choisi. Tout marche hors ligne, sauf la lecture d'un PDF (`_shared/bank.ts`, `tests/bank.test.ts`,
   docs/IMMEUBLE.md).
+- **Baux** (Immeuble › Baux) : chaque logement loué, son bail et ses locataires, ce qu'il doit ou son crédit, et ses
+  mois de l'année (payé, partiel, dû), lus dans les livres : les virements reçus pour le logement soldent les mois les plus
+  anciens. « Constater les loyers » écrit les mois dus (loyer à recevoir), « Appliquer les avances » solde des mois
+  entiers avec un crédit. Ajouter, renouveler, terminer un bail ; les locataires et les mots de leurs virements, qui font
+  proposer à la banque le classement de leur loyer, avec le trop-perçu en avance (`_shared/rent.ts`, `tests/rent.test.ts`).
+- **Factures** (Immeuble › Factures) : les factures à payer (et ce qui reste), les payées, les fournisseurs. Une facture a
+  ses lignes (quantité, prix, TPS et TVQ calculées au cent, compte, répartition) et se tient au comptant (rien aux livres
+  avant le paiement, puis la dépense au prorata de ce qui est payé) ou aux fournisseurs (la dépense à sa date, le paiement
+  solde 2100). Un paiement s'ajoute dans la facture (virement, chèque, ou payé par nous deux : contributions 3220), ou
+  depuis Banque : « Paiement d'une facture » sur un retrait, proposé quand il ressemble au fournisseur (les mots de ses
+  prélèvements) ou au montant qui reste ; la ligne et le paiement restent liés (`_shared/bills.ts`, `tests/bills.test.ts`).
+- **Travaux** (Immeuble › Travaux) : les travaux (réparation, amélioration, immobilisation), leur coût (donné, ou le total
+  de leurs factures) ; la DPA par catégorie, année par année (FNACC, ajouts, maximum avec la règle de la demi-année, la
+  DPA demandée, inscrite à la main) ; l'hypothèque : le taux en vigueur, son historique, et par année les intérêts, le
+  capital remboursé et le solde, lus dans les livres.
+- **TAL** (Immeuble › TAL) : « À venir », les échéances des dossiers en cours (formulaire RN, preuves de notification à
+  chaque défendeur, audience, rappels), les plus proches d'abord, « Bientôt » à 21 jours et « En retard » ; un calendrier
+  `.ics` à télécharger. Chaque dossier : ses parties, ses documents (genre, signature, transmis au TAL le…, lien vers le
+  fichier), ses rappels (`_shared/tal.ts`, `tests/tal.test.ts`).
+- **Rapports** (Immeuble › Rapports) : pour une année, les revenus de location comme la déclaration les veut (T776 : le
+  logement de la famille à part, la DPA dans sa limite), par logement, le bilan ; l'analyse (valeur, hypothèque, avoir,
+  rendement, coût du logement de la famille face à son loyer économique) avec les évaluations et le loyer économique à
+  saisir ; les archives à télécharger : grand livre (CSV) et archive complète (JSON), notées au journal des accès
+  (`_shared/reports.ts`, `tests/reports.test.ts`).
+- **Avec Claude** (MCP et interphone, adultes avec le domaine *Immeuble* ou la double authentification, jamais au
+  kiosque) : `immeuble`, `immeuble_rapport`, `immeuble_ecritures`, en lecture seule (docs/IMMEUBLE.md).
 - **Journal** (Immeuble › Journal) : toutes les écritures, les plus récentes d'abord, ou celles d'un compte avec leur
   montant sur ce compte ; une écriture ouverte montre ses lignes et leur répartition par logement.
 - La démo (`?demo`) a un petit immeuble fictif, avec un écart pour montrer à quoi il ressemble, et quelques lignes de
-  banque à classer.
+  banque à classer, deux locataires et leurs baux, deux fournisseurs (une facture payée depuis le relevé, une à payer
+  dont le retrait attend dans Banque), des travaux, une catégorie de DPA, deux taux, un dossier au TAL, une évaluation municipale et un loyer économique.
 
 ## Kiosque
 

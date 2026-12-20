@@ -5,6 +5,8 @@ import { FileUp } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type BankRule, type BankTransaction, type RuleAllocation, type RuleTemplate, type SectionCheck, type StatementLine, checkStatement, describeTemplate, draftEntry, matchRule, newLines, parseDesjardinsCsv } from "@shared/bank.ts";
 import { checkEntry, type JournalEntry } from "@shared/ledger.ts";
+import { tenantFor } from "@shared/rent.ts";
+import { type Bill, billState, paymentEntry, supplierFor } from "@shared/bills.ts";
 import { Empty, Field, Segmented, Sheet, toast } from "../components/ui";
 import { readPdf } from "../lib/bank-pdf";
 import { money } from "../lib/building";
@@ -18,15 +20,17 @@ function useBooks(buildingId: string) {
   const banks = useTable("bank_accounts").filter((b) => b.building_id === buildingId && !b.deleted_at);
   const accounts = useTable("ledger_accounts"), units = useTable("building_units"), periods = useTable("fiscal_periods");
   const transactions = useTable("bank_transactions"), rules = useTable("bank_rules").filter((r) => r.building_id === buildingId);
-  const entries = useTable("journal_entries");
-  return { banks, accounts, units, periods, transactions, rules, entries };
+  const entries = useTable("journal_entries"), leases = useTable("leases"), tenants = useTable("tenants");
+  const suppliers = useTable("suppliers").filter((s) => s.building_id === buildingId), bills = useTable("bills").filter((b) => b.building_id === buildingId);
+  const payments = useTable("bill_payments");
+  return { banks, accounts, units, periods, transactions, rules, entries, leases, tenants, suppliers, bills, payments };
 }
 
 // The draft a line gets: from its rule, or from a template given by hand; with why it would be refused, if it would
 function draftFor(tx: BankTransaction, template: RuleTemplate | null, books: ReturnType<typeof useBooks>) {
   const bank = books.banks.find((b) => b.id === tx.bank_account_id);
   if (!bank || !template) return null;
-  const d = draftEntry(tx, template, { bank, banks: books.banks, accounts: books.accounts, units: books.units, transactions: books.transactions });
+  const d = draftEntry(tx, template, { bank, banks: books.banks, accounts: books.accounts, units: books.units, transactions: books.transactions, leases: books.leases });
   if ("error" in d) return { error: d.error };
   const why = checkEntry(d.entry, { accounts: new Map(books.accounts.map((a) => [a.id, a])), units: books.units, periods: books.periods });
   return why ? { error: why } : d;
@@ -68,8 +72,20 @@ export function BankView({ buildingId }: { buildingId: string }) {
   );
 }
 
+// The rule for a line, or, without one, the rent of the tenant whose transfers it reads like
+function suggestion(tx: BankTransaction, books: ReturnType<typeof useBooks>): { name: string; template: RuleTemplate } | null {
+  const rule = matchRule(tx.description, books.rules);
+  if (rule) return rule;
+  const tenant = tx.amount > 0 ? tenantFor(tx.description, books.tenants) : null;
+  const lease = tenant && books.leases.filter((l) => !l.deleted_at && l.tenant_ids.includes(tenant.id) && l.start_date <= tx.posted_on)
+    .sort((a, b) => b.start_date.localeCompare(a.start_date))[0];
+  const unit = lease && books.units.find((u) => u.id === lease.unit_id);
+  return unit ? { name: `Loyer de ${tenant!.name}`, template: { kind: "rent", unit: unit.code } } : null;
+}
+
 function Line({ tx, books, onOpen }: { tx: BankTransaction; books: ReturnType<typeof useBooks>; onOpen: () => void }) {
-  const rule = !tx.entry_id && !tx.ignored_at ? matchRule(tx.description, books.rules) : null;
+  const rule = !tx.entry_id && !tx.ignored_at ? suggestion(tx, books) : null;
+  const bill = !rule && !tx.entry_id && !tx.ignored_at ? billsFor(tx, books)[0] : undefined;
   const draft = draftFor(tx, rule?.template ?? null, books);
   const entry = tx.entry_id ? books.entries.find((e) => e.id === tx.entry_id) : undefined;
   const accountsOf = (e: JournalEntry) => [...new Set(e.lines.map((l) => books.accounts.find((a) => a.id === l.account_id)?.code ?? "?"))].join(", ");
@@ -86,7 +102,7 @@ function Line({ tx, books, onOpen }: { tx: BankTransaction; books: ReturnType<ty
         {tx.ignored_at && <span className="grow small muted">Mise de côté{tx.note ? ` : ${tx.note}` : ""}</span>}
         {!tx.entry_id && !tx.ignored_at && (
           <span className="grow small" style={{ color: draft && "error" in draft ? "var(--danger)" : undefined }}>
-            {!rule ? <span className="muted">Aucune règle</span> : draft && "error" in draft ? draft.error : `${rule.name} : ${describeTemplate(rule.template, books.accounts)}`}
+            {!rule ? <span className="muted">{bill ? `Facture de ${books.suppliers.find((s) => s.id === bill.supplier_id)?.name ?? "?"} à payer : Autrement` : "Aucune règle"}</span> : draft && "error" in draft ? draft.error : `${rule.name} : ${describeTemplate(rule.template, books.accounts)}`}
           </span>
         )}
         {!tx.entry_id && !tx.ignored_at && draft && !("error" in draft) && <button className="btn small primary" onClick={() => { record(draft); toast("Classée"); }}>Classer</button>}
@@ -96,25 +112,59 @@ function Line({ tx, books, onOpen }: { tx: BankTransaction; books: ReturnType<ty
   );
 }
 
-type Hand = { account: string; allocation: "all" | "rented" | string }; // a unit's code for one unit
+type Hand = { account: string; allocation: "all" | "rented" | string; bill?: string }; // a unit's code for one unit
+const RENT = "__rent"; // the "account" choice for a unit's rent (kind "rent": receivable, and prepaid for what is over)
+const BILL = "__bill"; // the "account" choice for a supplier's bill being paid (_shared/bills.ts)
+
+const owed = (books: ReturnType<typeof useBooks>) =>
+  books.bills.filter((b) => { const s = billState(b, books.payments).state; return s === "a_payer" || s === "partielle"; });
+// The bills a withdrawal may pay: of the supplier it reads like, or of exactly what is left to pay; the likeliest first
+function billsFor(tx: BankTransaction, books: ReturnType<typeof useBooks>): Bill[] {
+  if (tx.amount >= 0) return [];
+  const who = supplierFor(tx.description, books.suppliers);
+  const score = (b: Bill) => (who && b.supplier_id === who.id ? 2 : 0) + (Math.abs(billState(b, books.payments).left + tx.amount) < 0.005 ? 1 : 0);
+  return owed(books).filter((b) => score(b) > 0).sort((a, b) => score(b) - score(a) || a.issued_on.localeCompare(b.issued_on));
+}
 
 function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: ReturnType<typeof useBooks>; onClose: () => void }) {
   const bank = books.banks.find((b) => b.id === tx.bank_account_id)!;
   const choices = books.accounts.filter((a) => a.active && a.id !== bank.ledger_account_id).sort((a, b) => a.code.localeCompare(b.code));
   const units = books.units.filter((u) => u.building_id === bank.building_id && u.active).sort((a, b) => a.sort_order - b.sort_order);
-  const [hand, setHand] = useState<Hand>({ account: choices.find((a) => a.kind === (tx.amount < 0 ? "depense" : "revenu"))?.code ?? choices[0]?.code ?? "", allocation: "all" });
+  const likely = billsFor(tx, books)[0];
+  const [hand, setHand] = useState<Hand>(likely ? { account: BILL, allocation: "all", bill: likely.id }
+    : { account: choices.find((a) => a.kind === (tx.amount < 0 ? "depense" : "revenu"))?.code ?? choices[0]?.code ?? "", allocation: "all" });
+  const openBills = owed(books).sort((a, b) => a.issued_on.localeCompare(b.issued_on));
+  const supplierName = (b: Bill) => books.suppliers.find((s) => s.id === b.supplier_id)?.name ?? "?";
+  const paying = hand.account === BILL ? books.bills.find((b) => b.id === (hand.bill ?? openBills[0]?.id)) : undefined;
+  const paymentId = useMemo(() => crypto.randomUUID(), []); // known before the entry, which names it
   const [rule, setRule] = useState<{ on: boolean; pattern: string }>({ on: false, pattern: tx.description });
   const [note, setNote] = useState(tx.note ?? "");
   const acc = books.accounts.find((a) => a.code === hand.account);
   const allocation: RuleAllocation = hand.allocation === "all" || hand.allocation === "rented" ? hand.allocation : [{ unit: hand.allocation, percent: 100 }];
-  const template: RuleTemplate = acc?.allocatable ? { account: hand.account, allocation } : { account: hand.account };
-  const draft = draftFor(tx, template, books);
+  const rentUnit = hand.account === RENT ? (units.find((u) => u.code === hand.allocation) ?? units.find((u) => !u.owner_occupied)) : undefined;
+  const template: RuleTemplate = hand.account === RENT ? { kind: "rent", unit: rentUnit?.code ?? "" }
+    : acc?.allocatable ? { account: hand.account, allocation } : { account: hand.account };
+  const draft = hand.account === BILL ? billDraft() : draftFor(tx, template, books);
+  function billDraft() {
+    if (!paying) return { error: "Choisis la facture." };
+    const e = paymentEntry(paying, { id: paymentId, paid_on: tx.posted_on, amount: -tx.amount, method: "eft" }, books.suppliers.find((s) => s.id === paying.supplier_id),
+      bank.ledger_account_id, { accounts: books.accounts, units: books.units });
+    if ("error" in e) return { error: e.error };
+    const why = checkEntry(e, { accounts: new Map(books.accounts.map((a) => [a.id, a])), units: books.units, periods: books.periods });
+    return why ? { error: why } : { entry: e, links: [tx.id] };
+  }
   const entry = tx.entry_id ? books.entries.find((e) => e.id === tx.entry_id) : undefined;
   const name = (id: string) => { const a = books.accounts.find((x) => x.id === id); return a ? `${a.code} ${a.name}` : "?"; };
   const unitCode = (id: string) => units.find((u) => u.id === id)?.code ?? "?";
 
   const save = () => {
     if (!draft || "error" in draft) return;
+    if (hand.account === BILL && paying) {
+      const e = store.put("journal_entries", draft.entry as JournalEntry);
+      store.put("bank_transactions", { id: tx.id, entry_id: e.id, ignored_at: null });
+      store.put("bill_payments", { id: paymentId, bill_id: paying.id, paid_on: tx.posted_on, amount: -tx.amount, method: "eft", bank_transaction_id: tx.id, entry_id: e.id, note: null });
+      toast("Paiement de la facture enregistré"); onClose(); return;
+    }
     record(draft);
     if (rule.on && rule.pattern.trim()) {
       store.put("bank_rules", { building_id: bank.building_id, name: rule.pattern.trim().slice(0, 60), pattern: rule.pattern.trim(), match: "contains",
@@ -125,6 +175,7 @@ function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: Ret
   const unrecord = () => {
     if (!entry) return;
     store.remove("journal_entries", entry.id);
+    for (const p of books.payments.filter((x) => x.entry_id === entry.id)) store.remove("bill_payments", p.id); // a bill's payment goes with it
     for (const t of books.transactions.filter((x) => x.entry_id === entry.id)) store.put("bank_transactions", { id: t.id, entry_id: null });
     toast("Classement annulé"); onClose();
   };
@@ -148,13 +199,20 @@ function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: Ret
         </div>
       ) : !tx.ignored_at && <>
         <Field label="Compte"><select className="input" value={hand.account} onChange={(e) => setHand({ ...hand, account: e.target.value })}>
+          {tx.amount > 0 && <option value={RENT}>Loyer d'un logement (avec trop-perçu)</option>}
+          {tx.amount < 0 && openBills.length > 0 && <option value={BILL}>Paiement d'une facture</option>}
           {choices.map((a) => <option key={a.id} value={a.code}>{a.code} {a.name}</option>)}</select></Field>
-        {acc?.allocatable && <Field label="Répartition"><select className="input" value={hand.allocation} onChange={(e) => setHand({ ...hand, allocation: e.target.value })}>
+        {hand.account === RENT && <Field label="Logement"><select className="input" value={rentUnit?.code ?? ""} onChange={(e) => setHand({ ...hand, allocation: e.target.value })}>
+          {units.filter((u) => !u.owner_occupied).map((u) => <option key={u.id} value={u.code}>{u.code}</option>)}</select></Field>}
+        {hand.account === BILL && <Field label="Facture"><select className="input" value={paying?.id ?? ""} onChange={(e) => setHand({ ...hand, bill: e.target.value })}>
+          {openBills.map((b) => <option key={b.id} value={b.id}>{supplierName(b)}{b.number ? ` ${b.number}` : ""} · {b.issued_on} · reste {money(billState(b, books.payments).left)}</option>)}</select></Field>}
+        {hand.account === BILL && paying && Math.abs(billState(paying, books.payments).left + tx.amount) > 0.004 && <p className="small muted">Le retrait ne paie pas exactement ce qui reste : la facture restera {billState(paying, books.payments).left + tx.amount > 0 ? "payée en partie" : "payée en trop"}.</p>}
+        {hand.account !== RENT && hand.account !== BILL && acc?.allocatable && <Field label="Répartition"><select className="input" value={hand.allocation} onChange={(e) => setHand({ ...hand, allocation: e.target.value })}>
           <option value="all">Entre tous les logements</option><option value="rented">Entre les logements loués</option>
           {units.map((u) => <option key={u.id} value={u.code}>Seulement {u.code}{u.owner_occupied ? " (la famille)" : ""}</option>)}</select></Field>}
         {draft && "error" in draft && <p className="small" style={{ color: "var(--danger)" }}>{draft.error}</p>}
-        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={rule.on} onChange={(e) => setRule({ ...rule, on: e.target.checked })} /><span>Faire de même la prochaine fois</span></label>
-        {rule.on && <Field label="Quand la description contient" hint="Les majuscules ne comptent pas. Une règle plus précise passe avant."><input className="input" value={rule.pattern} onChange={(e) => setRule({ ...rule, pattern: e.target.value })} /></Field>}
+        {hand.account !== BILL && <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={rule.on} onChange={(e) => setRule({ ...rule, on: e.target.checked })} /><span>Faire de même la prochaine fois</span></label>}
+        {rule.on && hand.account !== BILL && <Field label="Quand la description contient" hint="Les majuscules ne comptent pas. Une règle plus précise passe avant."><input className="input" value={rule.pattern} onChange={(e) => setRule({ ...rule, pattern: e.target.value })} /></Field>}
         <Field label="Note (si mise de côté)"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex. virement entre mes comptes" /></Field>
       </>}
     </Sheet>

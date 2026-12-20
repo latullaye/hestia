@@ -37,16 +37,16 @@ document dit ce qui existe, les règles, et ce qui vient.
 | 0 | Sécurité : double authentification, jetons Claude par domaine | Fait |
 | 1 | Fondations : immeubles, logements, plan comptable, écritures, exercices, rapports de base (`_shared/ledger.ts`) | Fait |
 | 2 | Reprise des données de l'ancienne app (script local, rien dans le dépôt), contrôles au cent près, sauvegarde chiffrée | Fait (sauvegarde : Réglages › Sécurité) |
-| 3 | Banque : import des relevés CSV dans le navigateur, règles de classement, journal (PDF si besoin, plus tard) | Fait |
-| 4 | Gestion locative : locataires, baux, loyers, rapprochement des virements | À venir |
-| 5 | Fournisseurs, factures (TPS/TVQ), travaux et DPA, hypothèque | À venir |
-| 6 | Dossiers du TAL et leurs échéances (calendrier, notifications) | À venir |
-| 7 | Rapports, analyse, archives téléchargeables, outils de Claude | À venir |
+| 3 | Banque : import des relevés CSV dans le navigateur ou PDF lus par Claude, règles de classement, journal | Fait |
+| 4 | Gestion locative : locataires, baux, loyers, rapprochement des virements | Fait |
+| 5 | Fournisseurs, factures (TPS/TVQ), travaux et DPA, hypothèque | Fait |
+| 6 | Dossiers du TAL et leurs échéances (calendrier, notifications) | Fait (calendrier téléchargé ; pas encore de notifications) |
+| 7 | Rapports, analyse, archives téléchargeables, outils de Claude | Fait (outils en lecture seule) |
 | 8 | Écarts des années passées, fermeture des exercices | À venir |
 
 ## Reprendre les données de Brique
 
-1. Sur le portable, avec Python 3 (format `brique-export/2` : avec la banque) (aucune bibliothèque à installer) :
+1. Sur le portable, avec Python 3 (format `brique-export/6` : avec la banque, les baux, les factures, les travaux, les taux, le TAL, les évaluations et le loyer économique) (aucune bibliothèque à installer) :
    `python scripts/brique-export.py <chemin de brique.db> brique-export.json`. Le script ouvre la base en lecture seule
    et écrit un fichier : immeuble, logements (celui de la famille compris, pris dans les réglages de Brique), plan
    comptable, écritures (lignes au cent, répartitions), et les chiffres de Brique pour chaque année, calculés de ses
@@ -95,3 +95,106 @@ Le fichier contient toute la comptabilité : il reste sur un appareil de confian
 - Reprise de Brique : ses comptes, ses 946 lignes avec leur écriture, ses 14 règles traduites dans ce modèle. Ce qui ne
   se traduit pas est signalé dans « À revoir ».
 
+## La gestion locative
+
+- **Locataires** (`tenants`) et **baux** (`leases`) : un logement, ses locataires (le contact d'abord), le loyer mensuel,
+  les dates, le genre (initial, renouvellement, cession, nouveau), le bail précédent, une fin anticipée et sa raison.
+  Un renouvellement est un nouveau bail (le lendemain de la fin, un an, mêmes locataires et loyer, à ajuster).
+- **Ce que doit un logement n'est pas stocké : il se lit dans les livres** (`tenantLedger`, `_shared/rent.ts`). Chaque
+  mois d'un bail est dû (le bail en vigueur le premier du mois, ou celui qui commence pendant). Est un paiement ce que
+  la banque a reçu pour ce logement : une écriture venue d'un relevé (`source = 'bank'`) qui crédite le loyer à recevoir
+  (1210), les loyers payés d'avance (2210) ou les loyers (4100), pour la part du logement ; un rabais (débit de 4150)
+  compte aussi. Les paiements soldent les mois les plus anciens d'abord : chaque mois est payé, partiel ou dû, et le
+  logement doit (solde positif) ou a un crédit. Une écriture de constatation ou une avance appliquée n'est pas un
+  paiement : rien n'est compté deux fois, que les loyers soient tenus en caisse ou en engagement.
+- **Depuis quand** (`buildings.rent_tracking_from`) : le compte part du premier bail, ou d'un mois choisi. Les anciennes
+  écritures de Brique répartissaient parfois un dépôt de plusieurs loyers entre les logements sans dire à qui il était :
+  avant 2025, le compte par logement ne veut alors rien dire. L'écran dit aussi jusqu'où vont les relevés importés : un
+  mois après le dernier relevé paraît dû tant que son relevé n'est pas là.
+- **Le virement d'un loyer** : la règle `{ "kind": "rent", "unit": "101" }` (ou, sans règle, les mots du locataire au
+  relevé, `bank_pattern`) propose l'écriture : la banque au débit, le loyer à recevoir au crédit, et ce qui dépasse le
+  loyer du bail de moins d'un mois aux loyers payés d'avance (`splitRentPayment`, comme Brique). Plus d'un mois de plus :
+  plusieurs mois payés d'un coup, tout au loyer.
+- **Constater les loyers** : pour chaque mois dû sans constatation, loyer à recevoir au débit, loyers au crédit, le
+  premier du mois (`accrualsToMake`). Jamais en arrière : à partir du premier mois déjà constaté de l'immeuble (sinon le
+  mois en cours), et jamais un mois dont le loyer est déjà entré aux revenus directement depuis la banque (tenue en
+  caisse), qui serait compté deux fois. La liste s'affiche avant d'écrire.
+- **Appliquer les avances** : un crédit gardé pour un logement (2210) qui couvre des mois entiers de ce qu'il doit au
+  loyer à recevoir (1210) les solde (2210 au débit, 1210 au crédit). Un petit crédit reste en attente (`prepaidToApply`).
+- Reprise de Brique (depuis le format `brique-export/3`) : ses 7 locataires et 21 baux. Ses `rent_payments` (des mois cochés
+  payés, presque toujours sans montant) ne sont pas repris : Hestia recompte à partir de la banque.
+
+## Factures, travaux, hypothèque
+
+- **Fournisseurs** (`suppliers`) : nom (unique dans l'immeuble), coordonnées, compte habituel, les mots de leurs
+  prélèvements au relevé (`bank_pattern`, séparés par `|`).
+- **Factures** (`bills`) : une ligne par facture, ses lignes dans `lines` (comme une écriture : description, quantité,
+  prix, TPS, TVQ, compte, répartition `"all"`, `"rented"` ou par logement). Les taxes se calculent ligne par ligne, au
+  cent (`computeLine`) ; la base vérifie que le total est le sous-total plus les taxes. L'immeuble n'est pas inscrit aux
+  taxes : elles restent dans la dépense, sur le compte de la ligne.
+  - **Au comptant** (`mode = 'cash'`, le défaut) : rien aux livres avant le paiement. Un paiement inscrit la dépense au
+    prorata de ce qu'il paie, chaque compte et chaque logement gardant sa part (`paymentEntry`).
+  - **Aux fournisseurs** (`accrual`) : la dépense (ou l'immobilisation) à la date de la facture contre 2100
+    (`billEntry`, `entry_id`) ; un paiement solde 2100. La base refuse une écriture liée à une facture au comptant.
+  - Un paiement (`bill_payments`) part d'un compte de banque, ou des contributions conjointes (3220) quand la famille a
+    payé elle-même. Depuis Banque, un retrait se classe « Paiement d'une facture » : l'écriture de la ligne est celle du
+    paiement (`bank_transaction_id`, `entry_id`). Annuler le classement retire le paiement.
+  - État : à payer, payée en partie, payée, payée en trop (`billState`), jamais stocké.
+- **Travaux** (`capital_projects`) : réparation (une dépense), amélioration, immobilisation (DPA, avec sa catégorie et
+  son année de mise en service). Leur coût : celui donné, sinon le total des factures liées (`projectCost`).
+- **DPA** (`cca_classes`) : une ligne par catégorie (1 : 4 %, 3 : 5 %, 6 : 10 %, 8 : 20 %, 10 : 30 %, 17 : 8 %), la
+  FNACC de départ et la DPA demandée chaque année (`claims`, la déclaration de la famille). Le tableau
+  (`ccaSchedule`) : FNACC au début, ajouts (les travaux « immobilisation » de la catégorie, mis en service cette
+  année-là), maximum = taux × (FNACC + la moitié des ajouts), FNACC à la fin = début + ajouts − demandée. Le soutien
+  à l'investissement accéléré, quand il s'applique, permet plus la première année : c'est la demande inscrite qui
+  compte, l'app la signale seulement si elle dépasse le maximum calculé. Une DPA ne crée ni n'augmente une perte locative.
+- **Hypothèque** (`mortgage_rates`) : les taux par prêt (en %, préférentiel et escompte), le versement et sa fréquence.
+  Les intérêts, le capital remboursé et le solde de chaque année se lisent dans les livres, comptes 5100 et 2300
+  (`mortgageYears`).
+- Reprise de Brique (format `brique-export/4`) : 34 fournisseurs, 68 factures (65 au comptant déjà payées, 3 aux
+  fournisseurs avec leur écriture), 77 paiements (27 liés à une ligne de relevé, 48 sans écriture : la dépense est
+  passée par le relevé, à rapprocher à l'étape 8), 6 travaux, les catégories de DPA utilisées (vides : Brique ne gardait
+  ni FNACC ni DPA demandée) et 34 taux. Les taxes des lignes sont recalculées et comparées : un écart serait signalé.
+
+## Le TAL
+
+- **Dossiers** (`tal_cases`) : un logement, une année de fixation, le genre (fixation, non-paiement, reprise, autre),
+  l'état, le numéro, l'audience, le lien vers le dossier au TAL. **Parties** (`tal_parties`) : demandeurs et défendeurs,
+  reliés au locataire s'il y a lieu. **Documents** (`tal_documents`) : genre (demande R1, formulaire RN R2, dossier
+  d'audience R3, amendement R4, preuves de notification, avis, reçus, courriels), sens, partie notifiée, signature,
+  état au TAL et date de transmission, et un lien vers le fichier : Hestia ne garde pas de fichiers. **Rappels**
+  (`tal_reminders`, à la main) : une date, une chose à faire, faite ou non.
+- **Les échéances ne sont pas stockées** (`caseDeadlines`, `_shared/tal.ts`, les règles de Brique) : D1, le formulaire RN
+  au TAL dans les 90 jours de la demande ; D2, la preuve de notification de la demande à chaque défendeur dans les 45
+  jours ; D3 et D4, de même pour le formulaire RN et un amendement. Une règle part du premier document de son genre
+  transmis au TAL, et est remplie par le document attendu transmis (pour la bonne partie). S'y ajoutent l'audience et
+  les rappels. « Bientôt » : dans les 21 jours ; « En retard » : passé.
+- Le calendrier des échéances se télécharge (`.ics`, rappels 21, 14, 10 et 5 jours avant) : rien ne va dans l'agenda
+  partagé de la famille, que le kiosque affiche.
+- Reprise de Brique (format `brique-export/5`) : 5 dossiers, 16 parties, 33 documents (avec leurs liens), 2 rappels. Les
+  fichiers que Brique gardait (18 documents) restent sur le portable : à déposer dans un dossier partagé, puis lier.
+
+## Rapports, analyse, archives
+
+- **Revenus de location** (`rentalYear`, `_shared/reports.ts`), dans l'ordre du formulaire T776 : revenus, dépenses par
+  compte, avec la part du logement de la famille à part (non déductible) ; le résultat avant DPA ; la DPA de chaque
+  catégorie, limitée au résultat (la DPA ne peut pas créer ni augmenter une perte locative), avec un avertissement si la
+  DPA demandée dépasse cette limite ; le résultat après DPA. Puis par logement et le bilan au 31 décembre (équilibré ou non).
+- **Analyse** (`analysis`) : la dernière évaluation connue à la fin de l'année (rôle municipal, évaluation externe :
+  `property_valuations`), l'hypothèque au 31 décembre (lue dans les livres, `mortgageYears`), l'avoir, le rendement avant
+  DPA sur la valeur ; pour le logement de la famille, ce qu'il coûte dans les livres face à son loyer économique
+  (`owner_rents`, loyer par mois sur une période).
+- **Archives** (sur un appareil de confiance, notées au journal des accès comme une sauvegarde) : le grand livre de
+  l'année en CSV (`journalCsv` : point-virgule, virgule décimale, répartition par logement) et l'archive complète en JSON
+  (`hestia-immeuble/1` : les écritures, lignes de relevés, factures et paiements de l'année, le reste en entier).
+- Reprise de Brique (format `brique-export/6`) : 8 évaluations (rôle et externes) et 5 périodes de loyer économique, qui
+  se suivent sans trou jusqu'à juin 2026 (à prolonger).
+
+## Claude et l'immeuble
+
+Trois outils en lecture seule (`_shared/tools-building.ts`), pour un adulte, jamais au kiosque : par le connecteur,
+seulement avec une adresse qui a le domaine *Immeuble* (créée avec la double authentification) ; par l'interphone,
+seulement depuis une session ouverte avec les deux facteurs. `immeuble` : ce qui attend (lignes à classer, factures à
+payer, ce que doit chaque logement, échéances du TAL, résultat de l'an passé) ; `immeuble_rapport` : les revenus de
+location, le bilan et l'analyse d'une année ; `immeuble_ecritures` : les écritures, par compte, période ou mots. Une
+écriture se fait dans l'app, où ses règles sont vérifiées avant de partir.

@@ -717,6 +717,8 @@ button.link { background: none; border: 0; padding: 4px 8px; margin: -4px 0; min
 .kit-bar { height: 10px; border-radius: 999px; background: var(--group); overflow: hidden; }
 .kit-bar span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
 @media (prefers-reduced-motion: reduce) { .risk-wheel path { transition: none; } }
+.tabs-scroll .seg { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; } .tabs-scroll .seg::-webkit-scrollbar { display: none; }
+.tabs-scroll .seg button { flex: 1 0 auto; }
 .risks .seg { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; } .risks .seg::-webkit-scrollbar { display: none; }
 .risks .seg button { flex: 1 0 auto; }
 /* The rating as a slider, its value spelled out while it moves */
@@ -898,3 +900,10 @@ details.card > summary { cursor: pointer; list-style: revert; }
   .books-table td:first-child { flex-basis: 100%; }
   .books-table td:not(:first-child)::before { content: attr(data-label) " "; font-size: 0.72rem; color: var(--muted); font-weight: 700; margin-right: 4px; }
 }
+/* Immeuble › Rapports: figures in columns, the totals marked by a rule */
+table.report { width: 100%; border-collapse: collapse; white-space: nowrap; }
+table.report th { text-align: right; font-weight: 700; color: var(--muted); padding: 2px 0 4px 12px; }
+table.report td { text-align: right; padding: 3px 0 3px 12px; }
+table.report td:first-child, table.report th:first-child { text-align: left; padding-left: 0; white-space: normal; }
+table.report tr.sum td { border-top: 1px solid var(--line); font-weight: 700; padding-top: 5px; }
+table.report td { font-weight: 400; }

@@ -824,6 +824,92 @@ do $$ begin
   end;
   assert (select count(*) from public.activity_log where entity_type = 'bank_transactions') = 1, 'bank lines in the journal';
 end $$;
+-- Leases (20261220200000): a tenant and a lease, the dates checked, nothing deleted for good
+insert into public.tenants (id, building_id, name, bank_pattern) values
+  ('b6000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'Locataire fictif', 'FICTIF');
+insert into public.leases (building_id, unit_id, tenant_ids, start_date, end_date, monthly_rent, kind) values
+  ('b0000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000001', '{b6000000-0000-0000-0000-000000000001}', '2025-07-01', '2026-06-30', 1000, 'initial');
+do $$ begin
+  begin
+    insert into public.leases (building_id, unit_id, start_date, end_date, monthly_rent) values
+      ('b0000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000001', '2025-07-01', '2025-06-30', 1000);
+    assert false, 'a lease ends after it starts';
+  exception when check_violation then null;
+  end;
+  begin
+    delete from public.tenants;
+    assert false, 'no hard delete of a tenant';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select count(*) from public.activity_log where entity_type = 'leases') = 1, 'leases in the journal';
+end $$;
+-- Bills, works, DPA, mortgage (20261220210000): a bill adds up; a cash bill has no entry of its own; a payment is positive
+insert into public.suppliers (id, building_id, name) values ('b7000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'Quincaillerie fictive');
+insert into public.bills (id, building_id, supplier_id, issued_on, subtotal, gst, qst, total, lines) values
+  ('b7100000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'b7000000-0000-0000-0000-000000000001', '2025-06-01', 100, 5, 9.98, 114.98,
+   '[{"description": "Vis", "quantity": 1, "unit_price": 100, "gst": true, "qst": true, "account": "5400", "allocation": "all"}]');
+insert into public.bill_payments (bill_id, paid_on, amount) values ('b7100000-0000-0000-0000-000000000001', '2025-06-10', 114.98);
+insert into public.cca_classes (building_id, code, label, rate, start_year) values ('b0000000-0000-0000-0000-000000000001', 'cl1', 'Classe 1', 0.04, 2021);
+insert into public.mortgage_rates (building_id, start_date, rate) values ('b0000000-0000-0000-0000-000000000001', '2025-01-01', 5.2);
+do $$ begin
+  begin
+    update public.bills set total = 115 where id = 'b7100000-0000-0000-0000-000000000001';
+    assert false, 'a bill adds up';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.bills set entry_id = 'b3000000-0000-0000-0000-000000000001' where id = 'b7100000-0000-0000-0000-000000000001';
+    assert false, 'a cash bill is recorded by its payments';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.bill_payments (bill_id, paid_on, amount) values ('b7100000-0000-0000-0000-000000000001', '2025-06-10', 0);
+    assert false, 'a payment is positive';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.mortgage_rates (building_id, start_date, rate) values ('b0000000-0000-0000-0000-000000000001', '2025-01-01', 5.3);
+    assert false, 'one rate per day and loan';
+  exception when unique_violation then null;
+  end;
+  assert (select count(*) from public.activity_log where entity_type = 'bills') = 1, 'bills in the journal';
+end $$;
+-- The TAL (20261220220000): a case on a unit, its parties and documents; a document's status is one of the TAL's
+insert into public.tal_cases (id, building_id, unit_id, fixation_year) values
+  ('b8000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000001', 2026);
+insert into public.tal_parties (id, case_id, role, name, tenant_id) values
+  ('b8100000-0000-0000-0000-000000000001', 'b8000000-0000-0000-0000-000000000001', 'defendeur', 'Locataire fictif', 'b6000000-0000-0000-0000-000000000001');
+insert into public.tal_documents (case_id, category, title, transmitted_on, tal_status) values
+  ('b8000000-0000-0000-0000-000000000001', 'demande', 'Demande de fixation', '2026-02-01', 'transmis');
+insert into public.tal_reminders (case_id, due_on, description) values ('b8000000-0000-0000-0000-000000000001', '2026-03-01', 'Appeler le TAL');
+do $$ begin
+  begin
+    insert into public.tal_documents (case_id, category, title, tal_status) values ('b8000000-0000-0000-0000-000000000001', 'autre', 'X', 'perdu');
+    assert false, 'a TAL status is one of the TAL''s';
+  exception when check_violation then null;
+  end;
+  begin
+    delete from public.tal_cases;
+    assert false, 'no hard delete of a case';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select count(*) from public.activity_log where entity_type = 'tal_documents') = 1, 'TAL documents in the journal';
+end $$;
+-- The analysis (20261220230000): a value is positive; an economic rent ends after it starts
+insert into public.property_valuations (building_id, kind, valued_on, value) values ('b0000000-0000-0000-0000-000000000001', 'municipale', '2025-01-01', 500000);
+insert into public.owner_rents (building_id, unit_id, start_date, monthly_rent) values ('b0000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000002', '2025-01-01', 1500);
+do $$ begin
+  begin
+    insert into public.property_valuations (building_id, kind, valued_on, value) values ('b0000000-0000-0000-0000-000000000001', 'externe', '2025-01-01', 0);
+    assert false, 'a value is positive';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.owner_rents (building_id, unit_id, start_date, end_date, monthly_rent) values ('b0000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000002', '2025-01-01', '2024-12-31', 1);
+    assert false, 'an economic rent ends after it starts';
+  exception when check_violation then null;
+  end;
+end $$;
 -- Closing 2025: its entries no longer move; nothing goes in; reopening is allowed
 insert into public.fiscal_periods (id, start_date, end_date, closed_at) values ('b4000000-0000-0000-0000-000000002025', '2025-01-01', '2025-12-31', now());
 do $$ begin
@@ -863,6 +949,11 @@ select set_config('request.jwt.claims', '{"aal": "aal1"}', false);
 do $$ begin
   assert (select count(*) from public.journal_entries) = 0 and (select count(*) from public.ledger_lines) = 0, 'no books without two factors';
   assert (select count(*) from public.bank_transactions) = 0 and (select count(*) from public.bank_rules) = 0, 'nor the bank';
+  assert (select count(*) from public.tenants) = 0 and (select count(*) from public.leases) = 0, 'nor the tenants';
+  assert not exists (select 1 from public.activity_log where entity_type = 'tenants'), 'nor their journal lines';
+  assert (select count(*) from public.bills) = 0 and (select count(*) from public.suppliers) = 0 and (select count(*) from public.mortgage_rates) = 0, 'nor the bills';
+  assert (select count(*) from public.tal_cases) = 0 and (select count(*) from public.tal_documents) = 0, 'nor the TAL';
+  assert (select count(*) from public.property_valuations) = 0 and (select count(*) from public.owner_rents) = 0, 'nor the analysis';
   assert not exists (select 1 from public.activity_log where entity_type = 'bank_transactions'), 'nor its journal lines';
   assert not exists (select 1 from public.activity_log where entity_type = 'journal_entries'), 'nor their journal';
 end $$;

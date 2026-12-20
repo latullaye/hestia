@@ -5,7 +5,12 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Empty, Field, Segmented, SyncPill, confirmDialog, toast } from "../components/ui";
 import { BankView, JournalView } from "./Bank";
-import { type BriqueExport, type References, compareYears, importExport, money, readExport, refusals, useTwoFactors } from "../lib/building";
+import { BillsView } from "./Bills";
+import { LeasesView } from "./Leases";
+import { ReportsView } from "./Reports";
+import { TalView } from "./Tal";
+import { WorksView } from "./Works";
+import { type BriqueExport, type References, compareYears, MORE, importExport, money, readExport, refusals, useTwoFactors } from "../lib/building";
 import { plural } from "../lib/domain";
 import { useSyncStatus, useTable } from "../lib/hooks";
 import { useLogAccess } from "../lib/log-access";
@@ -13,7 +18,7 @@ import { useSession } from "../lib/session";
 
 export function Building() {
   const { isAdult } = useSession(), twoFactors = useTwoFactors();
-  const tab = (useParams().tab ?? "apercu") as "apercu" | "banque" | "journal", navigate = useNavigate();
+  const tab = (useParams().tab ?? "apercu") as "apercu" | "baux" | "factures" | "travaux" | "tal" | "rapports" | "banque" | "journal", navigate = useNavigate();
   useLogAccess("immeuble", tab === "apercu" ? null : tab);
   const buildings = [...useTable("buildings")].sort((a, b) => a.name.localeCompare(b.name));
   if (!isAdult) return <div className="page"><Empty>Réservé aux adultes.</Empty></div>;
@@ -29,9 +34,12 @@ export function Building() {
         </div>
       ) : twoFactors === null ? null : buildings.length ? (
         <>
-          <Segmented value={tab} onChange={(t) => navigate(t === "apercu" ? "/immeuble" : `/immeuble/${t}`)}
-            options={[{ value: "apercu", label: "Aperçu" }, { value: "banque", label: "Banque" }, { value: "journal", label: "Journal" }]} />
-          {buildings.map((b) => tab === "banque" ? <BankView key={b.id} buildingId={b.id} /> : tab === "journal" ? <JournalView key={b.id} buildingId={b.id} /> : <Overview key={b.id} id={b.id} />)}
+          <div className="tabs-scroll"><Segmented value={tab} onChange={(t) => navigate(t === "apercu" ? "/immeuble" : `/immeuble/${t}`)}
+            options={[{ value: "apercu", label: "Aperçu" }, { value: "baux", label: "Baux" }, { value: "factures", label: "Factures" }, { value: "travaux", label: "Travaux" }, { value: "tal", label: "TAL" }, { value: "rapports", label: "Rapports" },
+              { value: "banque", label: "Banque" }, { value: "journal", label: "Journal" }]} /></div>
+          {buildings.map((b) => tab === "baux" ? <LeasesView key={b.id} buildingId={b.id} /> : tab === "factures" ? <BillsView key={b.id} buildingId={b.id} />
+            : tab === "travaux" ? <WorksView key={b.id} buildingId={b.id} /> : tab === "tal" ? <TalView key={b.id} buildingId={b.id} /> : tab === "rapports" ? <ReportsView key={b.id} buildingId={b.id} /> : tab === "banque" ? <BankView key={b.id} buildingId={b.id} />
+            : tab === "journal" ? <JournalView key={b.id} buildingId={b.id} /> : <Overview key={b.id} id={b.id} />)}
         </>
       ) : (
         <ImportCard />
@@ -146,6 +154,7 @@ function ImportCard({ again }: { again?: boolean }) {
         { label: "Logements", to: String(data.units.length) }, { label: "Comptes", to: String(data.accounts.length) },
         { label: "Écritures", to: `${data.entries.length}, du ${dates[0]} au ${dates[dates.length - 1]}` },
         ...(data.bank_transactions ? [{ label: "Lignes de relevés", to: String(data.bank_transactions.length) }, { label: "Règles", to: String(data.bank_rules?.length ?? 0) }] : []),
+        ...MORE.filter(([t]) => data[t]?.length).map(([t, label]) => ({ label, to: String(data[t]!.length) })),
       ],
       note: again ? "Les écritures déjà reprises reprennent la version de Brique : une correction faite depuis dans Hestia serait remplacée." : undefined,
     });
@@ -171,7 +180,8 @@ function ImportCard({ again }: { again?: boolean }) {
       {data && (
         <>
           <span className="small">{plural(data.units.length, "logement")} · {plural(data.accounts.length, "compte")} · {plural(data.entries.length, "écriture")}
-            {data.bank_transactions ? ` · ${plural(data.bank_transactions.length, "ligne de relevé", "lignes de relevés")} · ${plural(data.bank_rules?.length ?? 0, "règle")}` : ""} · exporté le {data.exported_at.slice(0, 10)}</span>
+            {data.bank_transactions ? ` · ${plural(data.bank_transactions.length, "ligne de relevé", "lignes de relevés")} · ${plural(data.bank_rules?.length ?? 0, "règle")}` : ""}
+            {MORE.filter(([t]) => data[t]?.length).map(([t, label]) => ` · ${label.toLowerCase()} : ${data[t]!.length}`).join("")} · exporté le {data.exported_at.slice(0, 10)}</span>
           {!!data.anomalies.length && <span className="small muted">{plural(data.anomalies.length, "point")} à revoir, signalé{data.anomalies.length > 1 ? "s" : ""} par l'export : {data.anomalies.map((a) => a.detail).join(" ")}</span>}
           {!!gone && <span className="small muted">{plural(gone, "écriture reprise", "écritures reprises")} plus tôt ne {gone > 1 ? "sont" : "est"} plus dans ce fichier : elle{gone > 1 ? "s restent" : " reste"} dans Hestia.</span>}
           {refused.length > 0 ? (
