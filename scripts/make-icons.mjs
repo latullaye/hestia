@@ -23,7 +23,7 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const lucide = require("lucide-react");
 const NOTIFY = {
   approval: "Hourglass", approved: "CircleCheck", declined: "CircleX", event: "CalendarClock", chores: "ListChecks",
-  digest: "Sun", comment: "MessageCircle", arrival: "House", stay: "Luggage", gift: "Gift",
+  digest: "Sun", comment: "MessageCircle", arrival: "House", stay: "Luggage", gift: "Gift", episode: "Clapperboard",
 };
 for (const [name, icon] of Object.entries(NOTIFY)) {
   const shape = (color, width) => `<g fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${
