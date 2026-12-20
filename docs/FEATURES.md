@@ -12,21 +12,29 @@ Ce que fait chaque partie, et les règles qui ne se voient pas à l'écran. À t
 - **Double authentification** (Réglages › Sécurité, adultes) : une application d'authentification (code à six chiffres).
   Une fois activée, le mot de passe seul n'ouvre plus rien : l'app demande le code après le mot de passe, et la base
   traite une session sans le code comme un inconnu (`private.mfa_ok`), y compris par l'interphone. Les autres appareils
-  déjà connectés demandent le code dans l'heure. La comptabilité de l'immeuble (à venir) l'exigera (`private.is_adult_2fa`).
+  déjà connectés demandent le code dans l'heure. La comptabilité de l'immeuble l'exige (`private.is_adult_2fa`).
   Pour l'activer sur le téléphone même : « Ouvrir dans l'application » (lien `otpauth://`, l'application ajoute le compte
   seule) ou « Copier la clé », à coller dans l'application (la clé s'affiche aussi par groupes de quatre, sélectionnable
   d'un toucher).
 - **Journal des accès** (Réglages › Sécurité, Plus, ou `#/acces` ; adultes) : qui a consulté quoi, quand et depuis quel
   appareil, pour repérer un comportement étrange. On y voit les **connexions** (appareil, adresse IP, puis le code de la
   double authentification), les **écrans sensibles** ouverts (Risques, Cadeaux, Mes trajets, le journal des accès
-  lui-même, plus tard l'Immeuble ; une ligne par quart d'heure et par écran), chaque **outil de Claude** utilisé par le
+  lui-même, l'Immeuble ; une ligne par quart d'heure et par écran), chaque **sauvegarde** téléchargée, chaque **outil de Claude** utilisé par le
   connecteur ou l'interphone (avec le nom de l'adresse du connecteur), les adresses de connecteur **refusées**, et la
   **sécurité** (double authentification activée ou désactivée, adresse de connecteur créée ou révoquée). Sont marqués :
   un nouvel appareil pour la personne, une connexion entre minuit et 5 h, un refus, la double authentification
-  désactivée ; le filtre « À vérifier » ne garde qu'eux. 30 jours, 90 sur demande. Tout est écrit par le serveur
+  désactivée, une sauvegarde ; le filtre « À vérifier » ne garde qu'eux. 30 jours, 90 sur demande. Tout est écrit par le serveur
   (`private.access_log`) : déclencheurs sur les tables de Supabase Auth, `runTool`, `public.log_access` (l'app nomme
   l'écran, le serveur note qui, quand et l'appareil). Les mots de passe erronés ne sont pas notés (Supabase ne les garde
   pas en base). Texte : `src/lib/access.ts`, testé dans `tests/access.test.ts`.
+- **Sauvegarde chiffrée** (Réglages › Sécurité, adultes) : le plan gratuit de Supabase ne garde aucune sauvegarde ; celle-ci
+  est celle de la famille. Toutes les tables que l'adulte peut lire (la comptabilité seulement avec la double
+  authentification), relues sur le serveur, compressées puis chiffrées (AES-GCM 256, clé tirée de la phrase de passe par
+  PBKDF2-SHA256, 600 000 tours) et téléchargées dans un fichier `.hestia`. Sans la phrase de passe, illisible. Pour
+  l'ouvrir sur un ordinateur : `node scripts/backup-open.mjs <fichier> <sortie.json>` (Node 18+, rien à installer). La
+  carte dit la date de la dernière sauvegarde depuis l'appareil et en demande une nouvelle après un mois. Pas dedans : ce
+  que le serveur garde pour lui (adresses de Claude, journal des accès, comptes) ; le schéma est dans le dépôt.
+  `_shared/backup.ts`, `src/lib/backup.ts`, testés dans `tests/backup.test.ts`.
 
 ## Calendrier
 

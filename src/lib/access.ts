@@ -21,7 +21,7 @@ export const groupOf = (kind: string): AccessKind => GROUP_OF[kind] ?? "security
 
 const AREA: Record<string, string> = {
   risques: "les risques", cadeaux: "les cadeaux", trajets: "ses trajets", immeuble: "la comptabilité de l'immeuble",
-  acces: "le journal des accès", journal: "le journal", adultes: "un outil des adultes",
+  acces: "le journal des accès", journal: "le journal", sauvegarde: "une sauvegarde", adultes: "un outil des adultes",
 };
 const VIA: Record<string, string> = { app: "dans l'app", kiosk: "au kiosque", mcp: "avec Claude", intercom: "par l'interphone" };
 
@@ -58,13 +58,14 @@ export function describeAccess(rows: AccessRow[], member: (id: string) => string
     if (!r.ok || r.kind === "refused") flags.push("refusé");
     if (isNew.has(r.id)) flags.push("nouvel appareil");
     if (hour < 5 && r.kind !== "refused") flags.push("la nuit");
-    if (r.kind === "factor_off") flags.push("sécurité");
+    if (r.kind === "factor_off" || r.area === "sauvegarde") flags.push("sécurité"); // a copy of everything left the server
     const [tool, label] = (r.what ?? "").split(" · ");
     const text = (() => {
       switch (r.kind) {
         case "signin": return r.via === "kiosk" ? "a ouvert une session au kiosque" : "a ouvert une session avec son mot de passe";
         case "second_factor": return "a donné le code de son application d'authentification";
-        case "view": return `a ouvert ${area ?? "un écran"}${r.what ? ` (${r.what})` : ""}`;
+        case "view": if (r.area === "sauvegarde") return "a téléchargé une sauvegarde chiffrée de toutes les données";
+          return `a ouvert ${area ?? "un écran"}${r.what ? ` (${r.what})` : ""}`;
         case "tool": return `a utilisé l'outil « ${tool} » ${VIA[r.via] ?? r.via}${r.ok ? "" : " (en erreur)"}`;
         case "refused": return "a essayé une adresse de connecteur Claude inconnue, expirée ou révoquée";
         case "factor_on": return "a activé la double authentification";

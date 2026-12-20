@@ -36,7 +36,7 @@ document dit ce qui existe, les règles, et ce qui vient.
 |---|---|---|
 | 0 | Sécurité : double authentification, jetons Claude par domaine | Fait |
 | 1 | Fondations : immeubles, logements, plan comptable, écritures, exercices, rapports de base (`_shared/ledger.ts`) | Fait |
-| 2 | Reprise des données de l'ancienne app (script local, rien dans le dépôt), contrôles au cent près, sauvegarde chiffrée | Reprise et contrôles faits ; sauvegarde à venir |
+| 2 | Reprise des données de l'ancienne app (script local, rien dans le dépôt), contrôles au cent près, sauvegarde chiffrée | Fait (sauvegarde : Réglages › Sécurité) |
 | 3 | Banque : import des relevés (CSV, PDF) dans le navigateur, règles de catégorisation, grand livre | À venir |
 | 4 | Gestion locative : locataires, baux, loyers, rapprochement des virements | À venir |
 | 5 | Fournisseurs, factures (TPS/TVQ), travaux et DPA, hypothèque | À venir |
