@@ -78,6 +78,18 @@ export function awaited<T extends SeasonLike>(seasons: T[], today?: string): T |
 // The next season to watch: the first one out and not seen
 export const nextSeason = <T extends SeasonLike>(seasons: T[], today?: string): T | undefined => aired(seasons, today).find((s) => !s.seen_at);
 
+// What came out since the last look (TMDB's last episode, before and now), said for a notification; null: nothing new.
+// Never on the first look (nothing to compare with). A streaming service may put a whole season out at once.
+type Episode = { season: number; episode: number; name?: string | null; air_date?: string | null };
+export function newEpisodes(before: Episode | null | undefined, now: Episode | null | undefined): string | null {
+  if (!before || !now) return null;
+  if (now.season < before.season || (now.season === before.season && now.episode <= before.episode)) return null;
+  const from = now.season === before.season ? before.episode + 1 : 1;
+  return from >= now.episode
+    ? `Saison ${now.season}, épisode ${now.episode}${now.name && !/^(épisode|episode) \d+$/i.test(now.name) ? ` : ${now.name}` : ""}`
+    : `Saison ${now.season}, épisodes ${from} à ${now.episode}`;
+}
+
 // Where to say it was seen: Letterboxd knows films only, and finds them by their TMDB number
 export const letterboxdUrl = (item: { kind: string; tmdb_id?: number | null; title: string }) =>
   item.kind === "movie" ? (item.tmdb_id ? `https://letterboxd.com/tmdb/${item.tmdb_id}/` : `https://letterboxd.com/search/films/${encodeURIComponent(item.title)}/`) : null;

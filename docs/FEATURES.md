@@ -220,6 +220,10 @@ fiches : `_shared/tmdb.ts`, serveur : la fonction `watch`.
   la date de sortie, puis passe *En cours* le matin où la saison sort. Une série dont aucune saison n'est sortie y est aussi.
 - **Vu** : à deux, une seule fois (`watched_on`). Sur le téléphone, marquer un film vu **ouvre sa page Letterboxd** pour le
   noter (Letterboxd n'a pas d'API d'écriture : c'est la page du film, par son numéro TMDB). Pas au kiosque.
+- **Nouvel épisode** : pour une série suivie (*À voir*, *En cours*, ou vue avec une saison à venir marquée à voir), quand
+  TMDB annonce un épisode de plus à la vérification du matin, toute la famille qui a un compte reçoit une notification
+  (« Nouvel épisode : The Pitt · Saison 2, épisode 5 : … · Sur Crave » ; une saison sortie d'un coup : « épisodes 1 à 10 »).
+  Elle arrive vers 7 h (fin des heures calmes). Chacun peut la couper (Réglages › Mes notifications).
 - **Letterboxd** : chaque adulte peut relier son compte (son nom d'utilisateur, au bas de l'écran ; profil public).
   Letterboxd n'a pas d'API ouverte : le serveur lit le **journal** du profil (flux RSS) et sa **liste à voir** (pages
   publiques), toutes les deux heures (`hestia-letterboxd`) et à l'ouverture de l'écran (au plus tous les quarts d'heure),
@@ -356,6 +360,7 @@ dans [RISKS.md](RISKS.md). Rien n'en paraît au kiosque ni dans les notification
 | Rappel du soir | Qui a encore des tâches |
 | Avant un événement | Les adultes concernés ou accompagnateurs |
 | Quelqu'un rentre, une absence proposée ou changée | Les autres adultes |
+| Nouvel épisode d'une série suivie (à voir, en cours, ou une saison à venir marquée à voir) | Toute la famille qui a un compte |
 
 ### Boutons des notifications
 
@@ -378,7 +383,7 @@ courte confirme (« Fait : Vaisselle, Litière »). Code : `supabase/functions/_
 **Réglages › Mes notifications**, pour chaque adulte et pour tous ses appareils (`src/components/NotifyPrefs.tsx`) :
 
 - un interrupteur par sujet : demandes d'approbation, réponses à mes demandes, rappel avant un événement, commentaires,
-  résumé du matin, nouvelle tâche pour moi, tâches du soir, quelqu'un rentre, séjours et vacances ;
+  résumé du matin, nouvelle tâche pour moi, tâches du soir, quelqu'un rentre, séjours et vacances, nouvel épisode ;
 - le délai du rappel avant un événement (15 min, 30 min, 1 h, 2 h ; par défaut celui de la maison, *La maison*) ;
 - des **heures calmes**, par défaut de 21 h à 7 h (on peut les changer, même à cheval sur minuit, ou les couper) : ce qui arrive pendant ces heures est envoyé à la
   fin (au plus 15 minutes après), sauf si on l'a déjà lu dans l'app entre-temps.

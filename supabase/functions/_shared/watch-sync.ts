@@ -4,7 +4,7 @@
 import type { Db } from "./db.ts";
 import type { Letterboxd } from "./letterboxd.ts";
 import type { Details, Kind, tmdbClient } from "./tmdb.ts";
-import { servicesOf } from "./watch.ts";
+import { newEpisodes, serviceLabel, servicesOf, titleOf } from "./watch.ts";
 
 export type Tmdb = ReturnType<typeof tmdbClient>;
 
@@ -12,10 +12,10 @@ export type Tmdb = ReturnType<typeof tmdbClient>;
 export async function applyDetails(db: Db, itemId: string, d: Details) {
   await db.exec(`update public.watch_items set title = $2, year = $3, poster_path = $4, original_title = $5, overview = $6, runtime = $7,
       genres = $8::text[], credits = $9, rating = $10, tmdb_status = $11, providers = $12::text::jsonb, services = $13::text[], checked_at = now(),
-      updated_via = 'system'
+      last_episode = $14::text::jsonb, updated_via = 'system'
     where id = $1::uuid`,
     [itemId, d.title, d.year, d.poster_path, d.original_title, d.overview, d.runtime, d.genres, d.credits, d.rating, d.tmdb_status,
-      JSON.stringify(d.providers), servicesOf(d.providers)]);
+      JSON.stringify(d.providers), servicesOf(d.providers), JSON.stringify(d.last_episode ?? null)]);
   for (const s of d.seasons)
     await db.exec(`insert into public.watch_seasons (item_id, number, name, episode_count, air_date, updated_via) values ($1::uuid, $2, $3, $4, $5::date, 'system')
       on conflict (item_id, number) do update set name = excluded.name, episode_count = excluded.episode_count, air_date = excluded.air_date, updated_via = 'system'
@@ -25,14 +25,31 @@ export async function applyDetails(db: Db, itemId: string, d: Details) {
 
 // One idea, from its TMDB number
 export async function enrich(db: Db, tmdb: Tmdb, itemId: string): Promise<boolean> {
-  const row = await db.one(`select kind, tmdb_id from public.watch_items where id = $1::uuid and deleted_at is null`, [itemId]);
+  const row = await db.one(`select kind, tmdb_id, last_episode from public.watch_items where id = $1::uuid and deleted_at is null`, [itemId]);
   if (!row?.tmdb_id) return false;
-  await applyDetails(db, itemId, await tmdb.details(row.kind as Kind, Number(row.tmdb_id)));
+  const d = await tmdb.details(row.kind as Kind, Number(row.tmdb_id));
+  await applyDetails(db, itemId, d);
+  const news = row.kind === "tv" ? newEpisodes(row.last_episode, d.last_episode) : null;
+  if (news) await tellNewEpisode(db, itemId, news);
   // A series seen whose new season is out: under way again
   await db.exec(`update public.watch_items i set status = 'en_cours', updated_via = 'system' where i.id = $1::uuid and i.kind = 'tv' and i.status = 'vu'
     and exists (select 1 from public.watch_seasons s where s.item_id = i.id and s.deleted_at is null and s.number > 0
       and s.air_date <= private.today() and s.seen_at is null)`, [itemId]);
   return true;
+}
+
+// A new episode of a series the family follows (to watch, under way, or waiting for a season marked to watch): everyone
+// with an account is told (the kitchen screen is not a person). Each one can turn it off (topic new_episode).
+async function tellNewEpisode(db: Db, itemId: string, news: string) {
+  const it = await db.one(`select i.id, i.title, i.original_title, i.services from public.watch_items i where i.id = $1::uuid and i.kind = 'tv'
+    and (i.status in ('a_voir', 'en_cours') or (i.status = 'vu' and exists (select 1 from public.watch_seasons s where s.item_id = i.id
+      and s.deleted_at is null and s.wanted_at is not null)))`, [itemId]);
+  if (!it) return;
+  const where = (it.services ?? []).length ? ` · Sur ${(it.services as string[]).map(serviceLabel).join(" et ")}` : "";
+  await db.exec(`insert into public.notifications (member_id, kind, title, body, url, data)
+    select m.id, 'new_episode', $2, $3, '#/films', jsonb_build_object('watch_item_id', $1::uuid)
+    from public.members m where m.active and m.deleted_at is null and m.role <> 'device' and m.auth_user_id is not null`,
+    [itemId, `Nouvel épisode : ${titleOf(it as never)}`, news + where]);
 }
 
 // Every morning: what is still to watch (a series even seen: a new season may come), one at a time
