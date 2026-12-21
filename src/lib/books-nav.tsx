@@ -14,6 +14,7 @@ export const BOOKS_GROUPS: { title: string | null; items: BookLink[] }[] = [
     { to: "/immeuble/balance", label: "Balance" }, { to: "/immeuble/banque", label: "Banque" }, { to: "/immeuble/hypotheque", label: "Hypothèque" }] },
   { title: "Fournisseurs", items: [{ to: "/immeuble/factures", label: "Factures et fournisseurs" }] },
   { title: "Gestion locative", items: [{ to: "/immeuble/baux", label: "Logements et baux" }, { to: "/immeuble/travaux", label: "Travaux et DPA" },
+    { to: "/immeuble/suivi-travaux", label: "Suivi des travaux" },
     { to: "/immeuble/tal", label: "TAL" }] },
   { title: "Rapports", items: [{ to: "/immeuble/rapports", label: "Rapports" }, { to: "/immeuble/configuration", label: "Configuration" }] },
 ];
@@ -34,6 +35,7 @@ export const booksPath = {
   unit: (code: string) => `/immeuble/baux${query({ logement: code })}`,
   bankLine: (id: string) => `/immeuble/banque${query({ ligne: id })}`,
   bill: (id: string) => `/immeuble/factures${query({ facture: id })}`,
+  works: (o: { projet?: string | null; annee?: number | string | null } = {}) => `/immeuble/suivi-travaux${query(o)}`,
   report: (annee: number) => `/immeuble/rapports${query({ annee })}`,
   balance: (o: { annee?: number; au?: string }) => `/immeuble/balance${query(o)}`,
   // The entry editor: a new entry, one changed (de), corrected in a closed period (corrige), copied (copie), or the

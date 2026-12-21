@@ -3,7 +3,7 @@
 import { addDays, instant, partsIn } from "@shared/time.ts";
 import { scoreAll, totals } from "@shared/risks.ts";
 import { allocate, equalShares, sharesFromWeights } from "@shared/ledger.ts";
-import { computeTotals } from "@shared/bills.ts";
+import { type BillLine, computeTotals } from "@shared/bills.ts";
 import type { Found } from "@shared/tmdb.ts";
 import type { Tables } from "./types";
 import type { Weather } from "./weather";
@@ -318,15 +318,25 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   // Bills: the balcony, paid from the statement; a plumber's bill still owed (its withdrawal waits in the bank); works and the DPA; the rates
   const supplier = (id: string, name: string, bank_pattern: string | null, default_account: string) =>
     ({ id, building_id: b, name, contact: null, phone: null, email: null, address: null, bank_pattern, default_account, has_bills: true, active: true, note: null, ...sync });
-  const suppliers = [supplier("sp-1", "Balcons inc.", "BALCONS", "5400"), supplier("sp-2", "Plomberie du quartier", "PLOMBERIE QUARTIER", "5400")];
+  const suppliers = [supplier("sp-1", "Balcons inc.", "BALCONS", "5400"), supplier("sp-2", "Plomberie du quartier", "PLOMBERIE QUARTIER", "5400"),
+    supplier("sp-3", "Fenêtres du Plateau", null, "1360"), supplier("sp-4", "Arrondissement", null, "5400")];
   const bill = (id: string, supplier_id: string, number: string, issued_on: string, description: string, unit_price: number, taxes: boolean, allocation: "all" | "rented") => {
     const lines = [{ description, quantity: 1, unit_price, gst: taxes, qst: taxes, account: "5400", allocation }];
     return { id, building_id: b, supplier_id, number, issued_on, due_on: null, project_id: null, lines, ...computeTotals(lines), mode: "cash" as const, entry_id: null, document_url: null, note: null, ...sync };
   };
-  const bills = [bill("bi-1", "sp-1", "B-2207", "2025-03-10", "Réparation du balcon", 1_250.5, false, "all"), bill("bi-2", "sp-2", "4471", "2026-12-01", "Chauffe-eau du 102", 345, true, "rented")];
+  // The windows of the 102, tracked in Suivi des travaux: the permit (a cost that comes with them, current), then the windows
+  // with the contractor's 10 % fee (capital), one line being a repair of the frame (current)
+  const works = (id: string, supplier_id: string, number: string, issued_on: string, lines: BillLine[]) =>
+    ({ id, building_id: b, supplier_id, number, issued_on, due_on: null, project_id: "cp-1", lines, ...computeTotals(lines), mode: "cash" as const, entry_id: null, document_url: null, note: null, ...sync });
+  const bills = [bill("bi-1", "sp-1", "B-2207", "2025-03-10", "Réparation du balcon", 1_250.5, false, "all"), bill("bi-2", "sp-2", "4471", "2026-12-01", "Chauffe-eau du 102", 345, true, "rented"),
+    works("bi-3", "sp-4", "P-2025-118", "2025-04-15", [{ description: "Permis de transformation", quantity: 1, unit_price: 185, gst: false, qst: false, account: "5400", allocation: "all", cost_kind: "accessoire" }]),
+    works("bi-4", "sp-3", "F-0521", "2025-05-20", [
+      { description: "Fenêtres du 102, fournies et posées", quantity: 1, unit_price: 9_600, gst: true, qst: true, account: "1360" },
+      { description: "Frais de gestion 10 %", quantity: 1, unit_price: 960, gst: true, qst: true, account: "1360", fee: true },
+      { description: "Réparation du cadre de la porte", quantity: 1, unit_price: 240, gst: true, qst: true, account: "5400", allocation: "all" }])];
   const bill_payments = [{ id: "bp-1", bill_id: "bi-1", paid_on: "2025-03-14", amount: 1_250.5, method: "eft" as const, bank_transaction_id: "bt-1", entry_id: "je-14", note: null, ...sync }];
   const capital_projects = [{ id: "cp-1", building_id: b, name: "Fenêtres du 102", contractor: null, status: "termine" as const, classification: "capital" as const, cca_class: "cl1",
-    fiscal_year: 2025, account: "1360", budget: 11_000, cost: 12_000, start_date: "2025-05-01", end_date: "2025-05-20", note: null, ...sync }];
+    fiscal_year: 2025, account: "1360", budget: 11_000, cost: null, start_date: "2025-05-01", end_date: "2025-05-20", note: null, ...sync }];
   const cca_classes = [{ id: "cc-1", building_id: b, code: "cl1", label: "Classe 1 : bâtiments (après 1987)", rate: 0.04, start_year: 2025, opening_ucc: 480_000, claims: {}, note: null, ...sync }];
   const rate = (id: string, start_date: string, prime_rate: number, discount: number) =>
     ({ id, building_id: b, loan: "PR1", start_date, prime_rate, discount, rate: Math.round((prime_rate - discount) * 1000) / 1000, payment: 2_450, frequency: "mensuel" as const, note: null, ...sync });

@@ -27,7 +27,7 @@ export function rentalYear(b: Books, year: number): RentalYear {
   const statement = incomeStatement(b.entries, b.accounts, units, { from, to, building_id: b.building_id });
   const share = rentalShare(b.units, b.building_id);
   const cca = live(b.cca).filter((c) => c.building_id === b.building_id && c.start_year <= year).map((c) => {
-    const y = ccaSchedule(c, b.projects, b.bills, year, share).find((r) => r.year === year);
+    const y = ccaSchedule(c, b.projects, b.bills, year, share, b.accounts).find((r) => r.year === year);
     return { code: c.code, label: c.label, max: y?.max ?? 0, claimed: y?.claimed ?? null };
   });
   const ccaClaimed = dollars(cca.reduce((s, c) => s + cents(c.claimed ?? 0), 0)), ccaMax = dollars(cca.reduce((s, c) => s + cents(c.max), 0));

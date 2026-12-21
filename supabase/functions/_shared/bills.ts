@@ -11,8 +11,12 @@ export const JOINT_CONTRIBUTIONS = "3220"; // paid by the owners themselves: no 
 
 export type Supplier = { id: string; building_id: string; name: string; contact: string | null; phone: string | null; email: string | null; address: string | null;
   bank_pattern: string | null; default_account: string | null; has_bills: boolean; active: boolean; note: string | null; deleted_at?: string | null };
+// A line may name its own works (project_id, else the bill's), say whether it is the work itself or a cost that comes with
+// it (cost_kind: permits, plans, an appraisal), and be the contractor's management fee (fee): the tracking of the works
+// (projectExpenses) reads them. Whether it is a capital expense or a current one is its account's kind, never stored.
+export type CostKind = "travaux" | "accessoire";
 export type BillLine = { description: string; quantity: number; unit_price: number; gst: boolean; qst: boolean; gst_rate?: number; qst_rate?: number;
-  account: string; allocation?: RuleAllocation };
+  account: string; allocation?: RuleAllocation; project_id?: string | null; cost_kind?: CostKind; fee?: boolean };
 export type Bill = {
   id: string; building_id: string; supplier_id: string; number: string | null; issued_on: string; due_on: string | null; project_id: string | null;
   lines: BillLine[]; subtotal: number; gst: number; qst: number; total: number; mode: "accrual" | "cash"; entry_id: string | null;
@@ -147,10 +151,57 @@ export function supplierFor(description: string, suppliers: Supplier[]): Supplie
 }
 
 // ---------- Works and DPA ----------
-// What a project cost: given by hand, or the total of its bills
-export function projectCost(p: CapitalProject, bills: Bill[]): number {
+// The works a line belongs to: its own, else its bill's
+export const lineProject = (bill: Pick<Bill, "project_id">, line: Pick<BillLine, "project_id">): string | null => line.project_id || bill.project_id || null;
+// A capital expense: a line booked to an asset account (the works go into the building's cost); otherwise a current one
+const isCapital = (code: string, accounts: LedgerAccount[]) => accounts.find((a) => a.code === code)?.kind === "actif";
+
+// What a project cost: given by hand, or the total of the lines that name it (all of them, or only the capital ones)
+export function projectCost(p: CapitalProject, bills: Bill[], capitalOnly?: LedgerAccount[]): number {
   if (p.cost != null) return p.cost;
-  return dollars(live(bills).filter((b) => b.project_id === p.id).reduce((s, b) => s + cents(b.total), 0));
+  let total = 0;
+  for (const b of live(bills)) for (const l of b.lines)
+    if (lineProject(b, l) === p.id && (!capitalOnly || isCapital(l.account, capitalOnly))) total += cents(computeLine(l).total);
+  return dollars(total);
+}
+
+// The tracking of the works, as the family kept it in a spreadsheet: one row per bill and works, split when the same bill
+// holds the work and a cost that comes with it, or a capital part and a current one. The amounts: before taxes (the
+// management fee apart), the fee, the taxes, the total; the rows of a bill add up to its total.
+export type ProjectExpense = {
+  key: string; bill: Bill; supplier: string; project_id: string; kind: CostKind; capital: boolean; description: string; accounts: string[];
+  ht: number; fee: number; taxes: number; total: number;
+};
+export function projectExpenses(bills: Bill[], suppliers: Pick<Supplier, "id" | "name">[], accounts: LedgerAccount[]): ProjectExpense[] {
+  const out: ProjectExpense[] = [];
+  for (const b of live(bills)) {
+    const rows = new Map<string, ProjectExpense & { words: string[] }>();
+    for (const l of b.lines) {
+      const project_id = lineProject(b, l);
+      if (!project_id) continue;
+      const kind: CostKind = l.cost_kind ?? "travaux", capital = isCapital(l.account, accounts), key = `${b.id}:${project_id}:${kind}:${capital ? "k" : "c"}`;
+      const r = rows.get(key) ?? { key, bill: b, supplier: suppliers.find((s) => s.id === b.supplier_id)?.name ?? "", project_id, kind, capital, description: "",
+        accounts: [], ht: 0, fee: 0, taxes: 0, total: 0, words: [] };
+      const c = computeLine(l);
+      if (l.fee) r.fee += cents(c.subtotal); else r.ht += cents(c.subtotal);
+      r.taxes += cents(c.gst) + cents(c.qst); r.total += cents(c.total);
+      if (!r.accounts.includes(l.account)) r.accounts.push(l.account);
+      if (!l.fee && l.description.trim() && !r.words.includes(l.description.trim())) r.words.push(l.description.trim());
+      rows.set(key, r);
+    }
+    for (const { words, ...r } of rows.values())
+      out.push({ ...r, description: words.join(" · "), ht: dollars(r.ht), fee: dollars(r.fee), taxes: dollars(r.taxes), total: dollars(r.total) });
+  }
+  return out.sort((x, y) => x.bill.issued_on.localeCompare(y.bill.issued_on) || (x.bill.number ?? "").localeCompare(y.bill.number ?? "") || x.key.localeCompare(y.key));
+}
+
+// The rows added up: in all, and the capital part and the current part
+export type ExpenseTotals = { ht: number; fee: number; taxes: number; total: number; capital: number; current: number; count: number };
+export function expenseTotals(rows: ProjectExpense[]): ExpenseTotals {
+  let ht = 0, fee = 0, taxes = 0, capital = 0, current = 0;
+  for (const r of rows) { ht += cents(r.ht); fee += cents(r.fee); taxes += cents(r.taxes); if (r.capital) capital += cents(r.total); else current += cents(r.total); }
+  return { ht: dollars(ht), fee: dollars(fee), taxes: dollars(taxes), total: dollars(capital + current), capital: dollars(capital), current: dollars(current),
+    count: new Set(rows.map((r) => r.bill.id)).size };
 }
 
 // The part of the building that is rented, as a fraction: only that part of a cost is depreciable, the units where the
@@ -169,11 +220,12 @@ export type CcaYear = { year: number; opening: number; cost: number; additions: 
 // class put in that year; the year's maximum is the rate on the opening balance plus half the additions (the half-year
 // rule). The opening balance is already the rented part (the family's figure). The claim is the family's (their tax
 // return): it lowers the balance; a year not claimed keeps it. The accelerated investment incentive, when it applies,
-// allows more in the first year: the claim written down is what counts.
-export function ccaSchedule(cls: CcaClass, projects: CapitalProject[], bills: Bill[], upTo: number, share = 1): CcaYear[] {
+// allows more in the first year: the claim written down is what counts. Given the accounts, only the capital lines of a
+// project's bills count (a permit or a temporary repair booked as an expense is already deducted).
+export function ccaSchedule(cls: CcaClass, projects: CapitalProject[], bills: Bill[], upTo: number, share = 1, accounts?: LedgerAccount[]): CcaYear[] {
   const costs = new Map<number, number>();
   for (const p of live(projects)) if (p.classification === "capital" && p.status !== "annule" && p.cca_class === cls.code && p.fiscal_year)
-    costs.set(p.fiscal_year, (costs.get(p.fiscal_year) ?? 0) + cents(projectCost(p, bills)));
+    costs.set(p.fiscal_year, (costs.get(p.fiscal_year) ?? 0) + cents(projectCost(p, bills, accounts)));
   const out: CcaYear[] = [];
   let opening = cents(cls.opening_ucc);
   for (let y = cls.start_year; y <= upTo; y++) {

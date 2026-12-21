@@ -1,7 +1,7 @@
 // Suppliers' bills, their payments, the DPA and the mortgage rates (a fictional building).
 import { describe, expect, it } from "vitest";
 import { type Bill, type BillPayment, type CapitalProject, type CcaClass, type MortgageRate, type Supplier, billEntry, billState, ccaSchedule, rentalShare, computeLine,
-  computeTotals, mortgageYears, paymentEntry, projectCost, rateOn, supplierFor } from "../supabase/functions/_shared/bills.ts";
+  computeTotals, expenseTotals, mortgageYears, paymentEntry, projectCost, projectExpenses, rateOn, supplierFor } from "../supabase/functions/_shared/bills.ts";
 import { type BuildingUnit, type JournalEntry, type LedgerAccount, checkEntry } from "../supabase/functions/_shared/ledger.ts";
 
 const acc = (code: string, kind: LedgerAccount["kind"], allocatable = false): LedgerAccount => ({ id: `a${code}`, code, name: code, kind, parent_id: null, allocatable, active: true });
@@ -129,5 +129,43 @@ describe("the mortgage in the books", () => {
       e("2025-02-01", [{ account_id: "a2300", debit: 150, credit: 0 }, { account_id: "a5100", debit: 15.5, credit: 0 }, { account_id: "a1110", debit: 0, credit: 165.5 }])];
     expect(mortgageYears(entries, books, "b")).toEqual([
       { year: 2024, interest: 20, repaid: 100, borrowed: 1000, balance: 900 }, { year: 2025, interest: 15.5, repaid: 150, borrowed: 0, balance: 750 }]);
+  });
+});
+
+describe("tracking of the works", () => {
+  const project = (id: string, extra: Partial<CapitalProject> = {}): CapitalProject =>
+    ({ id, building_id: "b", name: id, contractor: null, status: "en_cours", classification: "capital", cca_class: "cl1", fiscal_year: 2025, account: "1310",
+      budget: null, cost: null, start_date: null, end_date: null, note: null, ...extra });
+  // The contractor's bill: the work (capital) with its 10 % fee and the taxes, and a temporary repair (current) for other works
+  const works = bill({ id: "f2", number: "024-231", project_id: "balcons", lines: [
+    { description: "Réfection des balcons", quantity: 1, unit_price: 1000, gst: true, qst: true, account: "1310" },
+    { description: "Frais de gestion 10 %", quantity: 1, unit_price: 100, gst: true, qst: true, account: "1310", fee: true },
+    { description: "Réparation temporaire", quantity: 1, unit_price: 50, gst: false, qst: false, account: "5200", project_id: "fondations", allocation: "all" },
+  ] });
+  // A permit, a cost that comes with the works, booked as an expense
+  const permit = bill({ id: "f3", number: "P-1", issued_on: "2025-02-01", lines: [
+    { description: "Permis", quantity: 1, unit_price: 300, gst: false, qst: false, account: "5300", project_id: "balcons", cost_kind: "accessoire" }] });
+  const other = bill({ id: "f4" }); // no works: left out
+
+  it("gives one row per bill and works, split by kind and by capital or current, adding up to the bill", () => {
+    const rows = projectExpenses([works, permit, other, bill({ id: "f5", project_id: "balcons", deleted_at: "2025-05-01" })], [supplier], accounts);
+    expect(rows.map((r) => [r.bill.id, r.project_id, r.kind, r.capital, r.description, r.ht, r.fee, r.taxes, r.total])).toEqual([
+      ["f3", "balcons", "accessoire", false, "Permis", 300, 0, 0, 300],
+      ["f2", "balcons", "travaux", true, "Réfection des balcons", 1000, 100, 164.73, 1264.73],
+      ["f2", "fondations", "travaux", false, "Réparation temporaire", 50, 0, 0, 50],
+    ]);
+    expect(rows[0].supplier).toBe("Plomberie Fictive");
+    expect(rows.filter((r) => r.bill.id === "f2").reduce((s, r) => s + r.total, 0)).toBeCloseTo(works.total, 2);
+    expect(expenseTotals(rows)).toEqual({ ht: 1350, fee: 100, taxes: 164.73, total: 1614.73, capital: 1264.73, current: 350, count: 2 });
+  });
+  it("counts a project's lines, and only its capital lines in the DPA", () => {
+    const balcons = project("balcons"), bills = [works, permit];
+    expect(projectCost(balcons, bills)).toBe(1564.73);
+    expect(projectCost(balcons, bills, accounts)).toBe(1264.73);
+    expect(projectCost(project("fondations"), bills)).toBe(50);
+    expect(projectCost(project("balcons", { cost: 2000 }), bills, accounts)).toBe(2000); // given by hand
+    const cls: CcaClass = { id: "c1", building_id: "b", code: "cl1", label: "Classe 1", rate: 0.04, start_year: 2025, opening_ucc: 0, claims: {}, note: null };
+    expect(ccaSchedule(cls, [balcons], bills, 2025, 1, accounts)[0].cost).toBe(1264.73);
+    expect(ccaSchedule(cls, [balcons], bills, 2025)[0].cost).toBe(1564.73);
   });
 });

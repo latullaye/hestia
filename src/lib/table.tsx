@@ -77,7 +77,7 @@ export function SortHead<T>({ cols, t, extra = 0 }: { cols: Col<T>[]; t: ReturnT
         </th>
       ))}{Array.from({ length: extra }, (_, i) => <th key={`x${i}`} />)}</tr>
       <tr className="filter-row">{cols.map((c) => (
-        <th key={c.key} className={c.className}>{!c.nofilter && <input className="input compact" aria-label={`Filtrer : ${c.label}`} value={t.filters[c.key]}
+        <th key={c.key} className={c.className}>{!c.nofilter && <input className="input compact" size={1} aria-label={`Filtrer : ${c.label}`} value={t.filters[c.key]}
           placeholder={c.kind === "number" ? ">100, 50:80" : c.kind === "date" ? "2025-07" : "Filtrer"} onChange={(e) => t.filter(c.key, e.target.value)} />}</th>
       ))}{Array.from({ length: extra }, (_, i) => <th key={`x${i}`} />)}</tr>
     </thead>

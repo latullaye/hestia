@@ -5,7 +5,8 @@ import { AccountPicker } from "../components/AccountPicker";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { type Bill, type BillLine, type BillPayment, type PaymentMethod, type Supplier, billEntry, billState, computeLine, computeTotals, paymentEntry } from "@shared/bills.ts";
+import { type Bill, type BillLine, type BillPayment, type CostKind, type PaymentMethod, type Supplier, billEntry, billState, computeLine, computeTotals, lineProject,
+  paymentEntry } from "@shared/bills.ts";
 import type { RuleAllocation } from "@shared/bank.ts";
 import { checkEntry, type JournalEntry } from "@shared/ledger.ts";
 import { AllocationPicker } from "../components/AllocationPicker";
@@ -29,7 +30,7 @@ export function useBills(buildingId: string) {
   const transactions = useTable("bank_transactions"), keys = useTable("allocation_keys");
   return { buildingId, suppliers, bills, payments, projects, accounts, units, periods, entries, banks, transactions, keys };
 }
-type Books = ReturnType<typeof useBills>;
+export type Books = ReturnType<typeof useBills>;
 const check = (b: Books, e: Omit<JournalEntry, "id">, before?: JournalEntry) =>
   checkEntry(e, { accounts: new Map(b.accounts.map((a) => [a.id, a])), units: b.units, periods: b.periods }, before);
 
@@ -97,10 +98,10 @@ export function BillsView({ buildingId }: { buildingId: string }) {
   );
 }
 
-const blank = (building_id: string, today: string): Partial<Bill> => ({ building_id, issued_on: today, mode: "cash", lines: [], project_id: null });
+export const blank = (building_id: string, today: string, project_id: string | null = null): Partial<Bill> => ({ building_id, issued_on: today, mode: "cash", lines: [], project_id });
 const newLine = (account = ""): BillLine => ({ description: "", quantity: 1, unit_price: 0, gst: true, qst: true, account, allocation: "all" });
 
-function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b: Books; today: string; onClose: () => void }) {
+export function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b: Books; today: string; onClose: () => void }) {
   const [f, setF] = useState<Partial<Bill>>(() => ({ ...bill, lines: bill.lines?.length ? bill.lines.map((l) => ({ ...l })) : [newLine(b.suppliers.find((s) => s.id === bill.supplier_id)?.default_account ?? "")] }));
   const lines = f.lines!, totals = computeTotals(lines), supplier = b.suppliers.find((s) => s.id === f.supplier_id);
   const payments = b.payments.filter((p) => p.bill_id === f.id).sort((x, y) => x.paid_on.localeCompare(y.paid_on));
@@ -120,7 +121,8 @@ function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b: Books;
     const id = f.id ?? crypto.randomUUID();
     const clean = { ...f, id, ...totals, number: f.number?.trim() || null, due_on: f.due_on || null, note: f.note?.trim() || null, document_url: f.document_url?.trim() || null,
       lines: lines.map((l) => ({ ...l, description: l.description.trim(), quantity: Number(l.quantity) || 0, unit_price: Number(l.unit_price) || 0,
-        allocation: b.accounts.find((a) => a.code === l.account)?.allocatable ? l.allocation ?? "all" : undefined })) } as Bill;
+        allocation: b.accounts.find((a) => a.code === l.account)?.allocatable ? l.allocation ?? "all" : undefined,
+        project_id: l.project_id || undefined, cost_kind: l.cost_kind === "accessoire" ? "accessoire" : undefined, fee: l.fee || undefined })) } as Bill;
     let entry_id = f.entry_id ?? null;
     if (clean.mode === "accrual") {
       const e = billEntry(clean, supplier, ctx);
@@ -174,6 +176,18 @@ function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b: Books;
               <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={l.qst} onChange={(e) => setLine(i, { qst: e.target.checked })} />TVQ</label>
             </div>
             <Field label="Compte"><AccountPicker accounts={choices} value={l.account} onChange={(v) => setLine(i, { account: v })} /></Field>
+            {b.projects.length > 0 && <div className="row wrap" style={{ gap: 8 }}>
+              <Field label="Travaux de la ligne"><select className="input" value={l.project_id ?? ""} onChange={(e) => setLine(i, { project_id: e.target.value || undefined })}>
+                <option value="">{f.project_id ? `Ceux de la facture (${b.projects.find((p) => p.id === f.project_id)?.name ?? "?"})` : "Aucun"}</option>
+                {b.projects.filter((p) => p.id !== f.project_id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+              {lineProject(f as Bill, l) && <>
+                <Field label="Nature"><select className="input" value={l.cost_kind ?? "travaux"} onChange={(e) => setLine(i, { cost_kind: e.target.value as CostKind })}>
+                  <option value="travaux">Travaux</option><option value="accessoire">Coût accessoire (permis, plans, évaluation)</option></select></Field>
+                <label className="row" style={{ gap: 6, alignSelf: "flex-end", minHeight: 44 }}><input type="checkbox" checked={!!l.fee} onChange={(e) => setLine(i, { fee: e.target.checked })} />Frais de gestion</label>
+              </>}
+            </div>}
+            {lineProject(f as Bill, l) && acc && <span className="small muted">{acc.kind === "actif" ? "Dépense en capital (compte d'actif) : elle s'ajoute au coût de l'immeuble."
+              : "Dépense courante : elle se déduit des revenus de l'année."} Le compte en décide.</span>}
             {acc?.allocatable && <AllocationPicker value={l.allocation ?? "all"} onChange={(s) => setLine(i, { allocation: s as RuleAllocation })} units={b.units} keys={b.keys}
               buildingId={b.buildingId} amount={c.total} noAmounts />}
             <span className="small muted num">{money(c.subtotal)}{c.gst ? ` + TPS ${money(c.gst)}` : ""}{c.qst ? ` + TVQ ${money(c.qst)}` : ""} = {money(c.total)}</span>

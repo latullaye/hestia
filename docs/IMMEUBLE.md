@@ -147,7 +147,14 @@ Le fichier contient toute la comptabilité : il reste sur un appareil de confian
     paiement (`bank_transaction_id`, `entry_id`). Annuler le classement retire le paiement.
   - État : à payer, payée en partie, payée, payée en trop (`billState`), jamais stocké.
 - **Travaux** (`capital_projects`) : réparation (une dépense), amélioration, immobilisation (DPA, avec sa catégorie et
-  son année de mise en service). Leur coût : celui donné, sinon le total des factures liées (`projectCost`).
+  son année de mise en service). Leur coût : celui donné, sinon le total des lignes de factures qui les nomment
+  (`projectCost`). Une ligne de facture nomme ses travaux (`project_id`, sinon ceux de la facture), sa nature
+  (`cost_kind` : `travaux`, ou `accessoire` pour un permis, des plans, une évaluation) et dit si elle est les frais de
+  gestion de l'entrepreneur (`fee`) ; rien de cela ne change l'écriture. **Capital ou courant** n'est pas stocké : c'est
+  le genre du compte de la ligne (actif = dépense en capital, sinon courante). Le **suivi des travaux**
+  (`projectExpenses`, `expenseTotals`) en fait une ligne par facture, travaux, nature et classification, dont les
+  montants (avant taxes, frais, taxes, total) refont le total de la facture. La DPA ne prend que les lignes en capital
+  d'un projet « immobilisation » (une réparation temporaire passée en dépense est déjà déduite).
 - **DPA** (`cca_classes`) : une ligne par catégorie (1 : 4 %, 3 : 5 %, 6 : 10 %, 8 : 20 %, 10 : 30 %, 17 : 8 %), la
   FNACC de départ et la DPA demandée chaque année (`claims`, la déclaration de la famille). Le tableau
   (`ccaSchedule`) : FNACC au début, ajouts (la part louée des travaux « immobilisation » de la catégorie, mis en service
