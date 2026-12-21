@@ -357,7 +357,7 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   `src/lib/building-plan.ts`).
 - **Le menu de l'immeuble** (barre latérale sur ordinateur) en sections, comme dans Brique : Comptabilité (Journal, Grand
   livre, Balance, Banque, Hypothèque), Fournisseurs (Factures et fournisseurs), Gestion locative (Logements et baux,
-  Travaux et DPA, TAL), Rapports (Rapports, Configuration).
+  Travaux et DPA, Suivi des travaux, TAL), Rapports (Rapports, Configuration).
 - **Chercher un compte en tapant** : partout où l'on choisit un compte (banque, règles, saisie, factures, fournisseurs,
   travaux, filtres du journal et du grand livre), on tape un bout de numéro ou de nom (« 54 », « assur ») ; tous les mots
   doivent s'y trouver, les accents ne comptent pas, un numéro qui commence par ce qu'on tape vient en premier. Flèches,
@@ -398,6 +398,15 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
 - **Travaux et DPA** (Immeuble › Travaux et DPA) : les travaux (réparation, amélioration, immobilisation), leur coût
   (donné, ou le total de leurs factures) ; la DPA par catégorie, année par année (FNACC, ajouts pour la seule part louée, maximum avec la règle de
   la demi-année, la DPA demandée, inscrite à la main).
+- **Suivi des travaux** (Immeuble › Suivi des travaux, `#/immeuble/suivi-travaux?projet=…&annee=…&classe=capital`) : toutes
+  les factures des travaux, comme le chiffrier de la famille : facture, date, fournisseur, description, travaux,
+  classification (dépense en capital ou courante, et coût accessoire), avant taxes, frais de gestion, taxes, montant ;
+  colonnes triables et filtrables, totaux avec la part en capital et la part courante. En tête, un tableau par travaux
+  (capital, courant, total, nombre de factures) : un clic sur un nom filtre le détail. Une ligne par facture et par
+  travaux (une facture qui mêle des travaux en capital et une réparation courante donne deux lignes). Dans une facture,
+  chaque ligne peut nommer ses propres travaux, être un coût accessoire (permis, plans, évaluation) ou les frais de
+  gestion de l'entrepreneur ; le compte de la ligne décide capital (compte d'actif) ou courant. Les colonnes vides (frais,
+  taxes) se cachent (`projectExpenses`, `_shared/bills.ts`, `tests/bills.test.ts`).
 - **Hypothèque** (Immeuble › Hypothèque, `#/immeuble/hypotheque`) : le solde et le taux en vigueur de chaque prêt ; par
   année, les intérêts, le capital remboursé et le solde lus dans les livres, à côté des mêmes chiffres lus sur les
   relevés du prêt (un écart est marqué) ; l'historique des taux (`mortgageYears`, `statementYears`, `_shared/bills.ts`).

@@ -16,6 +16,7 @@ import { LeasesView } from "./Leases";
 import { ReportsView } from "./Reports";
 import { TalView } from "./Tal";
 import { WorksView } from "./Works";
+import { WorksTrackingView } from "./WorksTracking";
 import { MortgageView } from "./Mortgage";
 import { ConfigView } from "./BooksConfig";
 import { Dashboard } from "./BooksDashboard";
@@ -25,9 +26,9 @@ import { useSyncStatus, useTable } from "../lib/hooks";
 import { useLogAccess } from "../lib/log-access";
 import { useSession } from "../lib/session";
 
-type Section = "apercu" | "journal" | "grand-livre" | "balance" | "banque" | "hypotheque" | "baux" | "factures" | "travaux" | "tal" | "rapports" | "configuration"
+type Section = "apercu" | "journal" | "grand-livre" | "balance" | "banque" | "hypotheque" | "baux" | "factures" | "travaux" | "suivi-travaux" | "tal" | "rapports" | "configuration"
   | "ecriture" | "saisie" | "piece";
-const SECTIONS = new Set<string>(["journal", "grand-livre", "balance", "banque", "hypotheque", "baux", "factures", "travaux", "tal", "rapports", "configuration", "ecriture", "saisie", "piece"]);
+const SECTIONS = new Set<string>(["journal", "grand-livre", "balance", "banque", "hypotheque", "baux", "factures", "travaux", "suivi-travaux", "tal", "rapports", "configuration", "ecriture", "saisie", "piece"]);
 
 export function Building() {
   const { isAdult } = useSession(), twoFactors = useTwoFactors(), navigate = useNavigate();
@@ -45,6 +46,7 @@ export function Building() {
       case "baux": return <LeasesView key={b} buildingId={b} />;
       case "factures": return <BillsView key={b} buildingId={b} />;
       case "travaux": return <WorksView key={b} buildingId={b} />;
+      case "suivi-travaux": return <WorksTrackingView key={b} buildingId={b} />;
       case "tal": return <TalView key={b} buildingId={b} />;
       case "rapports": return <ReportsView key={b} buildingId={b} />;
       case "hypotheque": return <MortgageView key={b} buildingId={b} />;

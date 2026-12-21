@@ -921,6 +921,13 @@ table.dense td.wrap { white-space: normal; min-width: 200px; }
 table.dense tbody tr:hover td { background: var(--group); }
 table.dense tr.group td { background: var(--group); font-weight: 700; color: var(--muted); font-size: 0.78rem; }
 table.dense tfoot tr.sum td { border-top: 2px solid var(--line); font-weight: 700; }
+table.dense tbody tr.on td { background: var(--accent-soft); }
+table.dense td button.link { padding: 4px 0; text-align: left; }
+table.dense.works td.wrap { min-width: 100px; }
+table.dense.works .filter-row .input.compact { min-width: 56px; padding-left: 6px; padding-right: 6px; }
+table.dense.works th, table.dense.works td { padding-left: 6px; padding-right: 6px; }
+table.dense.works th { white-space: normal; }
+table.dense.works .sort-btn { white-space: normal; text-align: inherit; }
 .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
 .filter { display: flex; flex-direction: column; gap: 3px; font-size: 0.78rem; color: var(--muted); font-weight: 700; }
 .filter .input { min-width: 150px; font-weight: 400; color: var(--ink); }

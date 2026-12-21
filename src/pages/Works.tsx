@@ -4,8 +4,10 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { type CapitalProject, type CcaClass, CCA_CLASSES, ccaSchedule, projectCost, rentalShare } from "@shared/bills.ts";
+import type { LedgerAccount } from "@shared/ledger.ts";
 import { AccountPicker } from "../components/AccountPicker";
 import { Empty, Field, Sheet, toast } from "../components/ui";
+import { Drill } from "../lib/books-nav";
 import { money } from "../lib/building";
 import { useHousehold, useTable, useToday } from "../lib/hooks";
 import { store } from "../lib/store";
@@ -18,7 +20,7 @@ export function WorksView({ buildingId }: { buildingId: string }) {
   const projects = useTable("capital_projects").filter((p) => p.building_id === buildingId).sort((a, b) => (b.start_date ?? "").localeCompare(a.start_date ?? "") || a.name.localeCompare(b.name));
   const bills = useTable("bills").filter((b) => b.building_id === buildingId);
   const classes = useTable("cca_classes").filter((c) => c.building_id === buildingId).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-  const share = rentalShare(useTable("building_units"), buildingId);
+  const share = rentalShare(useTable("building_units"), buildingId), accounts = useTable("ledger_accounts");
   const { tz } = useHousehold(), today = useToday(tz), year = Number(today.slice(0, 4));
   const [project, setProject] = useState<Partial<CapitalProject> | null>(null), [cls, setCls] = useState<Partial<CcaClass> | null>(null);
 
@@ -39,13 +41,14 @@ export function WorksView({ buildingId }: { buildingId: string }) {
           ))}
           {!projects.length && <Empty>Aucuns travaux.</Empty>}
         </div>
-        <span className="small muted">Le coût est celui donné à la main, sinon le total des factures liées aux travaux. Seuls les travaux « immobilisation » entrent dans la DPA.</span>
+        <span className="small muted">Le coût est celui donné à la main, sinon le total des lignes de factures liées aux travaux (le détail : <Drill to="/immeuble/suivi-travaux">Suivi des travaux</Drill>).
+          Seuls les travaux « immobilisation » entrent dans la DPA, pour leurs lignes passées à un compte d'actif.</span>
       </div>
 
       <div className="card col" style={{ gap: 8 }}>
         <div className="row"><b className="grow">Déduction pour amortissement</b>
           <button className="btn small" onClick={() => setCls({ building_id: buildingId, code: "cl1", label: CCA_CLASSES[0].label, rate: CCA_CLASSES[0].rate, start_year: year, opening_ucc: 0, claims: {} })}><Plus />Catégorie</button></div>
-        {classes.map((c) => <ClassSchedule key={c.id} cls={c} projects={projects} bills={bills} upTo={year} share={share} onEdit={() => setCls(c)} />)}
+        {classes.map((c) => <ClassSchedule key={c.id} cls={c} projects={projects} bills={bills} accounts={accounts} upTo={year} share={share} onEdit={() => setCls(c)} />)}
         {!classes.length && <Empty>Aucune catégorie de DPA.</Empty>}
         {share < 1 && <span className="small muted">Seule la part louée s'amortit : les ajouts comptent {pct(share)} du coût des travaux (les logements loués, à parts égales), et la FNACC
           de départ s'inscrit pour cette part seulement.</span>}
@@ -59,8 +62,9 @@ export function WorksView({ buildingId }: { buildingId: string }) {
   );
 }
 
-function ClassSchedule({ cls, projects, bills, upTo, share, onEdit }: { cls: CcaClass; projects: CapitalProject[]; bills: Parameters<typeof ccaSchedule>[2]; upTo: number; share: number; onEdit: () => void }) {
-  const years = ccaSchedule(cls, projects, bills, upTo, share);
+function ClassSchedule({ cls, projects, bills, accounts, upTo, share, onEdit }: { cls: CcaClass; projects: CapitalProject[]; bills: Parameters<typeof ccaSchedule>[2];
+  accounts: LedgerAccount[]; upTo: number; share: number; onEdit: () => void }) {
+  const years = ccaSchedule(cls, projects, bills, upTo, share, accounts);
   const claim = (year: number, v: string) => {
     const claims = { ...cls.claims };
     if (v === "") delete claims[String(year)]; else claims[String(year)] = Math.round(Number(v) * 100) / 100;
