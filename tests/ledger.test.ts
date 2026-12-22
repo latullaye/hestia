@@ -2,7 +2,7 @@
 // A fictional building: units A and B rented, C where the family lives.
 import { describe, expect, it } from "vitest";
 import {
-  accountLedger, allocate, amountOf, balanceSheet, checkEntry, compareYears, equalShares, incomeStatement, trialBalance,
+  accountLedger, allocate, amountOf, balanceSheet, checkEntry, compareYears, equalShares, equityByOwner, incomeStatement, trialBalance,
   type BuildingUnit, type FiscalPeriod, type JournalEntry, type LedgerAccount,
 } from "../supabase/functions/_shared/ledger.ts";
 
@@ -119,5 +119,29 @@ describe("the reports", () => {
       { what: "Solde du 1110 1110 au 2025-12-31", books: 2200, other: 2199.99 },
       { what: "Solde du 9999 au 2025-12-31", books: 0, other: 5 },
     ]);
+  });
+});
+
+describe("the equity of each co-owner", () => {
+  // Alex and Sam each have their down payment; the joint contributions and the results are shared equally
+  const owned = [...accounts.map((a) => (a.id === "capital" ? { ...a, owner_id: "alex" } : a)),
+    { ...acc("capital-sam", "3110", "capitaux"), owner_id: "sam" }, acc("joint", "3220", "capitaux")];
+  const cash = (d: string, account_id: string, amount: number) => entry(d, [{ account_id: "cash", debit: amount, credit: 0 }, { account_id, debit: 0, credit: amount }]);
+  const books = [
+    cash("2024-01-10", "capital", 300_000), cash("2024-01-10", "capital-sam", 10_000), cash("2024-03-01", "joint", 1_000),
+    entry("2024-06-01", [{ account_id: "repair", debit: 2000.01, credit: 0, allocation: allocate(2000.01, equalShares(["a", "b"])) }, { account_id: "cash", debit: 0, credit: 2000.01 }]),
+    entry("2025-02-01", [{ account_id: "cash", debit: 500, credit: 0 }, { account_id: "rent", debit: 0, credit: 500, allocation: allocate(500, equalShares(["a", "b"])) }]),
+  ];
+  it("gives each their own accounts and half of the rest, to the cent", () => {
+    const bs = balanceSheet(books, owned, "2025-12-31", "2025-01-01");
+    expect(bs.balanced).toBe(true);
+    const q = equityByOwner(bs, owned);
+    expect(q.total).toBe(309_499.99);
+    expect(q.shared).toBe(-500.01); // 1 000 joint, less the 2024 loss, plus the 2025 result
+    expect(q.owners.map((o) => [o.owner_id, o.own, o.shared, o.total])).toEqual([["alex", 300_000, -250, 299_750], ["sam", 10_000, -250.01, 9_749.99]]);
+    expect(Math.round(q.owners.reduce((s, o) => s + o.total, 0) * 100)).toBe(Math.round(q.total * 100));
+  });
+  it("names no one when no account belongs to anyone", () => {
+    expect(equityByOwner(balanceSheet(books, accounts.concat(acc("joint", "3220", "capitaux"), acc("capital-sam", "3110", "capitaux")), "2025-12-31", "2025-01-01"), accounts).owners).toEqual([]);
   });
 });

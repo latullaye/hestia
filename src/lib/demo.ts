@@ -246,10 +246,10 @@ export function demoTables(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
 function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   const b = "bld-demo", sync = { updated_via: "app" };
   const units = ["201", "202", "101", "102", "103"].map((code, i) => ({ id: `u-${code}`, building_id: b, code, label: null, owner_occupied: code === "103", sort_order: i, active: true, note: null, ...sync }));
-  const acc = (code: string, name: string, kind: Tables["ledger_accounts"]["kind"], allocatable = false) =>
-    ({ id: `a-${code}`, code, name, kind, parent_id: null, allocatable, active: true, note: null, ...sync });
+  const acc = (code: string, name: string, kind: Tables["ledger_accounts"]["kind"], allocatable = false, owner_id: string | null = null) =>
+    ({ id: `a-${code}`, code, name, kind, parent_id: null, allocatable, active: true, owner_id, note: null, ...sync });
   const ledger_accounts = [acc("1110", "Encaisse", "actif"), acc("1310", "Bâtiment", "actif"), acc("2300", "Hypothèque", "passif"),
-    acc("3100", "Mise de fonds", "capitaux"), acc("1210", "Loyers à recevoir", "actif", true), acc("2210", "Loyers payés d'avance", "passif", true), acc("4100", "Loyers", "revenu", true), acc("5400", "Entretien et réparations", "depense", true), acc("5600", "Taxes municipales", "depense", true),
+    acc("3100", "Mise de fonds Alex", "capitaux", false, "m-alex"), acc("3110", "Contributions Sam", "capitaux", false, "m-sam"), acc("1210", "Loyers à recevoir", "actif", true), acc("2210", "Loyers payés d'avance", "passif", true), acc("4100", "Loyers", "revenu", true), acc("5400", "Entretien et réparations", "depense", true), acc("5600", "Taxes municipales", "depense", true),
     acc("1360", "Améliorations", "actif"), acc("2100", "Comptes fournisseurs", "passif"), acc("3220", "Contributions conjointes", "capitaux"), acc("5100", "Intérêts hypothécaires", "depense", true),
     acc("5200", "Chauffage et électricité", "depense", true)];
   let k = 0;
@@ -270,6 +270,8 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
       return entry(day, both ? "Loyers du mois" : "Virement Interac N. GAGNON", [{ account_id: "a-1110", debit: amount, credit: 0 },
         { account_id: "a-4100", debit: 0, credit: amount, allocation: both ? [{ unit_id: "u-101", percent: 52.1739, amount: 1_200 }, { unit_id: "u-102", percent: 47.8261, amount: 1_100 }] : [{ unit_id: "u-102", percent: 100, amount: 1_100 }] }], "bank");
     }),
+    // 2026: Sam puts money in for the roof; the equity screen gives Sam this, plus half of the rest
+    entry("2026-04-10", "Contribution de Sam", [{ account_id: "a-1110", debit: 3_000, credit: 0 }, { account_id: "a-3110", debit: 0, credit: 3_000 }], "bank"),
     // 2026: the mortgage's monthly payment, interest and capital
     ...Array.from({ length: 11 }, (_, m) => entry(`2026-${String(m + 1).padStart(2, "0")}-15`, "Versement hypothécaire PR1", [{ account_id: "a-2300", debit: 650, credit: 0 },
       { account_id: "a-5100", debit: 1_800, credit: 0, allocation: allocate(1_800, equalShares(all)) }, { account_id: "a-1110", debit: 0, credit: 2_450 }], "bank")),

@@ -16,7 +16,7 @@ import { Drill, booksPath } from "../lib/books-nav";
 import { overlaps, planOf } from "../lib/building-plan";
 import { money } from "../lib/building";
 import { plural } from "../lib/domain";
-import { useHousehold, useTable, useToday } from "../lib/hooks";
+import { useHousehold, useMembers, useTable, useToday } from "../lib/hooks";
 import { store } from "../lib/store";
 import type { BuildingUnitRow, LedgerAccountRow } from "../lib/types";
 import { BriqueCheck } from "./Building";
@@ -111,7 +111,7 @@ function UnitSheet({ unit, taken, onClose }: { unit: Partial<BuildingUnitRow>; t
 const KIND_ORDER: AccountKind[] = ["actif", "passif", "capitaux", "revenu", "depense"];
 
 function Accounts({ buildingId }: { buildingId: string }) {
-  const accounts = useTable("ledger_accounts"), all = useTable("journal_entries");
+  const accounts = useTable("ledger_accounts"), all = useTable("journal_entries"), members = useMembers();
   const { tz } = useHousehold(), today = useToday(tz);
   const entries = useMemo(() => all.filter((e) => e.building_id === buildingId), [all, buildingId]);
   const balances = useMemo(() => new Map(trialBalance(entries, accounts, { to: today }).map((r) => [r.account.id, r.balance])), [entries, accounts, today]);
@@ -130,11 +130,11 @@ function Accounts({ buildingId }: { buildingId: string }) {
         return (
           <div key={k} className="card flush books-table">
             <table>
-              <thead><tr><th className="left">{KIND_LABELS[k]}</th><th className="left">Réparti entre les logements</th><th>Écritures</th><th>Solde au {today}</th><th /></tr></thead>
+              <thead><tr><th className="left">{KIND_LABELS[k]}</th><th className="left">{k === "capitaux" ? "Appartient à" : "Réparti entre les logements"}</th><th>Écritures</th><th>Solde au {today}</th><th /></tr></thead>
               <tbody>{rows.map((a) => (
                 <tr key={a.id} className={a.active ? undefined : "muted"}>
                   <td className="left" data-label="Compte"><b className="num">{a.code}</b> {a.name}{!a.active && <span className="tag" style={{ marginLeft: 6 }}>Inactif</span>}</td>
-                  <td className="left" data-label="Réparti">{a.allocatable ? "Oui" : ""}</td>
+                  <td className="left" data-label={k === "capitaux" ? "Appartient à" : "Réparti"}>{k === "capitaux" ? (a.owner_id ? members.byId.get(a.owner_id)?.name ?? "Ancien membre" : "Commun") : a.allocatable ? "Oui" : ""}</td>
                   <td data-label="Écritures" className="num">{used.get(a.id) ?? ""}</td>
                   <td data-label="Solde" className="num"><Drill to={booksPath.ledger({ compte: a.code, au: today })}>{money(balances.get(a.id) ?? 0)}</Drill></td>
                   <td><button className="btn small" onClick={() => setEdit(a)}>Modifier</button></td>
@@ -154,7 +154,11 @@ function AccountSheet({ account, used, taken, onClose }: { account: Partial<Ledg
   const [f, setF] = useState(account);
   const code = f.code?.trim() ?? "", name = f.name?.trim() ?? "";
   const why = !/^[0-9A-Za-z.-]{1,12}$/.test(code) ? "Un code de 1 à 12 chiffres ou lettres." : taken.includes(code) ? "Ce code est déjà pris." : !name ? "Un nom." : null;
-  const save = () => { store.put("ledger_accounts", { ...f, code, name, parent_id: f.parent_id ?? null, note: f.note?.trim() || null } as LedgerAccountRow); toast("Compte enregistré"); onClose(); };
+  const adults = useMembers().adults;
+  const save = () => {
+    store.put("ledger_accounts", { ...f, code, name, parent_id: f.parent_id ?? null, owner_id: f.kind === "capitaux" ? f.owner_id ?? null : null, note: f.note?.trim() || null } as LedgerAccountRow);
+    toast("Compte enregistré"); onClose();
+  };
   return (
     <Sheet title={f.id ? `${account.code} ${account.name}` : "Nouveau compte"} onClose={onClose}
       footer={<button className="btn primary grow" disabled={!!why} onClick={save}>Enregistrer</button>}>
@@ -165,6 +169,12 @@ function AccountSheet({ account, used, taken, onClose }: { account: Partial<Ledg
           {KIND_ORDER.map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}</select></Field>
       </div>
       <Field label="Nom"><input className="input" value={f.name ?? ""} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+      {f.kind === "capitaux" && (
+        <Field label="Appartient à" hint="Sa mise de fonds, ses contributions. Le reste des capitaux (contributions conjointes, résultats) se partage à parts égales entre les propriétaires.">
+          <select className="input" value={f.owner_id ?? ""} onChange={(e) => setF({ ...f, owner_id: e.target.value || null })}>
+            <option value="">Personne en particulier (commun)</option>
+            {adults.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select></Field>)}
       <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!f.allocatable} onChange={(e) => setF({ ...f, allocatable: e.target.checked })} />
         <span>Se répartit entre les logements (revenus et dépenses, en général)</span></label>
       <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={f.active ?? true} onChange={(e) => setF({ ...f, active: e.target.checked })} />

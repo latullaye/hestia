@@ -998,6 +998,31 @@ do $$ begin
   assert (select count(*) from storage.objects where bucket_id = 'books' and name like '%/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa') = 1, 'a file is never replaced nor deleted';
   assert (select count(*) from public.activity_log where entity_type = 'documents') = 1, 'documents in the journal';
 end $$;
+-- The equity of each co-owner (20261222050000): an equity account may belong to an adult, nothing else does
+insert into public.ledger_accounts (id, code, name, kind, owner_id) values
+  ('b2000000-0000-0000-0000-000000003100', '3100', 'Mise de fonds Alex', 'capitaux', '10000000-0000-0000-0000-000000000001'),
+  ('b2000000-0000-0000-0000-000000003110', '3110', 'Mise de fonds Sam', 'capitaux', '10000000-0000-0000-0000-000000000002'),
+  ('b2000000-0000-0000-0000-000000003220', '3220', 'Contributions conjointes', 'capitaux', null);
+insert into public.journal_entries (building_id, entry_date, description, lines) values
+  ('b0000000-0000-0000-0000-000000000001', '2025-01-15', 'Mise de fonds', '[{"account_id": "b2000000-0000-0000-0000-000000001110", "debit": 1000, "credit": 0},
+    {"account_id": "b2000000-0000-0000-0000-000000003100", "debit": 0, "credit": 1000}]'),
+  ('b0000000-0000-0000-0000-000000000001', '2025-02-01', 'Contribution conjointe', '[{"account_id": "b2000000-0000-0000-0000-000000001110", "debit": 200, "credit": 0},
+    {"account_id": "b2000000-0000-0000-0000-000000003220", "debit": 0, "credit": 200}]');
+do $$ begin
+  begin
+    update public.ledger_accounts set owner_id = '10000000-0000-0000-0000-000000000001' where code = '5400';
+    assert false, 'only an equity account belongs to someone';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.ledger_accounts set owner_id = '10000000-0000-0000-0000-000000000003' where code = '3220';
+    assert false, 'and only to an adult';
+  exception when check_violation then null;
+  end;
+  update public.ledger_accounts set owner_id = null where code = '3110';
+  update public.ledger_accounts set owner_id = '10000000-0000-0000-0000-000000000002' where code = '3110';
+  assert (select owner_id from public.ledger_accounts where code = '3110') = '10000000-0000-0000-0000-000000000002', 'the owner changes, even on a used account';
+end $$;
 -- Closing 2025: its entries no longer move; nothing goes in; reopening is allowed
 insert into public.fiscal_periods (id, start_date, end_date, closed_at) values ('b4000000-0000-0000-0000-000000002025', '2025-01-01', '2025-12-31', now());
 do $$ begin
