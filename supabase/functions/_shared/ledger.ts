@@ -4,7 +4,8 @@
 // Amounts are in dollars with cents; every sum goes through cents (integers) so that 0.1 + 0.2 stays 0.30.
 
 export type AccountKind = "actif" | "passif" | "capitaux" | "revenu" | "depense";
-export type LedgerAccount = { id: string; code: string; name: string; kind: AccountKind; parent_id: string | null; allocatable: boolean; active: boolean };
+// owner_id: the co-owner an equity account belongs to (their down payment, their contributions); null: shared
+export type LedgerAccount = { id: string; code: string; name: string; kind: AccountKind; parent_id: string | null; allocatable: boolean; active: boolean; owner_id?: string | null };
 export type BuildingUnit = { id: string; building_id: string; code: string; label: string | null; owner_occupied: boolean; sort_order: number; active: boolean };
 export type Share = { unit_id: string; percent: number };
 export type Allocation = Share & { amount: number };
@@ -204,6 +205,26 @@ export function balanceSheet(entries: JournalEntry[], accounts: LedgerAccount[],
   const a = total(assets), l = total(liabilities), q = total(equity) + retained + current;
   return { assets, liabilities, equity, retained: dollars(retained), current: dollars(current),
     totals: { assets: dollars(a), liabilities: dollars(l), equity: dollars(q) }, balanced: a === l + q };
+}
+
+// ---------- The equity of each co-owner ----------
+// Each owner has their own equity accounts (down payment, contributions); the rest of the equity (joint contributions,
+// the results of every year, an account that belongs to no one) is shared equally between the owners, to the cent (the
+// odd cent to the owner of the lowest account code). The owners' parts always add up to the total equity.
+export type OwnerEquity = { owner_id: string; accounts: TrialRow[]; own: number; shared: number; total: number };
+export type EquityByOwner = { owners: OwnerEquity[]; shared: number; total: number };
+export function equityByOwner(bs: BalanceSheet, accounts: LedgerAccount[]): EquityByOwner {
+  const owners = [...new Set(accounts.filter((a) => a.kind === "capitaux" && a.owner_id && !(a as { deleted_at?: string | null }).deleted_at)
+    .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })).map((a) => a.owner_id!))];
+  const total = cents(bs.totals.equity);
+  const mine = (o: string) => bs.equity.filter((t) => t.account.owner_id === o);
+  const own = owners.map((o) => mine(o).reduce((s, t) => s + cents(t.balance), 0));
+  const shared = total - own.reduce((s, x) => s + x, 0);
+  const split = allocate(dollars(shared), owners.map((o) => ({ unit_id: o, percent: 1 })));
+  return {
+    owners: owners.map((o, i) => ({ owner_id: o, accounts: mine(o), own: dollars(own[i]), shared: split[i].amount, total: dollars(own[i] + cents(split[i].amount)) })),
+    shared: dollars(shared), total: dollars(total),
+  };
 }
 
 // ---------- The books against another source's figures (the former app, the accountant) ----------

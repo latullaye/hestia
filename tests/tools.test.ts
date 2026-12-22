@@ -601,7 +601,11 @@ describe("the building", () => {
     expect(o).toMatch(/## Factures[\s\S]*Aucune facture à payer/);
     const r = await ok(c, "immeuble_rapport", { annee: 2025 });
     expect(r).toContain("5400 Entretien : 100,01 $ (famille 50,00 $, déductible 50,01 $)");
-    expect(r).toMatch(/Équilibré|DÉSÉQUILIBRÉ/);
+    expect(r).toContain("Équilibré.");
+    // Alex's 1 000 $, Sam's nothing, and the common part (200 $ joint, less the repair) halved, the odd cent to Alex
+    expect(r).toContain("plus le commun à parts égales : 99,99 $");
+    expect(r).toMatch(/- Alex : 1\s050,00 \$ \(ses comptes 3100 : 1\s000,00 \$ ; part du commun 50,00 \$\)/);
+    expect(r).toContain("- Sam : 49,99 $ (ses comptes : 0,00 $ ; part du commun 49,99 $)");
     const e = await ok(c, "immeuble_ecritures", { compte: "5400", texte: "Réparation" });
     expect(e, e).toMatch(/débit .* \[A 50,01 \$, B 50,00 \$\]/);
     expect((await run(c, "immeuble_ecritures", { compte: "9999" })).text).toContain("Compte inconnu");

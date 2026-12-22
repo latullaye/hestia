@@ -27,6 +27,11 @@ document dit ce qui existe, les règles, et ce qui vient.
 - **Résultats dérivés.** Les revenus et dépenses ne sont jamais virés aux capitaux par une écriture : le bilan calcule
   les bénéfices non répartis (années précédentes) et le résultat de l'année en cours (`balanceSheet`), et dit s'il
   s'équilibre (`balanced`).
+- **Capitaux de chaque propriétaire.** Un compte de capitaux peut appartenir à un adulte (`ledger_accounts.owner_id` :
+  sa mise de fonds, ses contributions). Chacun a ses comptes, plus la moitié du commun (contributions conjointes,
+  résultats de toutes les années, comptes sans propriétaire), à parts égales entre les propriétaires, au cent près, le
+  cent impair au propriétaire du plus petit code (`equityByOwner`). Les parts font toujours le total des capitaux. C'est
+  la règle du bilan tenu à la main avant Hestia : (capitaux − comptes de chacun) / 2 + ses comptes.
 - Rien n'est supprimé pour de bon (`deleted_at`), tout est au journal avec son auteur. La base refuse un `DELETE`,
   même par l'API.
 
@@ -193,7 +198,7 @@ Le fichier contient toute la comptabilité : il reste sur un appareil de confian
 - **Revenus de location** (`rentalYear`, `_shared/reports.ts`), dans l'ordre du formulaire T776 : revenus, dépenses par
   compte, avec la part du logement de la famille à part (non déductible) ; le résultat avant DPA ; la DPA de chaque
   catégorie, limitée au résultat (la DPA ne peut pas créer ni augmenter une perte locative), avec un avertissement si la
-  DPA demandée dépasse cette limite ; le résultat après DPA. Puis par logement et le bilan au 31 décembre (équilibré ou non).
+  DPA demandée dépasse cette limite ; le résultat après DPA. Puis par logement, le bilan au 31 décembre (équilibré ou non) et les capitaux attribuables à chaque propriétaire.
 - **Analyse** (`analysis`) : la dernière évaluation connue à la fin de l'année (rôle municipal, évaluation externe :
   `property_valuations`), l'hypothèque au 31 décembre (lue dans les livres, `mortgageYears`), l'avoir, le rendement avant
   DPA sur la valeur ; pour le logement de la famille, ce qu'il coûte dans les livres face à son loyer économique

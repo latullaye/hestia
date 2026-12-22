@@ -5,7 +5,7 @@ import { Download, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { type Books, type OwnerRent, type PropertyValuation, analysis, journalCsv, rentalYear, yearBalance } from "@shared/reports.ts";
-import type { IncomeRow, TrialRow } from "@shared/ledger.ts";
+import { type IncomeRow, type TrialRow, equityByOwner } from "@shared/ledger.ts";
 import { Empty, Field, Segmented, Sheet, toast } from "../components/ui";
 import { Drill, booksPath } from "../lib/books-nav";
 import { archiveName, yearDocuments } from "@shared/documents.ts";
@@ -13,7 +13,7 @@ import { money } from "../lib/building";
 import { fileOf } from "../lib/documents";
 import { plural } from "../lib/domain";
 import { type ZipEntry, zip } from "../lib/zip";
-import { useHousehold, useTable, useToday } from "../lib/hooks";
+import { useHousehold, useMembers, useTable, useToday } from "../lib/hooks";
 import { useSession } from "../lib/session";
 import { store } from "../lib/store";
 import { supabase } from "../lib/supabase";
@@ -92,9 +92,39 @@ export function ReportsView({ buildingId }: { buildingId: string }) {
         <span className="small muted">Chaque solde mène au grand livre du compte ; la <Drill to={booksPath.balance({ annee: y })}>balance {y}</Drill> les donne tous.</span>
       </div>
 
+      <OwnersEquity b={b} bs={bs} y={y} end={period.au} />
+
       <Analysis b={b} an={an} y={y} buildingId={buildingId} />
       <Archives b={b} y={y} buildingId={buildingId} />
     </>
+  );
+}
+
+// What each co-owner has in the building: their own accounts, plus an equal share of the rest (equityByOwner)
+function OwnersEquity({ b, bs, y, end }: { b: Books; bs: ReturnType<typeof yearBalance>; y: number; end: string }) {
+  const members = useMembers();
+  const q = useMemo(() => equityByOwner(bs, b.accounts), [bs, b.accounts]);
+  if (!q.owners.length) return null;
+  const name = (id: string) => members.byId.get(id)?.name ?? "Ancien membre";
+  return (
+    <div className="card col" style={{ gap: 8 }}>
+      <b>Capitaux propres attribuables au 31 décembre {y}</b>
+      <table className="report small num">
+        <thead><tr><th /><th>Ses comptes</th><th>Part du commun</th><th>Total</th></tr></thead>
+        <tbody>
+          {q.owners.map((o) => (
+            <tr key={o.owner_id}>
+              <td>{name(o.owner_id)}<div className="small muted">{o.accounts.map((t, i) => (
+                <span key={t.account.id}>{i ? ", " : ""}<Drill to={booksPath.ledger({ compte: t.account.code, au: end })}>{t.account.code}</Drill></span>))}</div></td>
+              <td>{money(o.own)}</td><td>{money(o.shared)}</td><td><b>{money(o.total)}</b></td>
+            </tr>
+          ))}
+          <tr className="sum"><td>Capitaux propres</td><td>{money(q.total - q.shared)}</td><td>{money(q.shared)}</td><td>{money(q.total)}</td></tr>
+        </tbody>
+      </table>
+      <span className="small muted">Le commun (contributions conjointes, résultats de toutes les années, comptes sans propriétaire) se partage à parts égales,
+        au cent près. Un compte de capitaux appartient à quelqu'un dans Configuration › Plan comptable.</span>
+    </div>
   );
 }
 

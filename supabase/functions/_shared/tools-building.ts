@@ -3,7 +3,7 @@
 // through Claude only with a token given the "immeuble" domain (registry.ts). The figures come from the same code as the
 // screens (ledger.ts, rent.ts, bills.ts, tal.ts, reports.ts).
 import { type Ctx, type Row, allowed, fail, today, tool, z } from "./tools.ts";
-import type { JournalEntry, LedgerAccount, BuildingUnit } from "./ledger.ts";
+import { type JournalEntry, type LedgerAccount, type BuildingUnit, equityByOwner } from "./ledger.ts";
 import { type Lease, monthOf, tenantLedger } from "./rent.ts";
 import { type Bill, type BillPayment, billState } from "./bills.ts";
 import { type TalCase, type TalDocument, type TalParty, type TalReminder, openDeadlines } from "./tal.ts";
@@ -39,6 +39,13 @@ async function books(c: Ctx, b: Row): Promise<Books> {
   ];
   return { building_id: id, entries: entries as JournalEntry[], accounts: accounts as LedgerAccount[], units: units as BuildingUnit[], cca: cca as never,
     projects: projects as never, bills: bills as Bill[], valuations: valuations as never, ownerRents: ownerRents as never };
+}
+// Each co-owner's equity: their own accounts, and their equal share of the rest
+async function owners(c: Ctx, q: ReturnType<typeof equityByOwner>): Promise<string> {
+  if (!q.owners.length) return "";
+  const names = new Map((await c.db.all("select id, name from public.members")).map((m) => [m.id, m.name]));
+  return `\nCapitaux propres attribuables (leurs comptes, plus le commun à parts égales : ${money(q.shared)}) :\n`
+    + q.owners.map((o) => `- ${names.get(o.owner_id) ?? "ancien membre"} : ${money(o.total)} (ses comptes${o.accounts.length ? ` ${o.accounts.map((t) => t.account.code).join(", ")}` : ""} : ${money(o.own)} ; part du commun ${money(o.shared)})`).join("\n");
 }
 const building = z.string().optional().describe("nom de l'immeuble, s'il y en a plusieurs");
 
@@ -90,7 +97,7 @@ export const buildingTools = [
     name: "immeuble_rapport",
     title: "L'immeuble : rapport d'une année",
     description: "Le rapport d'une année de l'immeuble : revenus et dépenses par compte (total, part du logement de la famille, part déductible), DPA (maximum, demandée, limite), "
-      + "résultat par logement, bilan au 31 décembre (équilibré ou non), valeur, hypothèque et rendement. Un aide-mémoire pour le T776, pas une déclaration." + TEXT,
+      + "résultat par logement, bilan au 31 décembre (équilibré ou non, capitaux attribuables à chaque propriétaire), valeur, hypothèque et rendement. Un aide-mémoire pour le T776, pas une déclaration." + TEXT,
     shape: { annee: z.number().int().min(2000).max(2100).optional().describe("l'année ; par défaut l'an dernier"), immeuble: building },
     write: false, adults: true, scope: "immeuble",
     run: async (a, c) => {
@@ -108,7 +115,8 @@ export const buildingTools = [
           + `DPA demandée ${money(r.ccaClaimed)} ; après DPA : ${money(r.netAfterCca)}.${r.ccaClaimed > r.ccaLimit + 0.004 ? ` Attention : la DPA dépasse le résultat avant DPA (${money(r.ccaLimit)}) et ne peut pas créer de perte locative.` : ""}`,
         `## Par logement\n${r.units.map((u) => `- ${u.unit.code}${u.unit.owner_occupied ? " (la famille)" : ""} : revenus ${money(u.revenue)}, dépenses ${money(u.expenses)}, résultat ${money(u.net)}`).join("\n")}`,
         `## Bilan au 31 décembre\nActif ${money(bs.totals.assets)}, passif ${money(bs.totals.liabilities)}, capitaux propres ${money(bs.totals.equity)} (dont résultat ${y} ${money(bs.current)}). `
-          + (bs.balanced ? "Équilibré." : "DÉSÉQUILIBRÉ : une erreur dans les livres, à chercher."),
+          + (bs.balanced ? "Équilibré." : "DÉSÉQUILIBRÉ : une erreur dans les livres, à chercher.")
+          + await owners(c, equityByOwner(bs, d.accounts)),
         `## Analyse\n${an.value ? `Valeur ${money(an.value.value)} (${an.value.kind}, ${an.value.valued_on}) ; hypothèque ${money(an.debt)} ; avoir ${money(an.equity!)} ; rendement avant DPA ${(an.returnOnValue! * 100).toFixed(2)} %.` : "Aucune évaluation."}`
           + an.owner.map((o) => `\nLogement de la famille (${o.unit.code}) : sa part nette des dépenses ${money(o.cost)}${o.economicRent ? `, son loyer économique ${money(o.economicRent)}` : ""}.`).join(""),
       ].join("\n\n");
