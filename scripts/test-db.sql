@@ -1132,14 +1132,20 @@ begin
   assert l.via = 'sql' and l.actor_id is null, 'a write by hand is marked sql, without the last author, got ' || l.via;
   assert (select updated_by is null and updated_via = 'sql' from public.shopping_items where id = '20000000-0000-0000-0000-000000000001'), 'and so is the row';
 end $$;
--- Claude Code says so itself, and for whom
-update public.shopping_items set note = 'par Claude Code', updated_via = 'claude_code', updated_by = '10000000-0000-0000-0000-000000000002'
-where id = '20000000-0000-0000-0000-000000000001';
+-- Claude Code says so itself for its transaction, and for whom
+select set_config('hestia.via', 'claude_code', true), set_config('hestia.actor', '10000000-0000-0000-0000-000000000002', true);
+update public.shopping_items set note = 'par Claude Code' where id = '20000000-0000-0000-0000-000000000001';
 do $$
 declare l record;
 begin
   select * into l from public.activity_log where entity_type = 'shopping_items' order by id desc limit 1;
   assert l.via = 'claude_code' and l.actor_id = '10000000-0000-0000-0000-000000000002', 'Claude Code and the person who asked, got ' || l.via;
+end $$;
+-- A plain edit after it is not Claude Code's: the source kept from the row is not a source given
+select set_config('hestia.via', '', true), set_config('hestia.actor', '', true);
+update public.shopping_items set note = 'à la main, encore' where id = '20000000-0000-0000-0000-000000000001';
+do $$ begin
+  assert (select via = 'sql' and actor_id is null from public.activity_log where entity_type = 'shopping_items' order by id desc limit 1), 'a plain edit after Claude Code is sql';
 end $$;
 -- An insert with no source given; a row of the books deleted for good is in the journal, as it was
 insert into public.buildings (id, name) values ('70000000-0000-0000-0000-0000000000f1', 'Immeuble fictif');

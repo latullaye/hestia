@@ -2,8 +2,8 @@
 -- Until now, a statement run outside the app and the functions (the Supabase SQL editor, Claude Code through the Supabase
 -- connector, psql) kept the author and the source of the row's last change: a correction made by hand read as if the
 -- last person to touch the row had made it. Such a write is now marked 'sql' ("directement dans la base"), with no
--- author unless the statement names one; Claude Code says so itself with updated_via = 'claude_code' and, in updated_by,
--- the member who asked for the correction. And the building's books, whose rows are never deleted by the app, now leave a
+-- author unless the statement names one; Claude Code says so itself for its transaction, with
+-- set_config('hestia.via', 'claude_code', true) and set_config('hestia.actor', <the member who asked>, true). And the building's books, whose rows are never deleted by the app, now leave a
 -- line in the journal if a row is deleted for good all the same ('purge', with the row as it was).
 
 -- Whether the statement comes from a person at a SQL console rather than from the app or a function. The functions and
@@ -37,11 +37,16 @@ begin
       if new.updated_via is null or new.updated_via = 'app' then new.updated_via := 'kiosk'; end if;
     end if;
   elsif pg_trigger_depth() = 1 and private.direct_sql() then
-    -- By hand: a source the statement did not give (the column's default on an insert, the old value on an update) is 'sql',
-    -- and an author it did not change is not the author of this change
-    if tg_op = 'INSERT' then
+    if current_setting('hestia.via', true) = 'claude_code' then
+      -- Claude Code says so for its whole transaction (set_config('hestia.via', 'claude_code', true)), and for whom
+      -- (hestia.actor): a row's columns cannot tell a value it gives from the one the row already had
+      new.updated_via := 'claude_code';
+      new.updated_by := (select m.id from public.members m where m.id::text = nullif(current_setting('hestia.actor', true), ''));
+    elsif tg_op = 'INSERT' then
+      -- By hand: a source the statement did not give (the column's default) is 'sql'
       if new.updated_via is null or new.updated_via = 'app' then new.updated_via := 'sql'; end if;
-    elsif new.updated_via is not distinct from old.updated_via and new.updated_via is distinct from 'claude_code' then
+    elsif new.updated_via is not distinct from old.updated_via then
+      -- the old value kept is not a source given, and an author it did not change is not the author of this change
       new.updated_via := 'sql';
       if new.updated_by is not distinct from old.updated_by then new.updated_by := null; end if;
     end if;

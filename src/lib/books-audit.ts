@@ -144,7 +144,7 @@ export function auditCsv(lines: AuditLine[]): string {
     const rows = l.changes.length ? l.changes.map((c) => [...base, c.label, c.before, c.after]) : [[...base, "", "", ""]];
     for (const r of rows) out.push(r.map(cell).join(";"));
   }
-  return `${out.join("\n")}\n`;
+  return `\ufeff${out.join("\r\n")}\r\n`; // the BOM: Excel then reads the accents as UTF-8
 }
 
 // A few made-up lines for the demonstration (?demo), on its fictional entries

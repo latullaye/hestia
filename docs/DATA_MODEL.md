@@ -9,7 +9,7 @@ Source de vérité : `supabase/migrations/`. Types côté app : `src/lib/types.t
 | `id` | Clé (uuid créé par l'app ; texte pour `settings`). |
 | `created_at`, `updated_at` | Posés par le serveur. `updated_at` est le curseur de synchro des appareils. |
 | `updated_by` | Membre auteur du changement. Forcé au compte connecté pour un adulte ; libre pour le kiosque et le serveur. |
-| `updated_via` | `app`, `kiosk`, `intercom`, `mcp`, `gcal`, `letterboxd`, `import` (reprise d'une autre app), `system`, `claude_code` (une correction faite en base par Claude Code, qui le dit lui-même ; `updated_by` = qui l'a demandée), `sql` (posé d'office : écrit à la main dans une console SQL sans dire d'où, sans auteur). |
+| `updated_via` | `app`, `kiosk`, `intercom`, `mcp`, `gcal`, `letterboxd`, `import` (reprise d'une autre app), `system`, `claude_code` (une correction faite en base par Claude Code, qui le dit pour sa transaction : `hestia.via`, et `hestia.actor` = qui l'a demandée), `sql` (posé d'office : écrit à la main dans une console SQL sans dire d'où, sans auteur). |
 | `deleted_at` | Suppression douce. |
 
 `private.setup_synced_table(table, colonne_nom)` attache les déclencheurs `touch` et `audit`, l'index et la règle d'accès.

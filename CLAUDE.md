@@ -114,8 +114,9 @@ docs/                     la documentation
   Ses règles sont écrites deux fois, `private.v_journal_entry` (SQL) et `checkEntry` (`_shared/ledger.ts`), avec les mêmes
   messages : changer les deux, et leurs tests (`scripts/test-db.sql`, `tests/ledger.test.ts`). Les tables de l'immeuble
   passent par `private.setup_books_table` (adultes avec deux facteurs) et s'ajoutent à `private.books_entity` (journal).
-- **Une correction faite directement en base** (Claude Code par le connecteur Supabase, l'éditeur SQL) pose
-  `updated_via = 'claude_code'` et `updated_by` = le membre qui l'a demandée, jamais `system` (qui sort du journal). Sans
+- **Une correction faite directement en base** (Claude Code par le connecteur Supabase, l'éditeur SQL) le dit pour
+  sa transaction : `select set_config('hestia.via', 'claude_code', true), set_config('hestia.actor', '<id du membre qui l'a
+  demandée>', true);` avant ses requêtes, jamais `updated_via = 'system'` (qui sort du journal). Sans
   cela, le serveur la marque `sql`, sans auteur. Elle se lit dans Immeuble › Historique des modifications.
 - L'interphone utilise `claude-opus-5-5` par défaut (secret `HESTIA_MODEL` pour changer), effort `low`, avec repli côté
   serveur (`fallbacks: "default"`).

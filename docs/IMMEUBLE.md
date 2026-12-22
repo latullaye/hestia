@@ -29,8 +29,8 @@ document dit ce qui existe, les règles, et ce qui vient.
   s'équilibre (`balanced`).
 - Rien n'est supprimé pour de bon (`deleted_at`), tout est au journal avec son auteur. La base refuse un `DELETE`,
   même par l'API ; un effacement fait quand même en base (console SQL) laisse la ligne entière au journal (`purge`).
-- Une correction faite directement en base dit d'où elle vient : `updated_via = 'claude_code'` et `updated_by` = qui l'a
-  demandée. Sinon le serveur la marque `sql`, sans auteur (docs/DATA_MODEL.md, « Écrit à la main »). Tout se relit dans
+- Une correction faite directement en base dit d'où elle vient : `set_config('hestia.via', 'claude_code', true)` et
+  `set_config('hestia.actor', <qui l'a demandée>, true)` dans sa transaction. Sinon le serveur la marque `sql`, sans auteur (docs/DATA_MODEL.md, « Écrit à la main »). Tout se relit dans
   Rapports › Historique des modifications.
 
 ## Étapes

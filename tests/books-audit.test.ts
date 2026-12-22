@@ -53,7 +53,8 @@ describe("the history of the books", () => {
 
   it("writes one CSV row per field changed", () => {
     const csv = auditCsv([auditLine(row({ data: { description: ["A; un", "B"], note: [null, "x"] } }), lk)]);
-    const rows = csv.trim().split("\n");
+    expect(csv.startsWith("\ufeff")).toBe(true);
+    const rows = csv.slice(1).trim().split("\r\n");
     expect(rows).toHaveLength(3);
     expect(rows[1]).toBe('2026-12-21;23 h 30;Alex;Dans l\'app;Modification;Écriture;Peinture du hall;description;"A; un";B');
     expect(rows[2].endsWith(";note;(vide);x")).toBe(true);
