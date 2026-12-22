@@ -14,6 +14,7 @@ import { EntryView, JournalView, LedgerView, TrialView } from "./Ledger";
 import { BillsView } from "./Bills";
 import { LeasesView } from "./Leases";
 import { ReportsView } from "./Reports";
+import { BooksHistoryView } from "./BooksHistory";
 import { TalView } from "./Tal";
 import { WorksView } from "./Works";
 import { WorksTrackingView } from "./WorksTracking";
@@ -26,9 +27,9 @@ import { useSyncStatus, useTable } from "../lib/hooks";
 import { useLogAccess } from "../lib/log-access";
 import { useSession } from "../lib/session";
 
-type Section = "apercu" | "journal" | "grand-livre" | "balance" | "banque" | "hypotheque" | "baux" | "factures" | "travaux" | "suivi-travaux" | "tal" | "rapports" | "configuration"
+type Section = "apercu" | "journal" | "grand-livre" | "balance" | "banque" | "hypotheque" | "baux" | "factures" | "travaux" | "suivi-travaux" | "tal" | "rapports" | "historique" | "configuration"
   | "ecriture" | "saisie" | "piece";
-const SECTIONS = new Set<string>(["journal", "grand-livre", "balance", "banque", "hypotheque", "baux", "factures", "travaux", "suivi-travaux", "tal", "rapports", "configuration", "ecriture", "saisie", "piece"]);
+const SECTIONS = new Set<string>(["journal", "grand-livre", "balance", "banque", "hypotheque", "baux", "factures", "travaux", "suivi-travaux", "tal", "rapports", "historique", "configuration", "ecriture", "saisie", "piece"]);
 
 export function Building() {
   const { isAdult } = useSession(), twoFactors = useTwoFactors(), navigate = useNavigate();
@@ -69,7 +70,7 @@ export function Building() {
         <>
           <div className="tabs-scroll books-seg"><Segmented value={tab === "ecriture" || tab === "saisie" ? "journal" : tab === "piece" ? "banque" : tab} onChange={(t) => navigate(t === "apercu" ? "/immeuble" : `/immeuble/${t}`)}
             options={BOOKS_TABS.map((t) => ({ value: (t.to.split("/")[2] ?? "apercu") as Section, label: t.label }))} /></div>
-          {tab === "ecriture" ? <EntryView id={id ?? ""} /> : tab === "piece" ? <DocumentView id={id ?? ""} /> : tab === "saisie" ? <EntryEditor buildingId={buildings[0].id} /> : buildings.map((b) => view(b.id))}
+          {tab === "ecriture" ? <EntryView id={id ?? ""} /> : tab === "historique" ? <BooksHistoryView /> : tab === "piece" ? <DocumentView id={id ?? ""} /> : tab === "saisie" ? <EntryEditor buildingId={buildings[0].id} /> : buildings.map((b) => view(b.id))}
         </>
       ) : (
         <ImportCard />

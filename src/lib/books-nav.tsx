@@ -16,7 +16,7 @@ export const BOOKS_GROUPS: { title: string | null; items: BookLink[] }[] = [
   { title: "Gestion locative", items: [{ to: "/immeuble/baux", label: "Logements et baux" }, { to: "/immeuble/travaux", label: "Travaux et DPA" },
     { to: "/immeuble/suivi-travaux", label: "Suivi des travaux" },
     { to: "/immeuble/tal", label: "TAL" }] },
-  { title: "Rapports", items: [{ to: "/immeuble/rapports", label: "Rapports" }, { to: "/immeuble/configuration", label: "Configuration" }] },
+  { title: "Rapports", items: [{ to: "/immeuble/rapports", label: "Rapports" }, { to: "/immeuble/historique", label: "Historique des modifications" }, { to: "/immeuble/configuration", label: "Configuration" }] },
 ];
 export const BOOKS_TABS = BOOKS_GROUPS.flatMap((g) => g.items);
 
@@ -36,6 +36,8 @@ export const booksPath = {
   bankLine: (id: string) => `/immeuble/banque${query({ ligne: id })}`,
   bill: (id: string) => `/immeuble/factures${query({ facture: id })}`,
   works: (o: { projet?: string | null; annee?: number | string | null } = {}) => `/immeuble/suivi-travaux${query(o)}`,
+  // Every change to the books, over a period, or of one row (objet: its id)
+  history: (o: { objet?: string | null; periode?: string | null } = {}) => `/immeuble/historique${query(o)}`,
   report: (annee: number) => `/immeuble/rapports${query({ annee })}`,
   balance: (o: { annee?: number; au?: string }) => `/immeuble/balance${query(o)}`,
   // The entry editor: a new entry, one changed (de), corrected in a closed period (corrige), copied (copie), or the

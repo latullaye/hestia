@@ -424,6 +424,16 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   rendement, coût du logement de la famille face à son loyer économique) avec les évaluations et le loyer économique à
   saisir ; les archives à télécharger : grand livre (CSV) et archive complète (JSON), notées au journal des accès
   (`_shared/reports.ts`, `tests/reports.test.ts`).
+- **Historique des modifications** (Immeuble › Rapports › Historique des modifications, `#/immeuble/historique`) : chaque
+  création, modification, suppression ou effacement définitif dans les livres (écritures, banque, factures, baux, TAL,
+  comptes, réglages), avec le jour et l'heure, **qui** et **par où** : dans l'app, Claude (connecteur), Claude Code,
+  directement dans la base (une console SQL qui n'a pas dit qui), la reprise de Brique. Sur 7 jours, 30 jours, un an ou
+  tout ; colonnes triables et filtrables, filtre rapide par provenance ; ce qui s'est fait hors de l'app est marqué
+  « À vérifier ». Un clic sur une ligne montre chaque champ avant et après (les lignes d'une écriture : compte, débit,
+  crédit). Téléchargeable en CSV (une ligne par champ changé). La page d'une écriture montre ses dernières modifications,
+  avec un lien vers son historique complet (`?objet=`). Lu dans le journal du serveur : demande le réseau ; adultes avec
+  les deux facteurs (`src/lib/books-audit.ts`, `tests/books-audit.test.ts`). Le journal de la famille (Plus › Journal) ne
+  montre plus les livres.
 - **Avec Claude** (MCP et interphone, adultes avec le domaine *Immeuble* ou la double authentification, jamais au
   kiosque) : `immeuble`, `immeuble_rapport`, `immeuble_ecritures`, en lecture seule (docs/IMMEUBLE.md).
 - **Sur ordinateur, un poste de travail** : Immeuble s'ouvre en sous-menu dans la barre latérale (comme Risques), et

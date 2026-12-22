@@ -19,6 +19,8 @@ cleanup() { $RUN "$PGBIN/pg_ctl" -D "$DIR/data" -m immediate stop >/dev/null 2>&
 trap cleanup EXIT
 $RUN "$PGBIN/initdb" -D "$DIR/data" -U postgres -A trust -E UTF8 --locale=C >/dev/null # UTF8, as Supabase: accented names match
 $RUN "$PGBIN/pg_ctl" -D "$DIR/data" -o "-p $PORT -k $DIR -c listen_addresses=''" -l "$DIR/log" -w start >/dev/null
+# A name of its own: psql is one of the consoles whose writes the journal marks "by hand" (20261222090000)
+export PGAPPNAME=hestia-test-db
 PSQL="psql -X -q -v ON_ERROR_STOP=1 -h $DIR -p $PORT -U postgres"
 $PSQL -d postgres -c "create database hestia"
 $PSQL -d hestia -f "$ROOT/scripts/test-db-stubs.sql"

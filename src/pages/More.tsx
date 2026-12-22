@@ -1,4 +1,5 @@
 // Everything that is not a daily screen: birthdays, the activity log, settings, the kiosk view.
+import { BOOK_ENTITY_TYPES } from "../lib/books-audit";
 import { Bike, Building2, Cake, CalendarDays, ChevronRight, Clapperboard, Gift, History, House, Inbox as InboxIcon, KeyRound, ListChecks, MonitorSmartphone, Plane, Settings, ShieldCheck, ShoppingCart, Users, Utensils } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -53,6 +54,7 @@ export function Journal() {
     (async () => {
       let q = supabase.from("activity_log").select("id, at, actor_id, via, action, entity_type, entity_id, label, data").order("at", { ascending: false }).limit(200);
       if (domain !== "all") q = q.in("entity_type", MODULES[domain].tables);
+      else q = q.not("entity_type", "in", `(${BOOK_ENTITY_TYPES.join(",")})`); // the books have their own history (Immeuble › Historique)
       const { data } = await q;
       if (!stop) setRows((data as LogRow[]) || []);
       if (domain === "courses") {
