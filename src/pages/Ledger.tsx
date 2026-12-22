@@ -13,6 +13,7 @@ import { money } from "../lib/building";
 import { plural } from "../lib/domain";
 import { type Evidence, KINDS as DOC_KINDS, evidenceIndex } from "@shared/documents.ts";
 import { reversed } from "../lib/entry-form";
+import { RowHistory } from "./BooksHistory";
 import { useHousehold, useTable, useToday } from "../lib/hooks";
 import { store } from "../lib/store";
 
@@ -370,6 +371,7 @@ export function EntryView({ id }: { id: string }) {
           </div>
         </>
       )}
+      <RowHistory id={e.id} />
     </>
   );
 }

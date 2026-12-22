@@ -921,6 +921,12 @@ table.dense td.wrap { white-space: normal; min-width: 200px; }
 table.dense tbody tr:hover td { background: var(--group); }
 table.dense tr.group td { background: var(--group); font-weight: 700; color: var(--muted); font-size: 0.78rem; }
 table.dense tfoot tr.sum td { border-top: 2px solid var(--line); font-weight: 700; }
+/* Immeuble › Historique: a line opens on its fields before and after */
+table.audit tbody tr.clickable { cursor: pointer; }
+table.audit tbody tr.clickable td svg { width: 16px; height: 16px; color: var(--muted); }
+table.audit tr.detail > td { background: var(--group); padding: 6px 10px 10px 28px; }
+table.audit tr.detail table.dense td, table.audit tr.detail table.dense th { background: transparent; position: static; }
+table.audit tr.detail table.dense td.wrap { max-width: 520px; }
 table.dense tbody tr.on td { background: var(--accent-soft); }
 table.dense td button.link { padding: 4px 0; text-align: left; }
 table.dense.works td.wrap { min-width: 100px; }

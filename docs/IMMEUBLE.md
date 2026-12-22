@@ -28,7 +28,10 @@ document dit ce qui existe, les règles, et ce qui vient.
   les bénéfices non répartis (années précédentes) et le résultat de l'année en cours (`balanceSheet`), et dit s'il
   s'équilibre (`balanced`).
 - Rien n'est supprimé pour de bon (`deleted_at`), tout est au journal avec son auteur. La base refuse un `DELETE`,
-  même par l'API.
+  même par l'API ; un effacement fait quand même en base (console SQL) laisse la ligne entière au journal (`purge`).
+- Une correction faite directement en base dit d'où elle vient : `updated_via = 'claude_code'` et `updated_by` = qui l'a
+  demandée. Sinon le serveur la marque `sql`, sans auteur (docs/DATA_MODEL.md, « Écrit à la main »). Tout se relit dans
+  Rapports › Historique des modifications.
 
 ## Étapes
 
@@ -230,6 +233,7 @@ ce qui le compose (`Drill`, `src/lib/books-nav.tsx`). Chaque détail a son adres
 | `#/immeuble/banque?ligne=<id>` | une ligne de relevé, marquée dans son compte |
 | `#/immeuble/factures?facture=<id>` | une facture, ouverte |
 | `#/immeuble/rapports?annee=2025` | les rapports d'une année |
+| `#/immeuble/historique?periode=30` (`7`, `365`, `tout`), `?objet=<id>` | l'historique des modifications, ou celui d'une seule ligne |
 | `#/immeuble/saisie` (`?de=`, `?corrige=`, `?copie=`, `?ligne=`) | saisir une écriture ; en modifier, corriger, copier une ; partager une ligne de relevé |
 | `#/immeuble/piece/<id>?page=2` | une pièce, ouverte à sa page, et les lignes de relevé qu'elle porte |
 | `#/immeuble/baux?logement=<code>` | un logement et son bail (un clic dans le dessin de l'immeuble) |

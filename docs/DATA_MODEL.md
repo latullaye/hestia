@@ -9,7 +9,7 @@ Source de vérité : `supabase/migrations/`. Types côté app : `src/lib/types.t
 | `id` | Clé (uuid créé par l'app ; texte pour `settings`). |
 | `created_at`, `updated_at` | Posés par le serveur. `updated_at` est le curseur de synchro des appareils. |
 | `updated_by` | Membre auteur du changement. Forcé au compte connecté pour un adulte ; libre pour le kiosque et le serveur. |
-| `updated_via` | `app`, `kiosk`, `intercom`, `mcp`, `gcal`, `letterboxd`, `import` (reprise d'une autre app), `system`. |
+| `updated_via` | `app`, `kiosk`, `intercom`, `mcp`, `gcal`, `letterboxd`, `import` (reprise d'une autre app), `system`, `claude_code` (une correction faite en base par Claude Code, qui le dit lui-même ; `updated_by` = qui l'a demandée), `sql` (posé d'office : écrit à la main dans une console SQL sans dire d'où, sans auteur). |
 | `deleted_at` | Suppression douce. |
 
 `private.setup_synced_table(table, colonne_nom)` attache les déclencheurs `touch` et `audit`, l'index et la règle d'accès.
@@ -113,9 +113,15 @@ changement de règle). Une règle modifiée retire ce qui restait à faire puis 
 
 ### Journal : valeurs de `action`
 
-`create`, `update`, `delete`, `restore` partout ; `purchased`, `needed`, `unneeded` (courses) ; `done`, `reopened`, `skipped`
+`create`, `update`, `delete`, `restore` partout ; `purge` (une ligne des livres effacée pour de bon, hors de l'app : `data` = la ligne telle qu'elle était) ; `purchased`, `needed`, `unneeded` (courses) ; `done`, `reopened`, `skipped`
 (tâches) ; `approval_requested`, `approved`, `declined`, `cancelled` (événements). `data` : la ligne à la création, sinon
 `{champ: [avant, après]}`. Une réécriture sans changement n'écrit rien. Les lignes générées (`system`) ne sont pas journalisées.
+
+Écrit à la main (20261222090000) : `private.touch` reconnaît une console SQL à son `application_name` (`mgmt-api` pour
+l'éditeur SQL de Supabase et le connecteur Supabase de Claude, `psql`, `postgres-meta`…, `private.direct_sql()`). Une
+écriture qui n'y dit pas d'où elle vient devient `sql`, et sur une mise à jour l'auteur qu'elle n'a pas changé est vidé :
+elle ne passe plus sous le nom du dernier à avoir touché la ligne. Les fonctions (postgres.js) et les tâches (pg_cron,
+pg_net) gardent ce qu'elles posent.
 
 Exemple : à quelle fréquence achète-t-on des œufs ?
 
