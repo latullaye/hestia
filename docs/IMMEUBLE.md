@@ -202,6 +202,18 @@ Le fichier contient toute la comptabilité : il reste sur un appareil de confian
   compte, avec la part du logement de la famille à part (non déductible) ; le résultat avant DPA ; la DPA de chaque
   catégorie, limitée au résultat (la DPA ne peut pas créer ni augmenter une perte locative), avec un avertissement si la
   DPA demandée dépasse cette limite ; le résultat après DPA. Puis par logement, le bilan au 31 décembre (équilibré ou non) et les capitaux attribuables à chaque propriétaire.
+- **État des flux de trésorerie** (`cashFlow`, `_shared/cash-flow.ts`, `tests/cash-flow.test.ts`), méthode indirecte : du
+  résultat net à la variation du compte courant, par l'exploitation, l'investissement et le financement. Il se lit écriture
+  par écriture, donc les trois sections font toujours la variation de l'encaisse au cent, et la trésorerie de fin est celle
+  du bilan. La trésorerie : les comptes des livres reliés à un compte bancaire `courant`. Les sections suivent les tranches
+  du plan comptable (`FIXED_ASSETS_FROM`, `LOANS_FROM`) : actifs sous 1300 et passifs sous 2300, à court terme
+  (exploitation) ; au-delà, immobilisations et emprunts ; le compte d'un prêt est toujours du financement. Les règles :
+  - ce qui ne passe pas par le compte (facture réglée par un propriétaire, travaux facturés mais pas encore payés,
+    amortissement) est exclu des sections et listé à part ;
+  - un ajustement entre résultats et capitaux seulement (une mise en accord) reclasse de l'argent déjà compté : il reste ;
+  - un paiement à un fournisseur pour des travaux est un investissement, d'après la facture qu'il règle ;
+  - un refinancement se lit en brut : le nouvel emprunt, et le remboursement de l'ancien ;
+  - la première année des livres, les soldes d'ouverture comptent comme des flux (l'écran le dit).
 - **Analyse** (`analysis`) : la dernière évaluation connue à la fin de l'année (rôle municipal, évaluation externe :
   `property_valuations`), l'hypothèque au 31 décembre (lue dans les livres, `mortgageYears`), l'avoir, le rendement avant
   DPA sur la valeur ; pour le logement de la famille, ce qu'il coûte dans les livres face à son loyer économique
@@ -221,7 +233,7 @@ Trois outils en lecture seule (`_shared/tools-building.ts`), pour un adulte, jam
 seulement avec une adresse qui a le domaine *Immeuble* (créée avec la double authentification) ; par l'interphone,
 seulement depuis une session ouverte avec les deux facteurs. `immeuble` : ce qui attend (lignes à classer, factures à
 payer, ce que doit chaque logement, échéances du TAL, résultat de l'an passé) ; `immeuble_rapport` : les revenus de
-location, le bilan et l'analyse d'une année ; `immeuble_ecritures` : les écritures, par compte, période ou mots. Une
+location, le bilan, les flux de trésorerie et l'analyse d'une année ; `immeuble_ecritures` : les écritures, par compte, période ou mots. Une
 écriture se fait dans l'app, où ses règles sont vérifiées avant de partir.
 
 ## Sur ordinateur : naviguer par les chiffres

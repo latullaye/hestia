@@ -15,7 +15,7 @@ const entries = [
   e("3", "2025-03-01", [{ account_id: "a5400", debit: 4_000, credit: 0, allocation: half(4_000), memo: "Toit; « vieux »" }, { account_id: "a1110", debit: 0, credit: 4_000 }]),
   e("4", "2025-04-01", [{ account_id: "a5100", debit: 10_000, credit: 0, allocation: half(10_000) }, { account_id: "a2300", debit: 1_000, credit: 0 }, { account_id: "a1110", debit: 0, credit: 11_000 }]),
 ];
-const books = (extra: Partial<Books> = {}): Books => ({ building_id: "b", entries, accounts, units, cca: [], projects: [], bills: [], valuations: [], ownerRents: [], ...extra });
+const books = (extra: Partial<Books> = {}): Books => ({ building_id: "b", entries, accounts, units, cca: [], projects: [], bills: [], valuations: [], ownerRents: [], banks: [], payments: [], ...extra });
 
 describe("the rental year", () => {
   it("leaves the family's unit out of what is deductible, and limits the DPA to the result", () => {

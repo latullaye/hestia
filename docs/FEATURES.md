@@ -420,10 +420,10 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   `.ics` à télécharger. Chaque dossier : ses parties, ses documents (genre, signature, transmis au TAL le…, lien vers le
   fichier), ses rappels (`_shared/tal.ts`, `tests/tal.test.ts`).
 - **Rapports** (Immeuble › Rapports) : pour une année, les revenus de location comme la déclaration les veut (T776 : le
-  logement de la famille à part, la DPA dans sa limite), par logement, le bilan, les capitaux propres attribuables à chaque propriétaire (ses comptes, plus sa part égale du commun : contributions conjointes et résultats ; à qui appartient un compte se choisit dans le plan comptable) ; l'analyse (valeur, hypothèque, avoir,
+  logement de la famille à part, la DPA dans sa limite), par logement, le bilan, les capitaux propres attribuables à chaque propriétaire (ses comptes, plus sa part égale du commun : contributions conjointes et résultats ; à qui appartient un compte se choisit dans le plan comptable) ; l'état des flux de trésorerie (exploitation, investissement, financement, jusqu'au solde du compte courant ; ce qui ne passe pas par le compte est listé à part) ; l'analyse (valeur, hypothèque, avoir,
   rendement, coût du logement de la famille face à son loyer économique) avec les évaluations et le loyer économique à
   saisir ; les archives à télécharger : grand livre (CSV) et archive complète (JSON), notées au journal des accès
-  (`_shared/reports.ts`, `tests/reports.test.ts`).
+  (`_shared/reports.ts`, `_shared/cash-flow.ts`, `tests/reports.test.ts`, `tests/cash-flow.test.ts`).
 - **Historique des modifications** (Immeuble › Rapports › Historique des modifications, `#/immeuble/historique`) : chaque
   création, modification, suppression ou effacement définitif dans les livres (écritures, banque, factures, baux, TAL,
   comptes, réglages), avec le jour et l'heure, **qui** et **par où** : dans l'app, Claude (connecteur), Claude Code,
