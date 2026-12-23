@@ -60,6 +60,11 @@ describe("the cash flow statement", () => {
     expect(f.operating).toMatchObject({ net: -500, otherNonCash: 500, paidByOwners: 0, total: 0 });
     expect(f.investing.rows).toEqual([]);
   });
+  it("does not call interest added to the loan paid by the owners", () => {
+    const f = run([e("2025-06-30", { 5100: 120, 2250: -120 })]);
+    expect(f.operating).toMatchObject({ net: -120, otherNonCash: 120, paidByOwners: 0, total: 0 });
+    expect(f.financing.rows).toEqual([]);
+  });
   it("keeps an adjustment that restates cash already counted, but not a correction of the past nor a reversal", () => {
     // 1 000 came in, first recorded as a joint contribution: 600 of it was rent, the rest Alex's
     const f = run([e("2025-01-05", { 1110: 1_000, 3220: -1_000 }), e("2025-12-31", { 3220: 1_000, 4100: -600, 3200: -400 }, { source: "adjustment" })]);

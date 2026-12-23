@@ -86,7 +86,8 @@ export function cashFlow(b: Input, year: number): CashFlow {
           const back = Math.sign(l.v) === Math.sign(give) ? Math.sign(give) * Math.min(Math.abs(give), Math.abs(l.v)) : 0;
           give -= back; add(working, l.account.id, l.v - back);
         }
-        if (fin) paidByOwners += -r - keep; else otherNonCash += -r - keep;
+        // interest added to a loan is no owner's money: only equity makes it theirs
+        if (sum((l) => l.account.kind === "capitaux")) paidByOwners += -r - keep; else otherNonCash += -r - keep;
         continue;
       }
     }
