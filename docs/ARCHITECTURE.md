@@ -36,7 +36,7 @@ Une seule base, une seule app. La tablette n'est pas une deuxième application :
 | **PWA statique sur GitHub Pages** | Gratuit, simple, rien à administrer. Tout le « serveur » est dans Supabase. |
 | **Local d'abord** (`src/lib/store.ts`) | L'app lit toujours sa copie locale (IndexedDB) : elle s'ouvre hors ligne, les écritures sont immédiates et partent quand le réseau revient. |
 | **Identifiants créés par l'app** (uuid) | Une écriture hors ligne rejouée deux fois donne le même résultat (upsert). |
-| **Suppression douce** (`deleted_at`) | Les appareils hors ligne apprennent les suppressions ; rien n'est perdu. |
+| **Suppression douce** (`deleted_at`) | Les appareils hors ligne apprennent les suppressions ; rien n'est perdu. La base refuse `DELETE` à l'app sur toutes les tables (sauf `push_subscriptions`, l'adresse de notification d'un appareil). |
 | **Journal par déclencheurs** | Quel que soit le chemin (app, kiosque, interphone, Claude, Google), l'action est notée. |
 | **Un registre d'outils** (`_shared/registry.ts`) | Le MCP et l'interphone font exactement la même chose, testée une fois. |
 | **Hestia enrichit, Google reflète** | Google Agenda reste l'agenda que tout le monde voit ; ce que Google ne sait pas (qui, accompagnateur, approbation) vit dans Hestia. |

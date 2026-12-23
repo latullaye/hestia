@@ -297,9 +297,9 @@ export function EntryView({ id }: { id: string }) {
         {e.note && <span className="small">{e.note}</span>}
         <div className="row wrap" style={{ gap: 8, marginTop: 6 }}>
           {billOf ? <button className="btn small" onClick={() => navigate(booksPath.bill(billOf))}>Modifier avec la facture</button>
-            : closed ? <>
+            : closed ? !reversedBy.length && <>{/* once only: a second reversal would take it away twice */}
                 <button className="btn small" onClick={() => navigate(booksPath.edit({ corrige: e.id }))}>Corriger</button>
-                {!reversedBy.length && <button className="btn small" onClick={() => void reverse()}>Contrepasser</button>}
+                <button className="btn small" onClick={() => void reverse()}>Contrepasser</button>
               </>
             : <button className="btn small" onClick={() => navigate(booksPath.edit({ de: e.id }))}>Modifier</button>}
           <button className="btn small" onClick={() => navigate(booksPath.edit({ copie: e.id }))}>Copier</button>

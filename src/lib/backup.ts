@@ -13,14 +13,15 @@ const LAST = "hestia-last-backup";
 export const lastBackup = () => localStorage.getItem(LAST);
 
 export async function makeBackup(passphrase: string, by: string | null, onStep: (text: string) => void): Promise<SealedBackup> {
-  const tables: Record<string, unknown[]> = {}, refused: string[] = [];
+  const tables: Record<string, unknown[]> = {};
   const names = [...TABLES, ...EXTRA];
   for (const [i, t] of names.entries()) {
     onStep(`Lecture ${i + 1} sur ${names.length}`);
     const rows: unknown[] = [];
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await supabase.from(t).select("*").order("id").range(from, from + PAGE - 1);
-      if (error) { refused.push(t); break; }
+      // No file rather than one with a hole in it: it would be kept as the family's copy, and the hole found too late
+      if (error) throw new Error(`« ${t} » n'a pas pu être lu (${error.message}). Aucun fichier n'a été fait, réessaie.`);
       rows.push(...(data ?? []));
       if (!data || data.length < PAGE) break;
     }
@@ -28,7 +29,7 @@ export async function makeBackup(passphrase: string, by: string | null, onStep: 
   }
   onStep("Chiffrement");
   void supabase.rpc("log_access", { p_area: "sauvegarde", p_what: null }).then(() => {}, () => {});
-  return sealBackup({ format: "hestia-backup-content/1", created_at: new Date().toISOString(), by, refused, tables }, passphrase);
+  return sealBackup({ format: "hestia-backup-content/1", created_at: new Date().toISOString(), by, tables }, passphrase);
 }
 
 export function download(sealed: SealedBackup) {

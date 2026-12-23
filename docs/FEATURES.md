@@ -34,6 +34,7 @@ Ce que fait chaque partie, et les règles qui ne se voient pas à l'écran. À t
   l'ouvrir sur un ordinateur : `node scripts/backup-open.mjs <fichier> <sortie.json>` (Node 18+, rien à installer). La
   carte dit la date de la dernière sauvegarde depuis l'appareil et en demande une nouvelle après un mois. Pas dedans : ce
   que le serveur garde pour lui (adresses de Claude, journal des accès, comptes) ; le schéma est dans le dépôt.
+  Si une table ne se lit pas (réseau coupé), aucun fichier n'est fait et l'app le dit : jamais de sauvegarde incomplète.
   `_shared/backup.ts`, `src/lib/backup.ts`, testés dans `tests/backup.test.ts`.
 
 ## Calendrier
@@ -448,7 +449,7 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   mouvements de l'année, équilibrée ou non ; chaque montant mène au grand livre.
 - **Une écriture** (`#/immeuble/ecriture/…`) : ses lignes, une colonne par logement pour la répartition (et la clé dont
   elle vient), et ce qui s'y rattache (lignes de relevé, factures, paiements, corrections). Boutons : Modifier (exercice
-  ouvert), Corriger ou Contrepasser (exercice fermé), Copier, Supprimer (une saisie sans relevé ni facture). Une écriture
+  ouvert), Corriger ou Contrepasser (exercice fermé, une seule fois : ensuite, c'est la correction qui se modifie), Copier, Supprimer (une saisie sans relevé ni facture). Une écriture
   de facture se modifie avec la facture.
 - **Saisir une écriture** (Journal › Nouvelle écriture, `#/immeuble/saisie`) : autant de lignes qu'il faut, débit ou
   crédit, un mémo ; chaque ligne de revenu ou de dépense se répartit entre les logements : tous, les loués, une clé, un
@@ -695,4 +696,5 @@ montrent plus de choses.
 ## Hors ligne
 
 Tout se lit et se modifie hors ligne, sauf : l'interphone, le journal, la synchro Google, la création d'une adresse de
-connecteur. La pastille en haut dit « À jour », « Hors ligne » ou « N en attente ».
+connecteur. Un élément modifié de nouveau pendant que sa modification précédente part au serveur : la dernière version
+part ensuite, rien ne se perd (`tests/store.test.ts`). La pastille en haut dit « À jour », « Hors ligne » ou « N en attente ».

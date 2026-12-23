@@ -786,6 +786,13 @@ do $$ begin
   assert false, 'no hard delete in the books';
 exception when insufficient_privilege then null;
 end $$;
+-- Nor anywhere else (20261223160000): only a device's own notification address can be erased
+do $$ begin
+  assert (select array_agg(c.relname::text) from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v')
+          and (has_table_privilege('authenticated', c.oid, 'DELETE') or has_table_privilege('anon', c.oid, 'DELETE'))) = array['push_subscriptions'], 'no hard delete on any table';
+  assert not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+          and (has_table_privilege('authenticated', c.oid, 'TRUNCATE') or has_table_privilege('anon', c.oid, 'TRUNCATE'))), 'nor emptied at once';
+end $$;
 -- The takeover of the former app (20261220160000): its writes say so, its figures stay beside the building
 update public.journal_entries set updated_via = 'import', note = 'Repris' where id = 'b3000000-0000-0000-0000-000000000001';
 update public.buildings set reference_figures = '{"brique": {"controls": [{"year": 2025, "revenue": 0, "expenses": 100.01}]}}' where id = 'b0000000-0000-0000-0000-000000000001';

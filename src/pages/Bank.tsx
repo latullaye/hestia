@@ -8,7 +8,7 @@ import { FileUp } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { type BankRule, type BankTransaction, type RuleAllocation, type RuleTemplate, type SectionCheck, type StatementLine, checkStatement, describeTemplate, draftEntry, matchRule, newLines, parseDesjardinsCsv } from "@shared/bank.ts";
-import { checkEntry, type JournalEntry } from "@shared/ledger.ts";
+import { checkEntry, inClosedPeriod, type JournalEntry } from "@shared/ledger.ts";
 import { tenantFor } from "@shared/rent.ts";
 import { type Bill, billState, paymentEntry, supplierFor } from "@shared/bills.ts";
 import { AllocationPicker } from "../components/AllocationPicker";
@@ -259,8 +259,10 @@ function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: Ret
     }
     toast("Classée"); onClose();
   };
+  // The server keeps an entry of a closed year: taking its line or its payment away would let it be recorded twice
+  const closed = !!entry && inClosedPeriod(entry.entry_date, books.periods);
   const unrecord = () => {
-    if (!entry) return;
+    if (!entry || closed) return;
     store.remove("journal_entries", entry.id);
     for (const p of books.payments.filter((x) => x.entry_id === entry.id)) store.remove("bill_payments", p.id); // a bill's payment goes with it
     for (const t of books.transactions.filter((x) => x.entry_id === entry.id)) store.put("bank_transactions", { id: t.id, entry_id: null });
@@ -268,7 +270,7 @@ function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: Ret
   };
 
   return (
-    <Sheet title={tx.description} onClose={onClose} footer={entry ? <button className="btn danger grow" onClick={unrecord}>Annuler le classement</button>
+    <Sheet title={tx.description} onClose={onClose} footer={closed ? undefined : entry ? <button className="btn danger grow" onClick={unrecord}>Annuler le classement</button>
       : tx.ignored_at ? <button className="btn grow" onClick={() => { store.put("bank_transactions", { id: tx.id, ignored_at: null }); onClose(); }}>Remettre à classer</button>
       : <>
           <button className="btn grow" onClick={() => { store.put("bank_transactions", { id: tx.id, ignored_at: new Date().toISOString(), note: note.trim() || null }); toast("Mise de côté"); onClose(); }}>Mettre de côté</button>
@@ -276,6 +278,7 @@ function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: Ret
         </>}>
       <p className="small muted">{tx.posted_on} · {bank.code} · <b className="num">{money(tx.amount)}</b>{tx.balance != null ? ` · solde ${money(tx.balance)}` : ""}
         {tx.document_id && <> · <Drill to={booksPath.document(tx.document_id, tx.page)}>le relevé{tx.page ? `, page ${tx.page}` : ""}</Drill></>}</p>
+      {closed && <p className="small muted">Exercice fermé : le classement ne s'annule plus. Une erreur se corrige depuis <Drill to={booksPath.entry(entry.id)}>son écriture</Drill>.</p>}
       {entry ? (
         <div className="card flush list">
           {entry.lines.map((l, k) => (

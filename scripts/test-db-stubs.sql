@@ -11,6 +11,8 @@ create function auth.uid() returns uuid language sql stable as $$
 $$;
 grant usage on schema auth to anon, authenticated;
 grant usage on schema public to anon, authenticated, service_role;
+-- Supabase gives every right on each new table of "public" to these roles: what a migration does not take away stays open
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 create publication supabase_realtime;
 -- The token's claims (aal: aal1 with the password, aal2 with a second factor) and the second factors of each account
 create function auth.jwt() returns jsonb language sql stable as $$

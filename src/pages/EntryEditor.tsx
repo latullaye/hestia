@@ -34,6 +34,9 @@ export function EntryEditor({ buildingId: fallback }: { buildingId: string }) {
   const ctx: Ctx = useMemo(() => ({ building_id: buildingId, accounts, units, keys }), [buildingId, accounts, units, keys]);
 
   if ((de || corrige || copie) && !base) return <Empty>Cette écriture n'est pas sur cet appareil.</Empty>;
+  // Corrected or reversed already: again would take the original away twice. The correction itself can be changed.
+  const fixed = corrige ? entries.filter((e) => e.reverses_id === corrige) : [], fix = fixed.find((e) => !e.description.startsWith("Contrepassation")) ?? fixed[0];
+  if (fix) return <Empty>Cette écriture est déjà corrigée : <Drill to={booksPath.entry(fix.id)}>voir sa correction</Drill>.</Empty>;
   if (ligne && (!tx || !bank)) return <Empty>Cette ligne de relevé n'est pas sur cet appareil.</Empty>;
   if (tx?.entry_id) return <Empty>Cette ligne est déjà classée : <Drill to={booksPath.entry(tx.entry_id)}>voir son écriture</Drill>.</Empty>;
   if (base && mode === "edit") {
