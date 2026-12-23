@@ -281,7 +281,7 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   ];
   const control = { year: 2025, end: "2025-12-31", revenue: 27_600, expenses: 6_690.5, personal_revenue: 0, personal_expenses: 2_016.83,
     balances: { 1110: 25_909.5, 1310: 600_000, 2300: 450_000, 3100: 155_000, 4100: 27_600, 5400: 1_890.5, 5600: 4_800 } };
-  const buildings = [{ id: b, name: "Immeuble de démonstration", address: null, acquired_on: null, note: null, ...sync, reference_figures: { brique: {
+  const buildings = [{ id: b, name: "Immeuble de démonstration", address: null, acquired_on: null, note: null, drive_folders: { releve: "demo-etats-de-compte", facture: "demo-factures-01" }, ...sync, reference_figures: { brique: {
     exported_at: "2026-12-20T12:00:00Z", imported_at: "2026-12-20T12:05:00Z",
     // the former app counted the balcony twice in the family's part: the gap the screen shows
     controls: [{ ...control, personal_expenses: 2_433.66 }],

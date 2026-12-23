@@ -477,6 +477,10 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   dans Drive » et « Dossier Drive » sur la page de la pièce ; deux icônes dans les pièces d'une facture, d'un papier du TAL
   et d'une écriture. Une pièce qui n'y est pas le dit ; « Relier à Drive » y colle les deux liens. Immeuble › Configuration
   › Pièces donne la liste, celles qui manquent dans Drive en premier (`src/components/DriveLinks.tsx`).
+- **Copie automatique vers Google Drive** (Immeuble › Configuration › Pièces) : une fois Drive relié et un dossier choisi par
+  sorte de pièce, chaque nouvelle pièce est copiée dans le bon dossier et reliée, tout de suite ; ce qui a raté est repris
+  chaque heure. La carte dit la dernière erreur ; « Copier maintenant », « Délier » (`src/components/DriveSync.tsx`, fonction
+  `drive`, règles de classement dans [IMMEUBLE.md](IMMEUBLE.md), mise en route dans [SETUP.md](SETUP.md)).
 - **Joindre un fichier** à une facture (enregistrée), à un papier du TAL : la pièce s'ajoute à sa liste, « Retirer » la
   retire (au journal). Un relevé PDF lu par Claude est gardé avec ses lignes, chacune avec sa page.
 - **Pièces de Brique** (Immeuble › Configuration › Pièces) : la reprise crée les fiches des relevés, factures et papiers du TAL ;

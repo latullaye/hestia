@@ -1,6 +1,6 @@
 // The rows of the database, as the app sees them (see docs/DATA_MODEL.md and supabase/migrations).
 import type { NotifyPrefs } from "@shared/notify-prefs.ts";
-import type { BooksDocument } from "@shared/documents.ts";
+import type { BooksDocument, DocumentKind } from "@shared/documents.ts";
 import type { AllocationKey, BuildingUnit, FiscalPeriod, JournalEntry, LedgerAccount } from "@shared/ledger.ts";
 import type { BankAccount, BankRule, BankTransaction } from "@shared/bank.ts";
 import type { Lease, Tenant } from "@shared/rent.ts";
@@ -87,7 +87,7 @@ export type WatchSeason = Sync & { item_id: string; number: number; name: string
 // The building's books (supabase/functions/_shared/ledger.ts): adults with two factors only; the kiosk gets no row
 // reference_figures: the figures another source (the former app, the accountant) gave for each year, by source (src/lib/building.ts)
 export type Building = Sync & { name: string; address: string | null; acquired_on: string | null; note: string | null; reference_figures?: Record<string, unknown> | null;
-  rent_tracking_from?: string | null };
+  rent_tracking_from?: string | null; drive_folders?: Partial<Record<DocumentKind, string>> };
 export type BuildingUnitRow = Sync & BuildingUnit & { note: string | null; plan_floor?: number | null; plan_col?: number | null; plan_span?: number };
 export type LedgerAccountRow = Sync & LedgerAccount & { note: string | null };
 export type FiscalPeriodRow = Sync & FiscalPeriod & { note: string | null };

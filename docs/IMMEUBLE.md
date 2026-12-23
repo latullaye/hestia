@@ -299,8 +299,21 @@ page elle est imprimée (`bank_transactions.document_id`, `page`).
 
 Les pièces sont aussi dans le Google Drive de la famille. Une fiche garde l'identifiant du fichier et celui de son dossier
 (`drive_file_id`, `drive_folder_id`), pas les adresses : `driveFileUrl`, `driveFolderUrl` et `driveId`
-(`_shared/documents.ts`) font l'aller-retour. Hestia ne copie pas elle-même un fichier vers Drive : une nouvelle pièce
-y est déposée à la main, puis reliée ; d'ici là, l'app dit qu'elle n'y est pas.
+(`_shared/documents.ts`) font l'aller-retour. Une fois Drive relié, la fonction `drive` y copie chaque nouvelle pièce
+(`_shared/drive.ts`), dans le dossier choisi pour sa sorte (`buildings.drive_folders`) :
+
+| Sorte | Sous ce dossier | Nom du fichier |
+|---|---|---|
+| Relevé | l'année | `2026-06_État de compte.pdf` |
+| Facture | l'année, puis le fournisseur | `2026-02-03_Fournisseur_Facture 12.pdf` |
+| TAL | `Dossiers TAL <année>`, puis le logement | `2026-05-01_Titre.pdf` |
+| Bail | le logement | `2026-07-01_Titre.pdf` |
+| Autre | directement | `2026-07-01_Titre.pdf` |
+
+Une pièce va d'abord là où sont déjà ses semblables (même fournisseur la même année, même dossier du TAL, même logement).
+Un sous-dossier qui existe est repris, sans regarder majuscules ni accents ; un logement est reconnu au début du nom
+(« A_Alex » pour le A). Un fichier au même contenu déjà classé sous ces dossiers est relié, pas renvoyé. Hestia ne modifie,
+ne déplace et ne supprime rien de la famille dans Drive ; retirer une pièce dans Hestia la laisse dans Drive.
 
 Le plan gratuit permet 1 Go et 50 Mo par fichier : des années de relevés et de papiers en prennent une petite part
 (Configuration › Pièces dit la place prise). Une fiche peut exister avant son fichier (`uploaded_at` vide) : c'est le cas après la reprise, jusqu'à ce que

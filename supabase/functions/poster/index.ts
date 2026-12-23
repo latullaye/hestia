@@ -12,7 +12,8 @@
 import { type Db, config, householdTz, setConfig } from "../_shared/db.ts";
 import { drawPosterNow } from "../_shared/github.ts";
 import { isInternal, json, memberFromToken, preflight, rememberFunctionsUrl } from "../_shared/http.ts";
-import { type OAuthClient, consentUrl, exchangeCode, mimeOf, photosClient, replacePicture } from "../_shared/photos.ts";
+import { type OAuthClient, consentUrl, exchangeCode } from "../_shared/google-oauth.ts";
+import { PHOTOS_SCOPES, mimeOf, photosClient, replacePicture } from "../_shared/photos.ts";
 import { db, env } from "../_shared/runtime.ts";
 import { addDays, partsIn } from "../_shared/time.ts";
 
@@ -107,7 +108,7 @@ Deno.serve(async (req: Request) => {
       await db.exec(`delete from private.config where key = 'photos_oauth_state'`);
       const code = url.searchParams.get("code"), c = client();
       if (!code || !c) return go("refuse");
-      await setConfig(db, "photos_refresh_token", await exchangeCode(c, redirectUri(), code));
+      await setConfig(db, "photos_refresh_token", (await exchangeCode(c, redirectUri(), code)).refreshToken);
       return go("ok");
     }
 
@@ -134,7 +135,7 @@ Deno.serve(async (req: Request) => {
       if (!/^https:\/\/[^\s#|]+$/.test(back) && !/^http:\/\/localhost(:\d+)?\/[^\s#|]*$/.test(back)) return json({ error: "Adresse de retour invalide." }, 400);
       const state = hex(16);
       await setConfig(db, "photos_oauth_state", `${state}|${back}`);
-      return json({ url: consentUrl(c, redirectUri(), state) });
+      return json({ url: consentUrl(c, redirectUri(), state, PHOTOS_SCOPES) });
     }
     return json({ error: "action" }, 400);
   } catch (e) {

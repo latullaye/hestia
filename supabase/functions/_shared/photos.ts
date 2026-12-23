@@ -4,6 +4,7 @@
 // keeps two albums of its own: "Hestia · Télé" (the current picture, twice: the ambient screen wants more than one) and
 // "Hestia · À supprimer", where the previous pictures go, for the family to empty by hand now and then.
 // Access: the owner's consent (OAuth, a refresh token kept in private.config), asked from Réglages › Télé.
+import { type OAuthClient, accessToken } from "./google-oauth.ts";
 
 export const PHOTOS_SCOPES = [
   "https://www.googleapis.com/auth/photoslibrary.appendonly",           // upload, make the albums
@@ -11,8 +12,6 @@ export const PHOTOS_SCOPES = [
 ];
 export const ALBUM_TV = "Hestia · Télé", ALBUM_TRASH = "Hestia · À supprimer";
 const API = "https://photoslibrary.googleapis.com/v1";
-
-export type OAuthClient = { clientId: string; clientSecret: string };
 
 // The same picture with an invisible note in it: Google Photos merges identical files into one photo, so each copy must
 // differ by a few bytes to be its own photo in the album. JPEG: a comment segment; PNG: a text chunk.
@@ -47,31 +46,8 @@ export function withPngText(png: Uint8Array, text: string): Uint8Array {
 const distinct = (bytes: Uint8Array, mime: Mime, i: number) =>
   i === 0 ? bytes : mime === "image/png" ? withPngText(bytes, `hestia ${i + 1}`) : withComment(bytes, `hestia ${i + 1}`);
 
-export function consentUrl(client: OAuthClient, redirectUri: string, state: string): string {
-  const q = new URLSearchParams({
-    client_id: client.clientId, redirect_uri: redirectUri, response_type: "code", scope: PHOTOS_SCOPES.join(" "),
-    access_type: "offline", prompt: "consent", include_granted_scopes: "true", state,
-  });
-  return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
-}
-
-async function token(params: Record<string, string>): Promise<Record<string, string>> {
-  const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams(params) });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`Google (${r.status}) : ${data.error_description || data.error || "connexion refusée"}`);
-  return data;
-}
-// The consent's code, exchanged for the lasting refresh token
-export async function exchangeCode(client: OAuthClient, redirectUri: string, code: string): Promise<string> {
-  const data = await token({ grant_type: "authorization_code", code, redirect_uri: redirectUri, client_id: client.clientId, client_secret: client.clientSecret });
-  if (!data.refresh_token) throw new Error("Google n'a pas donné d'accès durable : recommencer depuis Réglages.");
-  return data.refresh_token;
-}
-
 export function photosClient(client: OAuthClient, refreshToken: string, fetcher: typeof fetch = fetch) {
-  let access: Promise<string> | null = null;
-  const bearer = () => (access ??= token({ grant_type: "refresh_token", refresh_token: refreshToken, client_id: client.clientId, client_secret: client.clientSecret })
-    .then((d) => d.access_token));
+  const bearer = accessToken(client, refreshToken);
   const call = async (path: string, body: unknown) => {
     const r = await fetcher(`${API}${path}`, { method: "POST", headers: { Authorization: `Bearer ${await bearer()}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await r.json().catch(() => ({}));

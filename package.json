@@ -8,10 +8,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit",
-    "test": "vitest run --exclude tests/tools.test.ts --exclude tests/gcal.test.ts",
+    "test": "vitest run --exclude tests/tools.test.ts --exclude tests/gcal.test.ts --exclude tests/drive.test.ts",
     "test:db": "bash scripts/test-db.sh",
     "icons": "node scripts/make-icons.mjs",
-    "test:tools": "bash scripts/test-db.sh npx vitest run tests/tools.test.ts tests/gcal.test.ts",
+    "test:tools": "bash scripts/test-db.sh npx vitest run tests/tools.test.ts tests/gcal.test.ts tests/drive.test.ts",
     "check:privacy": "bash scripts/check-privacy.sh",
     "check:functions": "bash scripts/check-functions.sh"
   },

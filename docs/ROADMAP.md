@@ -24,7 +24,6 @@ Détail : [FEATURES.md](FEATURES.md).
 | **Statistiques** : fréquence d'achat, répartition des tâches, plats les plus cuisinés | Les données sont dans `activity_log` et la vue `purchases` ; il manque les écrans. |
 | **Du plat à la liste** : ajouter les ingrédients d'un plat prévu aux courses | Claude sait déjà le faire par l'interphone ; un bouton dans la fiche du repas le rendrait direct. |
 | **Suggestions de repas** selon l'historique et la saison | Outil + bouton. |
-| **Copie automatique des pièces vers Google Drive** | Les liens existent (`documents.drive_file_id`), la copie se fait à la main. Il manque l'accès de l'app à Drive (consentement OAuth, comme Google Photos) et une fonction qui dépose chaque nouvelle pièce. |
 | **Anniversaires vers Google** | Aujourd'hui, ils se lisent depuis Google ; un anniversaire créé dans Hestia n'y va pas. |
 | **Notifications Google en direct** (webhooks « watch ») | Remplacerait l'attente de 10 minutes dans le sens Google → Hestia. |
 | **Tâches : historique et équité** | Qui a fait quoi sur un mois ; points, si un jour les enfants participent. |
