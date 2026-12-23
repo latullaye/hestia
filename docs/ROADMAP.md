@@ -40,6 +40,7 @@ Détail : [FEATURES.md](FEATURES.md).
 | Une seule app pour le téléphone et le kiosque | Un code, une base, une doc. | Un kiosque aux besoins très différents (affichage passif sur e-ink, par exemple). |
 | Supabase (Postgres, Auth, Realtime, Edge Functions) | Tout le serveur sans serveur à gérer ; déjà utilisé par l'autre app de la famille. | — |
 | Synchro « maison » plutôt qu'une bibliothèque | Peu de tables, peu d'utilisateurs : 300 lignes lisibles valent mieux qu'une dépendance lourde. Dernière écriture gagne. | Des conflits réels entre appareils (édition simultanée de textes longs). |
+| PDF.js pour les pièces de l'immeuble | La liseuse du navigateur change d'un appareil à l'autre et casse l'allure de l'app. Lourd (2 Mo), donc chargé seulement à l'ouverture d'une pièce. | — |
 | Journal par déclencheurs SQL | Aucun chemin d'écriture ne peut l'oublier. | — |
 | Les occurrences de tâches sont écrites en base | Notifications, statistiques et hors-ligne en dépendent ; la règle est une seule fonction SQL. | — |
 | Repas hors de Google Agenda | Demande explicite. | — |

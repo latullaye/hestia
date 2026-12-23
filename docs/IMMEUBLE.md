@@ -253,7 +253,7 @@ ce qui le compose (`Drill`, `src/lib/books-nav.tsx`). Chaque détail a son adres
 | `#/immeuble/rapports?annee=2025` | les rapports d'une année |
 | `#/immeuble/historique?periode=30` (`7`, `365`, `tout`), `?objet=<id>` | l'historique des modifications, ou celui d'une seule ligne |
 | `#/immeuble/saisie` (`?de=`, `?corrige=`, `?copie=`, `?ligne=`) | saisir une écriture ; en modifier, corriger, copier une ; partager une ligne de relevé |
-| `#/immeuble/piece/<id>?page=2` | une pièce, ouverte à sa page, et les lignes de relevé qu'elle porte |
+| `#/immeuble/piece/<id>?page=2` | une pièce, ouverte à sa page, et les lignes de relevé qu'elle porte ; `&plein=1` : la liseuse sur toute la fenêtre |
 | `#/immeuble/baux?logement=<code>` | un logement et son bail (un clic dans le dessin de l'immeuble) |
 | `#/immeuble/hypotheque` | l'hypothèque : soldes, taux, livres à côté des relevés du prêt |
 | `#/immeuble/configuration?vue=logements` | la configuration (`logements`, `comptes`, `regles`, `exercices`, `cles`, `banques`, `pieces`) |
@@ -309,6 +309,11 @@ lire et ajouter, jamais remplacer ni effacer un fichier : retirer une pièce, c'
 dit sa sorte (relevé, facture, TAL, bail, autre), ses dates (période d'un relevé), sa taille, son nombre de pages et ce
 à quoi elle se rattache (`bill_id`, `tal_document_id`, `lease_id`). Une ligne de relevé dit sur quelle pièce et à quelle
 page elle est imprimée (`bank_transactions.document_id`, `page`).
+
+L'app dessine les pages elle-même (`src/components/DocumentReader.tsx`, le calcul dans `src/lib/pdf-layout.ts`) avec PDF.js
+(`pdfjs-dist`, `src/lib/pdf.ts`). PDF.js n'est pas dans le paquet de l'app : `vite.config.ts` le copie à côté, dans
+`pdfjs-<version>/`, sans son moteur de scripts ; il se charge à la première pièce ouverte et le service worker le garde.
+Seules les pages proches de ce qu'on regarde sont dessinées.
 
 Les pièces sont aussi dans le Google Drive de la famille. Une fiche garde l'identifiant du fichier et celui de son dossier
 (`drive_file_id`, `drive_folder_id`), pas les adresses : `driveFileUrl`, `driveFolderUrl` et `driveId`

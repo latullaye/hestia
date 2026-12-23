@@ -42,7 +42,7 @@ export const booksPath = {
   balance: (o: { annee?: number; au?: string }) => `/immeuble/balance${query(o)}`,
   // The entry editor: a new entry, one changed (de), corrected in a closed period (corrige), copied (copie), or the
   // entry of a bank line, shared between several accounts (ligne)
-  document: (id: string, page?: number | null) => `/immeuble/piece/${id}${query({ page })}`,
+  document: (id: string, page?: number | null, full = false) => `/immeuble/piece/${id}${query({ page, plein: full ? 1 : null })}`, // full: the reader over the whole window
   edit: (o: { de?: string; corrige?: string; copie?: string; ligne?: string } = {}) => `/immeuble/saisie${query(o)}`,
 };
 

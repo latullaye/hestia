@@ -51,6 +51,7 @@ src/                      l'app web (React + TypeScript + Vite)
   lib/books-nav.tsx       l'immeuble : une adresse par détail, chiffres cliquables (Drill), onglets sur ordinateur
   lib/entry-form.ts       l'immeuble : l'éditeur d'écriture (lignes saisies → lignes d'écriture, répartition au cent)
   lib/documents.ts        l'immeuble : envoyer une pièce au stockage privé, la garder sur l'appareil ; lib/zip.ts l'archive
+  lib/pdf.ts, pdf-layout.ts  la liseuse des pièces : PDF.js chargé à la demande, place des pages (components/DocumentReader.tsx)
   lib/building-plan.ts    l'immeuble : la place de chaque logement dans le dessin (components/BuildingPlan.tsx le dessine)
   lib/table.tsx           colonnes triables et filtrables, état dans l'adresse (Journal, Banque)
   pages/                  un fichier par écran (Kiosk.tsx : la tablette)

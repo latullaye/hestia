@@ -462,9 +462,15 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
 - **Pièces** (relevés PDF, factures, papiers du TAL, baux) : gardées par Hestia dans un espace privé de Supabase (adultes
   avec deux facteurs ; rien ne s'y modifie ni ne s'y efface), une fois par contenu. Un montant de la banque, une ligne du
   grand livre (colonne « Pièce ») ou une écriture (section « Pièces ») ouvre son relevé **à la bonne page** ; une facture
-  ouvre son fichier. La visionneuse (`#/immeuble/piece/<id>?page=N`) montre aussi les lignes de relevé portées par la
-  pièce ; « Télécharger » et « Fenêtre à part ». Une pièce ouverte une fois reste sur l'appareil (lisible hors ligne) ;
+  ouvre son fichier. La page de la pièce (`#/immeuble/piece/<id>?page=N`) montre aussi les lignes de relevé qu'elle
+  porte ; « Télécharger » et « Fenêtre à part ». Une pièce ouverte une fois reste sur l'appareil (lisible hors ligne) ;
   la déconnexion l'efface. Envoyer une pièce demande le réseau (`src/lib/documents.ts`, `_shared/documents.ts`).
+- **La liseuse des pièces** (`src/components/DocumentReader.tsx`) : Hestia dessine elle-même les pages, l'une sous l'autre,
+  sans la liseuse du navigateur, pareil sur ordinateur et téléphone. Une barre fine : page précédente et suivante,
+  agrandissement (aussi Ctrl+molette, ou deux doigts ; toucher le pourcentage revient à la largeur), plein écran (Échap ou
+  « retour » en sort). Le texte se sélectionne et se copie. « Fenêtre à part » ouvre la même liseuse dans une fenêtre
+  (`&plein=1`), à la page où on est. PDF et images ; un autre type de fichier se télécharge. Le moteur se charge à la
+  première pièce ouverte, puis reste sur l'appareil, pour lire hors ligne.
 - **Dans Google Drive aussi** : une pièce garde le lien vers le même fichier dans Google Drive et vers son dossier. « Ouvrir
   dans Drive » et « Dossier Drive » sur la page de la pièce ; deux icônes dans les pièces d'une facture, d'un papier du TAL
   et d'une écriture. Une pièce qui n'y est pas le dit ; « Relier à Drive » y colle les deux liens. Immeuble › Configuration
