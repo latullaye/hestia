@@ -693,6 +693,11 @@ montrent plus de choses.
   - les raccourcis clavier restent : 1, 2, 3 pour les vues, A pour l'ajustement, les flèches d'un risque à l'autre.
 - **À la souris**, les lignes et les boutons réagissent au survol. Les feuilles d'édition s'ouvrent en fenêtre au centre.
 
+## Version de l'app
+
+**Réglages › À propos** donne la version (« Hestia 1.80 ») et la date de sa construction. Le second nombre monte d'un à
+chaque changement fusionné : deux appareils au même numéro ont la même app ([ARCHITECTURE.md](ARCHITECTURE.md), « Déploiement »).
+
 ## Hors ligne
 
 Tout se lit et se modifie hors ligne, sauf : l'interphone, le journal, la synchro Google, la création d'une adresse de

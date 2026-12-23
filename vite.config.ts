@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createReadStream, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
 import react from "@vitejs/plugin-react";
@@ -37,13 +38,24 @@ const pdfjs = (): Plugin => ({
   generateBundle() { for (const [name, file] of pdfjsFiles) this.emitFile({ type: "asset", fileName: `${pdfjsDir}/${name}`, source: readFileSync(file) }); },
 });
 
+// "1.80": the major number is chosen by hand (package.json), the second counts the changes merged into main, so nobody
+// bumps it and two branches never collide on it. It needs the whole history: a shallow clone (CI) or no git at all shows
+// the major number alone rather than a wrong count.
+const appVersion = () => {
+  const major = (JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string }).version.split(".")[0];
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  try {
+    return git("rev-parse", "--is-shallow-repository") === "false" ? `${major}.${git("rev-list", "--count", "--first-parent", "HEAD")}` : major;
+  } catch { return major; }
+};
+
 const shortcutIcons = (name: string) => [96, 192].map((n) => ({ src: `icons/shortcut-${name}-${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose: "any" }));
 
 export default defineConfig({
   // Relative paths: the same build works at https://<user>.github.io/hestia/ and at a domain's root
   base: "./",
   resolve: { alias: { "@shared": fileURLToPath(new URL("./supabase/functions/_shared", import.meta.url)) } },
-  define: { __PDFJS_DIR__: JSON.stringify(pdfjsDir), __APP_VERSION__: JSON.stringify(process.env.npm_package_version), __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
+  define: { __PDFJS_DIR__: JSON.stringify(pdfjsDir), __APP_VERSION__: JSON.stringify(appVersion()), __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   plugins: [
     react(),
     csp(),
