@@ -1,5 +1,5 @@
 // Choosing an account by typing, as in the former app: "54" finds 5400 and its neighbours, "assur" finds 5300 Assurances.
-// Every word typed must be found (code, name or kind, accents ignored); codes that start with what is typed come first.
+// Every word typed must be found (code, name, kind or note: "plombier" finds Entretien if its note says so; accents ignored); codes that start with what is typed come first.
 // Keys: up and down move, Enter picks, Escape closes, Tab moves on. The list floats above the sheet that holds it.
 import { ChevronDown } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -22,9 +22,14 @@ export function filterOptions(options: PickerOption[], query: string): PickerOpt
   return hits.map((o, i) => [o, i] as const).sort((a, b) => lead(a[0]) - lead(b[0]) || a[1] - b[1]).map(([o]) => o);
 }
 
-export const accountOptions = (accounts: Pick<LedgerAccount, "id" | "code" | "name" | "kind">[], by: "code" | "id" = "code"): PickerOption[] =>
+type Listed = Pick<LedgerAccount, "id" | "code" | "name" | "kind"> & { note?: string | null };
+// The accounts a form offers: the active ones, and those it already holds (an old bill on an account hidden since)
+export const pickable = <T extends { code: string; active: boolean }>(accounts: T[], held: (string | null | undefined)[] = []): T[] =>
+  accounts.filter((a) => a.active || held.includes(a.code));
+
+export const accountOptions = (accounts: Listed[], by: "code" | "id" = "code"): PickerOption[] =>
   [...accounts].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.code.localeCompare(b.code, undefined, { numeric: true }))
-    .map((a) => ({ value: by === "code" ? a.code : a.id, label: `${a.code} ${a.name}`, group: KIND_LABELS[a.kind] }));
+    .map((a) => ({ value: by === "code" ? a.code : a.id, label: `${a.code} ${a.name}`, group: KIND_LABELS[a.kind], search: a.note ?? undefined }));
 
 type Props = {
   options: PickerOption[]; value: string; onChange: (value: string) => void;
@@ -105,7 +110,7 @@ export function Picker({ options, value, onChange, placeholder = "Taper pour che
 (Picker as unknown as { fieldControl: boolean }).fieldControl = true;
 
 // The usual case: an account, by its code. extra adds choices before the accounts (« Tous », « Loyer d'un logement »).
-export function AccountPicker({ accounts, extra = [], ...p }: Omit<Props, "options"> & { accounts: Pick<LedgerAccount, "id" | "code" | "name" | "kind">[]; extra?: PickerOption[] }) {
+export function AccountPicker({ accounts, extra = [], ...p }: Omit<Props, "options"> & { accounts: Listed[]; extra?: PickerOption[] }) {
   const options = useMemo(() => [...extra, ...accountOptions(accounts)], [accounts, extra]);
   return <Picker options={options} placeholder="Code ou nom du compte" {...p} />;
 }

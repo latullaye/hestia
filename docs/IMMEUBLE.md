@@ -259,6 +259,18 @@ plan comptable, règles, exercices et comptes bancaires. L'hypothèque est un é
 l'app met deux logements par étage depuis le haut dans leur ordre, le dernier seul au rez-de-chaussée sur toute la
 largeur (`planOf`) ; « Garder ces places » les enregistre pour les ajuster. Deux logements au même endroit sont signalés.
 
+## Un plan comptable court
+
+- **Un compte par question qu'on se pose** (combien d'assurances, de taxes…), pas un par fournisseur ni par chantier : le
+  détail d'un chantier est dans Travaux, celui d'une réparation dans la facture. Pas de compte-titre (« DÉPENSES ») :
+  l'app groupe par nature, et un titre finirait par recevoir une écriture.
+- **La note dit à quoi le compte sert.** Elle s'affiche dans Configuration › Plan comptable, et ses mots le font trouver.
+- **Un compte qui ne sert plus devient inactif** : il n'est plus proposé (`pickable` garde celui qu'une facture ou une
+  règle porte déjà), et ses soldes restent dans les rapports, années fermées comprises.
+- **Un compte utilisé ne se retire pas et ne change pas de code** (`private.v_ledger_account_kept`) : les règles, les
+  fournisseurs et les factures le nomment par son code ; `1210`, `2100`, `2210`, `2300`, `3220`, `4100`, `4150` et `5100` sont aussi
+  nommés dans le code (`rent.ts`, `bills.ts`).
+
 ## Répartir entre les logements : les clés
 
 Chaque ligne d'un compte réparti (revenus, dépenses, quelques comptes de bilan) dit comment elle se partage entre les

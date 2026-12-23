@@ -251,7 +251,10 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   const ledger_accounts = [acc("1110", "Encaisse", "actif"), acc("1310", "Bâtiment", "actif"), acc("2300", "Hypothèque", "passif"),
     acc("3100", "Mise de fonds Alex", "capitaux", false, "m-alex"), acc("3110", "Contributions Sam", "capitaux", false, "m-sam"), acc("1210", "Loyers à recevoir", "actif", true), acc("2210", "Loyers payés d'avance", "passif", true), acc("4100", "Loyers", "revenu", true), acc("5400", "Entretien et réparations", "depense", true), acc("5600", "Taxes municipales", "depense", true),
     acc("1360", "Améliorations", "actif"), acc("2100", "Comptes fournisseurs", "passif"), acc("3220", "Contributions conjointes", "capitaux"), acc("5100", "Intérêts hypothécaires", "depense", true),
-    acc("5200", "Chauffage et électricité", "depense", true)];
+    acc("5200", "Chauffage et électricité", "depense", true),
+    { ...acc("1330", "Travaux de 2023", "actif"), active: false, note: "Travaux terminés : les nouveaux vont au 1360." }];
+  const uses: Record<string, string> = { 5400: "Plombier, électricien, peinture, quincaillerie, extermination", 1360: "Tout chantier qui améliore l'immeuble ; le détail est dans Travaux" };
+  for (const a of ledger_accounts) a.note ??= uses[a.code] ?? null;
   let k = 0;
   const entry = (entry_date: string, description: string, lines: Tables["journal_entries"]["lines"], source = "import") =>
     ({ id: `je-${++k}`, building_id: b, entry_date, description, source, source_ref: null, lines, reverses_id: null, note: null, ...sync });
