@@ -227,42 +227,6 @@ export function equityByOwner(bs: BalanceSheet, accounts: LedgerAccount[]): Equi
   };
 }
 
-// ---------- The books against another source's figures (the former app, the accountant) ----------
-// What the source said for a year: each account's natural balance at the year end, and the year's income statement,
-// with the part of the units where the family lives. A gap keeps both figures: it is shown, never corrected here.
-export type Control = {
-  year: number; end: string; balances: Record<string, number>;
-  revenue: number; expenses: number; personal_revenue: number; personal_expenses: number;
-};
-export type Gap = { what: string; books: number; other: number };
-export type YearCheck = {
-  year: number; revenue: number; expenses: number; net: number; personalExpenses: number;
-  balanced: boolean; gaps: Gap[];
-};
-
-export function compareYears(
-  entries: JournalEntry[], accounts: LedgerAccount[], units: BuildingUnit[], controls: Control[], building_id: string,
-): YearCheck[] {
-  const byCode = new Map(accounts.map((a) => [a.code, a]));
-  return [...controls].sort((a, b) => a.year - b.year).map((c) => {
-    const from = `${c.year}-01-01`, gaps: Gap[] = [];
-    const same = (a: number, b: number) => cents(a) === cents(b);
-    const inc = incomeStatement(entries, accounts, units, { from, to: c.end, building_id });
-    const personal = (rows: typeof inc.revenue) => rows.reduce((s, r) => s + cents(r.personal), 0) / 100;
-    const mine = { revenue: inc.totals.revenue, expenses: inc.totals.expenses, personal_revenue: personal(inc.revenue), personal_expenses: personal(inc.expenses) };
-    const LABEL = { revenue: "Revenus de l'année", expenses: "Dépenses de l'année", personal_revenue: "Revenus du logement de la famille", personal_expenses: "Dépenses du logement de la famille" };
-    for (const k of Object.keys(LABEL) as (keyof typeof LABEL)[]) if (!same(mine[k], c[k] ?? 0)) gaps.push({ what: LABEL[k], books: mine[k], other: c[k] ?? 0 });
-    // Each account's balance at the year end: those the books have, and those only the other source has
-    const tb = new Map(trialBalance(entries, accounts, { to: c.end, building_id }).map((t) => [t.account.code, t.balance]));
-    for (const code of [...new Set([...tb.keys(), ...Object.keys(c.balances)])].sort()) {
-      const books = tb.get(code) ?? 0, other = c.balances[code] ?? 0;
-      if (!same(books, other)) gaps.push({ what: `Solde du ${code}${byCode.get(code) ? ` ${byCode.get(code)!.name}` : ""} au ${c.end}`, books, other });
-    }
-    const bs = balanceSheet(entries, accounts, c.end, from, building_id);
-    return { year: c.year, revenue: mine.revenue, expenses: mine.expenses, net: inc.totals.net, personalExpenses: mine.personal_expenses, balanced: bs.balanced, gaps };
-  });
-}
-
 // ---------- One account, line by line (the general ledger) ----------
 // Every line that moves the account over the range, oldest first, with the balance after it in the account's natural
 // sign, from the balance carried in before the range. With a unit, only that unit's part of each line counts (a line
