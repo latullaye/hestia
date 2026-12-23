@@ -473,6 +473,10 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   ouvre son fichier. La visionneuse (`#/immeuble/piece/<id>?page=N`) montre aussi les lignes de relevé portées par la
   pièce ; « Télécharger » et « Fenêtre à part ». Une pièce ouverte une fois reste sur l'appareil (lisible hors ligne) ;
   la déconnexion l'efface. Envoyer une pièce demande le réseau (`src/lib/documents.ts`, `_shared/documents.ts`).
+- **Dans Google Drive aussi** : une pièce garde le lien vers le même fichier dans Google Drive et vers son dossier. « Ouvrir
+  dans Drive » et « Dossier Drive » sur la page de la pièce ; deux icônes dans les pièces d'une facture, d'un papier du TAL
+  et d'une écriture. Une pièce qui n'y est pas le dit ; « Relier à Drive » y colle les deux liens. Immeuble › Configuration
+  › Pièces donne la liste, celles qui manquent dans Drive en premier (`src/components/DriveLinks.tsx`).
 - **Joindre un fichier** à une facture (enregistrée), à un papier du TAL : la pièce s'ajoute à sa liste, « Retirer » la
   retire (au journal). Un relevé PDF lu par Claude est gardé avec ses lignes, chacune avec sa page.
 - **Pièces de Brique** (Immeuble › Configuration › Pièces) : la reprise crée les fiches des relevés, factures et papiers du TAL ;

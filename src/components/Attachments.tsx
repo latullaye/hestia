@@ -7,6 +7,7 @@ import { Drill, booksPath } from "../lib/books-nav";
 import { addDocument, sizeText } from "../lib/documents";
 import { useSyncStatus, useTable } from "../lib/hooks";
 import { store } from "../lib/store";
+import { DriveIcons } from "./DriveLinks";
 import { confirmDialog, toast } from "./ui";
 
 type Link = { bill_id: string } | { tal_document_id: string } | { lease_id: string };
@@ -36,6 +37,7 @@ export function Attachments({ buildingId, kind, link, title, date }: { buildingI
         <div key={d.id} className="row" style={{ gap: 8 }}>
           <Paperclip /><span className="grow"><Drill to={booksPath.document(d.id)}>{d.file_name}</Drill></span>
           <span className="small muted">{d.uploaded_at ? sizeText(d.size) : "à envoyer"}</span>
+          <DriveIcons d={d} />
           <button className="btn small" onClick={() => void remove(d.id, d.file_name)}>Retirer</button>
         </div>
       ))}

@@ -297,6 +297,11 @@ dit sa sorte (relevé, facture, TAL, bail, autre), ses dates (période d'un rele
 à quoi elle se rattache (`bill_id`, `tal_document_id`, `lease_id`). Une ligne de relevé dit sur quelle pièce et à quelle
 page elle est imprimée (`bank_transactions.document_id`, `page`).
 
+Les pièces sont aussi dans le Google Drive de la famille. Une fiche garde l'identifiant du fichier et celui de son dossier
+(`drive_file_id`, `drive_folder_id`), pas les adresses : `driveFileUrl`, `driveFolderUrl` et `driveId`
+(`_shared/documents.ts`) font l'aller-retour. Hestia ne copie pas elle-même un fichier vers Drive : une nouvelle pièce
+y est déposée à la main, puis reliée ; d'ici là, l'app dit qu'elle n'y est pas.
+
 Le plan gratuit permet 1 Go et 50 Mo par fichier : des années de relevés et de papiers en prennent une petite part
 (Configuration › Pièces dit la place prise). Une fiche peut exister avant son fichier (`uploaded_at` vide) : c'est le cas après la reprise, jusqu'à ce que
 les fichiers soient choisis.

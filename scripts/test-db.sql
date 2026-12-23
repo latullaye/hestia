@@ -983,6 +983,12 @@ do $$ begin
     assert false, 'the same file once';
   exception when unique_violation then null;
   end;
+  update public.documents set drive_file_id = 'fichier_Drive-01', drive_folder_id = 'dossier_Drive-01' where id = 'b6000000-0000-0000-0000-000000000001';
+  begin
+    update public.documents set drive_file_id = 'https://drive.google.com/file/d/x' where id = 'b6000000-0000-0000-0000-000000000001';
+    assert false, 'an identifier of Google Drive, not an address (20261223020000)';
+  exception when check_violation then null;
+  end;
   begin
     update public.bank_transactions set page = 0 where description = 'Réparation';
     assert false, 'a page counts from 1';
@@ -996,7 +1002,7 @@ do $$ begin
   update storage.objects set name = 'remplacé' where bucket_id = 'books';
   delete from storage.objects where bucket_id = 'books';
   assert (select count(*) from storage.objects where bucket_id = 'books' and name like '%/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa') = 1, 'a file is never replaced nor deleted';
-  assert (select count(*) from public.activity_log where entity_type = 'documents') = 1, 'documents in the journal';
+  assert (select count(*) from public.activity_log where entity_type = 'documents') = 2, 'documents in the journal, their links to Drive too';
 end $$;
 -- The equity of each co-owner (20261222050000): an equity account may belong to an adult, nothing else does
 insert into public.ledger_accounts (id, code, name, kind, owner_id) values

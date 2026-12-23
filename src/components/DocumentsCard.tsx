@@ -1,12 +1,15 @@
 // Immeuble › Configuration › the documents kept in Hestia: how many, how much room they take (the free plan holds 1 Go), and
 // those taken over from Brique that wait for their file. Choosing the folder the export script filled sends each file
-// whose content matches a waiting row, and only those.
+// whose content matches a waiting row, and only those. Below, every document with its links to Google Drive; those that
+// are not there yet come first.
 import { FileUp } from "lucide-react";
 import { useState } from "react";
 import { KINDS } from "@shared/documents.ts";
+import { Drill, booksPath } from "../lib/books-nav";
 import { sendWaiting, sizeText } from "../lib/documents";
 import { plural } from "../lib/domain";
 import { useSyncStatus, useTable } from "../lib/hooks";
+import { DriveIcons } from "./DriveLinks";
 import { Field, toast } from "./ui";
 
 const QUOTA = 1_073_741_824;
@@ -18,6 +21,8 @@ export function DocumentsCard({ buildingId }: { buildingId: string }) {
   const kept = docs.filter((d) => d.uploaded_at), waiting = docs.filter((d) => !d.uploaded_at);
   const used = kept.reduce((s, d) => s + d.size, 0);
   const byKind = Object.entries(KINDS).map(([k, label]) => [label, kept.filter((d) => d.kind === k).length] as const).filter(([, n]) => n);
+  const missing = kept.filter((d) => !d.drive_file_id).length;
+  const listed = [...kept].sort((a, z) => Number(!!a.drive_file_id) - Number(!!z.drive_file_id) || (z.doc_date ?? "").localeCompare(a.doc_date ?? ""));
   const send = async (files: FileList | null) => {
     if (!files?.length) return;
     let sent = 0, other = 0, failed = 0;
@@ -47,7 +52,20 @@ export function DocumentsCard({ buildingId }: { buildingId: string }) {
         </>}
         {busy && <span className="small muted" role="status"><FileUp /> {busy}</span>}
         {report && <span className="small">{report}</span>}
+        {!!kept.length && <span className="small" style={missing ? { color: "var(--warn)" } : undefined}>
+          {missing ? `${plural(missing, "pièce n'est pas encore", "pièces ne sont pas encore")} dans Google Drive` : "Toutes les pièces sont aussi dans Google Drive"}</span>}
       </div>
+      {!!listed.length && (
+        <div className="card flush list">
+          {listed.map((d) => (
+            <div key={d.id} className="row" style={{ gap: 10 }}>
+              <span className="small muted" style={{ minWidth: 92 }}>{d.doc_date ?? KINDS[d.kind]}</span>
+              <span className="grow"><Drill to={booksPath.document(d.id)}>{d.title}</Drill></span>
+              {d.drive_file_id ? <DriveIcons d={d} /> : <span className="small" style={{ color: "var(--warn)" }}>Pas dans Drive</span>}
+            </div>
+          ))}
+        </div>
+      )}
     </>
   );
 }
