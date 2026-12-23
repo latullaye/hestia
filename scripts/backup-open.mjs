@@ -13,10 +13,12 @@ import { webcrypto as crypto } from "node:crypto";
 export async function openBackup(sealed, passphrase) {
   if (sealed?.format !== "hestia-backup/1") throw new Error("Ce fichier n'est pas une sauvegarde de Hestia.");
   const unb64 = (s) => Uint8Array.from(Buffer.from(s, "base64"));
+  const n = sealed.kdf?.iterations; // read before anything proves the file is ours: a huge count would hang here
+  if (!Number.isInteger(n) || n < 1 || n > 5_000_000) throw new Error("Ce fichier n'est pas une sauvegarde de Hestia (nombre de tours hors limites).");
   let zipped;
   try {
     const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
-    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: unb64(sealed.kdf.salt), iterations: sealed.kdf.iterations },
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: unb64(sealed.kdf.salt), iterations: n },
       base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
     zipped = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(sealed.cipher.iv) }, key, unb64(sealed.data)));
   } catch {

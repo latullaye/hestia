@@ -105,7 +105,7 @@ export function cashFlow(b: Input, year: number): CashFlow {
         const row = financing.get(l.account.id) ?? { received: 0, paid: 0 };
         if (l.v > 0 || e.source === "adjustment") row.received += l.v; else row.paid += l.v;
         financing.set(l.account.id, row);
-      } else if (l.account.kind === "passif" && l.v < 0 && billTotal > 0) {
+      } else if (l.account.kind === "passif" && l.v < 0 && billTotal > 0 && bill?.mode !== "cash") { // a cash bill's: what was paid beyond it
         const split = allocate(dollars(-l.v), [...parts].map(([code, v]) => ({ unit_id: code, percent: (v / billTotal) * 100 })));
         for (const p of split) {
           const target = byCode.get(p.unit_id);

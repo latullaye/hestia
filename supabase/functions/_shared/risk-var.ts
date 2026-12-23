@@ -249,11 +249,21 @@ function select(x: Float64Array, k: number): number {
   }
   return x[k];
 }
+// The worst 5 % of the draws (to the whole draw above when 5 % of them is not a whole number): those beyond the VaR, and, when draws are tied at the VaR (rare risks: most draws
+// lose nothing), only the part of the tied ones that completes the 5 %. Taking all of them would spread the bad cases over
+// the good ones, down to the expected loss.
+function tailWeights(t: Float64Array, var95: number): { beyond: number; tied: number; size: number } {
+  let beyond = 0, ties = 0;
+  for (let k = 0; k < t.length; k++) if (t[k] > var95) beyond++; else if (t[k] === var95) ties++;
+  const missing = Math.max(0, t.length * 0.05 - beyond);
+  return { beyond, tied: ties ? Math.min(1, missing / ties) : 0, size: beyond + (ties ? Math.min(ties, missing) : 0) };
+}
 function summarize(t: Float64Array, levels: Level[], model: RiskModel): Stats {
   const var95 = quantile(t, 0.95);
-  let tail = 0, tailN = 0, sum = 0, over = 0;
-  for (let k = 0; k < t.length; k++) { sum += t[k]; if (t[k] >= var95) { tail += t[k]; tailN++; } if (t[k] > model.threshold) over++; }
-  return { el: expectedLoss(levels), elSim: sum / t.length, var95, cvar95: tailN ? tail / tailN : var95, pOver: over / t.length, levels };
+  const w = tailWeights(t, var95);
+  let tail = 0, sum = 0, over = 0;
+  for (let k = 0; k < t.length; k++) { sum += t[k]; if (t[k] > var95) tail += t[k]; else if (t[k] === var95) tail += w.tied * t[k]; if (t[k] > model.threshold) over++; }
+  return { el: expectedLoss(levels), elSim: sum / t.length, var95, cvar95: w.size ? tail / w.size : var95, pOver: over / t.length, levels };
 }
 export function simulate(d: RiskData, view: View, model: RiskModel, dr: Draws, o: Options = {}) {
   const corr = o.corr ?? true;
@@ -270,13 +280,13 @@ export function contributions(d: RiskData, view: View, model: RiskModel, dr: Dra
   return tailShares(simulate(d, view, model, dr, o), dr);
 }
 export function tailShares(sim: ReturnType<typeof simulate>, dr: Draws): Contribution[] {
-  const { stats, t, Z } = sim, N = dr.n, tail: number[] = [];
-  for (let k = 0; k < N; k++) if (t[k] >= stats.var95) tail.push(k);
+  const { stats, t, Z } = sim, N = dr.n, w = tailWeights(t, stats.var95), tail: number[] = [], ties: number[] = [];
+  for (let k = 0; k < N; k++) if (t[k] > stats.var95) tail.push(k); else if (w.tied && t[k] === stats.var95) ties.push(k);
   return stats.levels.map((l) => {
     const off = dr.ids.indexOf(l.id) * N;
-    let s = 0;
-    for (const k of tail) if (Z[off + k] < l.zp) s += Math.exp(l.mu + l.sigma * dr.S[off + k]);
-    return { id: l.id, code: l.code, value: tail.length ? s / tail.length : 0 };
+    const sum = (ks: number[]) => { let s = 0; for (const k of ks) if (Z[off + k] < l.zp) s += Math.exp(l.mu + l.sigma * dr.S[off + k]); return s; };
+    const s = sum(tail) + (ties.length ? w.tied * sum(ties) : 0);
+    return { id: l.id, code: l.code, value: w.size ? s / w.size : 0 };
   }).sort((a, b) => b.value - a.value || a.code - b.code);
 }
 

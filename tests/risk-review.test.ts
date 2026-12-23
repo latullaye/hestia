@@ -50,6 +50,8 @@ describe("changes since the last review", () => {
     expect(reviewChanges(was, is)).toEqual([]);
     const a = { ...was, model: DEFAULT_MODEL }, b = { ...was, model: { ...DEFAULT_MODEL, threshold: 150_000 } };
     expect(reviewChanges(a, b)).toEqual([{ group: "hypotheses", subject: "Modèle en dollars", what: "changed", parts: [{ label: "Seuil « perdre plus de »", from: "100\u00a0k$", to: "150\u00a0k$" }] }]);
+    const drawn = { ...was, model: { ...DEFAULT_MODEL, draws: 50_000, seed: 7 } };
+    expect(reviewChanges(a, drawn)[0].parts).toEqual([{ label: "Tirages", from: String(DEFAULT_MODEL.draws), to: "50000" }, { label: "Graine", from: String(DEFAULT_MODEL.seed), to: "7" }]);
     expect(reviewChanges(was, b)).toEqual([]);
     // a snapshot that kept only the model (no register) compares nothing else
     expect(reviewChanges({ model: DEFAULT_MODEL }, b).map((c) => c.group)).toEqual(["hypotheses"]);

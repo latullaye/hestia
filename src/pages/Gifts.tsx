@@ -229,8 +229,9 @@ function GiftSheet({ gift, person, me, today, onClose }: { gift: Gift; person: G
     const kind = occasion === "christmas" ? f.kind : null;
     if (theirWish) { if (occasion) planIdea(gift, person, me, occasion, year, false, kind); onClose(); return; }
     if (!occasion && gift.occasion && gift.wish_id) { backToIdeas(gift); onClose(); return; } // their wish is the idea
-    // Back to an idea: no longer "bought" either, or it would vanish from the ideas
-    const bought = occasion ? {} : { bought_at: null, bought_by: null };
+    // Back to an idea: no longer "bought" either, or it would vanish from the ideas. Already without a date (bought through
+    // Claude, say), it is only edited: what is known of it stays.
+    const bought = occasion || !gift.occasion ? {} : { bought_at: null, bought_by: null };
     store.put("gifts", { ...gift, title: f.title.trim(), note: f.note.trim() || null, url: f.url.trim() || null, occasion, year, kind, ...bought });
     onClose();
   };

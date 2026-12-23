@@ -152,13 +152,14 @@ propres ramenées à 1e-6 au moins, diagonale remise à 1).
 **Simulation** : 100 000 tirages, graine fixe, les mêmes nombres pour toutes les vues et pour chaque mesure essayée (les
 écarts sont stables). Dans un tirage, le risque j arrive si sa normale corrélée Z_j < Φ⁻¹(p_j), et coûte un montant tiré
 dans sa log-normale (tirages de montant indépendants). VaR : le quantile 95 (interpolé, comme numpy) ; CVaR : la moyenne
-des tirages au-delà. La perte attendue affichée est exacte, Σ p_j × exp(μ_j + σ_j² / 2) ; la moyenne des tirages la
+des 5 % pires tirages, arrondis au tirage entier (`tailWeights` ; des tirages égaux à la limite se partagent la place qui reste, ce qui compte
+quand presque tous valent 0). La perte attendue affichée est exacte, Σ p_j × exp(μ_j + σ_j² / 2) ; la moyenne des tirages la
 vérifie.
 
 **« Sans corrélation »** : des tirages indépendants, et sans la réserve partagée ni l'aggravation (qui viennent des
 liens). L'écart avec la vue normale est la **prime de corrélation**.
 
-**Contribution d'un risque** : sa perte moyenne dans les tirages au-delà de la VaR 95. Leur somme est la CVaR.
+**Contribution d'un risque** : sa perte moyenne dans ces 5 % pires tirages. Leur somme est la CVaR.
 
 **Gain d'une mesure en dollars** : CVaR 95 actuelle, moins la même si la mesure passait en place (mêmes tirages) ; de
 même pour la perte attendue.

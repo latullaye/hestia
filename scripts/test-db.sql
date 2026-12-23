@@ -570,6 +570,17 @@ do $$ begin
   assert (select code from public.risks where title = 'Même code') = 3, 'a code already taken: the next free one';
 end $$;
 rollback;
+-- An effect or a link taken away: the journal keeps what it was between (20261223200000; rolled back, the tool tests use them)
+begin;
+update public.risk_mitigation_effects set deleted_at = now();
+update public.risk_links set deleted_at = now();
+do $$ begin
+  assert (select data #>> '{mitigation_id,0}' = '91000000-0000-0000-0000-000000000001' and data #>> '{risk_id,0}' = '90000000-0000-0000-0000-000000000001'
+    from public.activity_log where entity_type = 'risk_mitigation_effects' and action = 'delete'), 'the measure and the risk of an effect';
+  assert (select data #>> '{risk_a_id,0}' = '90000000-0000-0000-0000-000000000001' and data #>> '{risk_b_id,0}' = '90000000-0000-0000-0000-000000000002'
+    from public.activity_log where entity_type = 'risk_links' and action = 'delete'), 'the two risks of a link';
+end $$;
+rollback;
 update public.risk_mitigations set status = 'en_place' where id = '91000000-0000-0000-0000-000000000001';
 do $$ begin
   assert (select done_at is not null from public.risk_mitigations where id = '91000000-0000-0000-0000-000000000001'), 'in place since';
@@ -683,6 +694,9 @@ do $$ begin
   assert (select via from public.activity_log where entity_type = 'watch_items' and data ? 'downloaded_at' order by id desc limit 1) = 'kiosk', 'the kiosk says where';
   assert not exists (select 1 from public.activity_log where entity_type = 'watch_items' and action = 'update' and data ? 'overview'), 'the server''s refresh is not logged';
   assert not exists (select 1 from public.activity_log where entity_type = 'watch_seasons'), 'nor the seasons it writes';
+  assert (select array_agg(tgname::text order by tgname) from pg_trigger where tgrelid = 'public.watch_items'::regclass and tgname like 'z_enrich%') = '{z_enrich,z_enrich_changed}'
+    and (select pg_get_triggerdef(oid) from pg_trigger where tgrelid = 'public.watch_items'::regclass and tgname = 'z_enrich') ilike '%AFTER INSERT ON%'
+    and (select pg_get_triggerdef(oid) from pg_trigger where tgrelid = 'public.watch_items'::regclass and tgname = 'z_enrich_changed') ilike '%tmdb_id IS DISTINCT FROM%', 'a note on a film does not ask TMDB again (20261223200000)';
 end $$;
 
 -- ---------- A season to come marked to watch; a Letterboxd account (20261219180000) ----------
@@ -1049,6 +1063,21 @@ do $$ begin
     assert false, 'nor renumbered';
   exception when check_violation then null;
   end;
+  -- named by a supplier, a rule or a bill, before any entry (20261223200000)
+  insert into public.suppliers (id, building_id, name, default_account) values ('bf000000-0000-0000-0000-000000000001', (select id from public.buildings limit 1), 'Fournisseur du 9998', '9998');
+  begin
+    update public.ledger_accounts set code = '9997' where code = '9998';
+    assert false, 'an account a supplier names is not renumbered';
+  exception when check_violation then null;
+  end;
+  update public.suppliers set deleted_at = now() where id = 'bf000000-0000-0000-0000-000000000001';
+  insert into public.bank_rules (id, building_id, name, pattern, template) values ('bf000000-0000-0000-0000-000000000002', (select id from public.buildings limit 1), 'Règle du 9998', 'JAMAIS VU', '{"account": "9998"}');
+  begin
+    update public.ledger_accounts set deleted_at = now() where code = '9998';
+    assert false, 'nor taken away when a rule names it';
+  exception when check_violation then null;
+  end;
+  update public.bank_rules set deleted_at = now() where id = 'bf000000-0000-0000-0000-000000000002';
   update public.ledger_accounts set active = false, name = 'Contributions communes' where code = '3220';
   update public.ledger_accounts set active = true, name = 'Contributions conjointes' where code = '3220';
   update public.ledger_accounts set code = '9997' where code = '9998';
@@ -1157,6 +1186,11 @@ do $$ begin
   perform public.log_access('sauvegarde');
   perform public.log_access('sauvegarde');
   assert (select count(*) from public.access_log(30) where area = 'sauvegarde') = 2, 'every backup is in the log (20261220180000)';
+  begin
+    perform public.log_access(null);
+    assert false, 'a screen without a name is refused (20261223200000)';
+  exception when invalid_parameter_value then null;
+  end;
   begin
     perform public.log_access('nimporte');
     assert false, 'an unknown screen is refused';

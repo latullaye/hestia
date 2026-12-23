@@ -13,12 +13,12 @@ import { type Db, config, householdTz, setConfig } from "../_shared/db.ts";
 import { drawPosterNow } from "../_shared/github.ts";
 import { isInternal, json, memberFromToken, preflight, rememberFunctionsUrl } from "../_shared/http.ts";
 import { type OAuthClient, consentUrl, exchangeCode } from "../_shared/google-oauth.ts";
-import { PHOTOS_SCOPES, mimeOf, photosClient, replacePicture } from "../_shared/photos.ts";
+import { PHOTOS_SCOPES, POSTER_DAYS, mimeOf, photosClient, replacePicture } from "../_shared/photos.ts";
 import { db, env } from "../_shared/runtime.ts";
 import { addDays, partsIn } from "../_shared/time.ts";
 
 const KEY = /^hsp_[0-9a-f]{64}$/;
-const DAYS = 5; // the poster shows today and the next three days; a little more for "bientôt" is read from birthdays
+const DAYS = POSTER_DAYS - 1; // after today: every day the picture may show, or its plans would read "Rien de prévu"
 
 const client = (): OAuthClient | null => {
   const clientId = env("GOOGLE_PHOTOS_CLIENT_ID") || env("GOOGLE_OAUTH_CLIENT_ID");

@@ -1,6 +1,6 @@
 // The bank: Desjardins' CSV read as the statement shows it, rules by priority, entries drafted to the cent (a fictional building).
 import { describe, expect, it } from "vitest";
-import { type BankAccount, type BankRule, type BankTransaction, type PdfLine, type PdfStatement, PDF_STATEMENT_SCHEMA, checkStatement, draftEntry, matchRule, newLines, parseDesjardinsCsv } from "../supabase/functions/_shared/bank.ts";
+import { type BankAccount, type BankRule, type BankTransaction, type PdfLine, type PdfStatement, PDF_STATEMENT_SCHEMA, checkStatement, draftEntry, draftsInTurn, matchRule, newLines, parseDesjardinsCsv } from "../supabase/functions/_shared/bank.ts";
 import { type BuildingUnit, type LedgerAccount, checkEntry } from "../supabase/functions/_shared/ledger.ts";
 
 const acc = (code: string, kind: LedgerAccount["kind"], allocatable = false): LedgerAccount => ({ id: `a${code}`, code, name: code, kind, parent_id: null, allocatable, active: true });
@@ -66,6 +66,15 @@ describe("the rules", () => {
     expect(check(d.entry)).toBeNull();
     expect(d.links).toEqual(["t4", "t5"]);
     expect(draftEntry(pay, template, ctx([pay]))).toHaveProperty("error");
+  });
+});
+
+describe("several lines classed at once", () => {
+  const line = (id: string) => ({ id }) as BankTransaction;
+  it("gives each the loan line still free, and leaves out what has none", () => {
+    const loans = [line("loan1"), line("loan2")], pays = [line("p1"), line("p2"), line("p3")];
+    const got = draftsInTurn(pays, [...pays, ...loans], (tx, free) => { const loan = free.find((t) => t.id.startsWith("loan")); return loan ? { links: [tx.id, loan.id] } : null; });
+    expect(got.map((x) => x.draft.links)).toEqual([["p1", "loan1"], ["p2", "loan2"]]);
   });
 });
 

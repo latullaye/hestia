@@ -154,8 +154,10 @@ Le fichier contient toute la comptabilité : il reste sur un appareil de confian
     (`billEntry`, `entry_id`) ; un paiement solde 2100. La base refuse une écriture liée à une facture au comptant.
   - Un paiement (`bill_payments`) part d'un compte de banque, ou des contributions conjointes (3220) quand la famille a
     payé elle-même. Depuis Banque, un retrait se classe « Paiement d'une facture » : l'écriture de la ligne est celle du
-    paiement (`bank_transaction_id`, `entry_id`). Annuler le classement retire le paiement.
-  - État : à payer, payée en partie, payée, payée en trop (`billState`), jamais stocké.
+    paiement (`bank_transaction_id`, `entry_id`). Annuler le classement retire le paiement. Classer plusieurs lignes d'un
+    coup les prend l'une après l'autre (`draftsInTurn`) : deux versements égaux du même jour prennent chacun leur ligne de prêt.
+  - État : à payer, payée en partie, payée, payée en trop (`billState`), jamais stocké. Ce qui dépasse une facture au
+    comptant n'est pas une dépense : il va au 2100, à récupérer du fournisseur, comme pour une facture aux fournisseurs.
 - **Travaux** (`capital_projects`) : réparation (une dépense), amélioration, immobilisation (DPA, avec sa catégorie et
   son année de mise en service). Leur coût : celui donné, sinon le total des lignes de factures qui les nomment
   (`projectCost`). Une ligne de facture nomme ses travaux (`project_id`, sinon ceux de la facture), sa nature
@@ -283,7 +285,7 @@ largeur (`planOf`) ; « Garder ces places » les enregistre pour les ajuster. De
 - **Un compte qui ne sert plus devient inactif** : il n'est plus proposé (`pickable` garde celui qu'une facture ou une
   règle porte déjà), et ses soldes restent dans les rapports, années fermées comprises.
 - **Un compte utilisé ne se retire pas et ne change pas de code** (`private.v_ledger_account_kept`) : les règles, les
-  fournisseurs et les factures le nomment par son code ; `1210`, `2100`, `2210`, `2300`, `3220`, `4100`, `4150` et `5100` sont aussi
+  fournisseurs, les factures et les travaux le nomment par son code, et cela suffit à le garder, même sans écriture ; `1210`, `2100`, `2210`, `2300`, `3220`, `4100`, `4150` et `5100` sont aussi
   nommés dans le code (`rent.ts`, `bills.ts`).
 
 ## Répartir entre les logements : les clés

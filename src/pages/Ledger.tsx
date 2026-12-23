@@ -74,6 +74,7 @@ export function JournalView({ buildingId }: { buildingId: string }) {
       && (!words || (amount != null ? e.lines.some((l) => cents(l.debit || l.credit || 0) === cents(amount)) : [e.description, e.note, ...e.lines.map((l) => l.memo)].some((x) => x?.toLowerCase().includes(words)))))
       .sort((a, b) => b.entry_date.localeCompare(a.entry_date) || b.id.localeCompare(a.id));
   }, [entries, buildingId, du, au, source, acc, q]);
+  const several = useTable("buildings").length > 1;
   const total = (e: JournalEntry) => dollars(e.lines.reduce((s, l) => s + cents(l.debit || 0), 0));
   const codes = (e: JournalEntry) => [...new Set(e.lines.map((l) => code(l.account_id)))].join(", ");
   const cols: Col<JournalEntry>[] = [
@@ -92,7 +93,7 @@ export function JournalView({ buildingId }: { buildingId: string }) {
         <label className="filter"><span>Origine</span><select className="input" value={source} onChange={(e) => p.set({ source: e.target.value })}>
           <option value="">Toutes</option>{Object.entries(SOURCES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="filter grow"><span>Chercher</span><input className="input" value={q} placeholder="Mots, ou un montant (1262,53)" onChange={(e) => p.set({ q: e.target.value })} /></label>
-        <button className="btn primary" onClick={() => navigate(booksPath.edit())}><Plus />Nouvelle écriture</button>
+        <button className="btn primary" onClick={() => navigate(booksPath.edit(several ? { immeuble: buildingId } : {}))}><Plus />Nouvelle écriture</button>
       </div>
       <p className="tiny muted">{plural(t.rows.length, "écriture")}{t.filtered && <> · <button className="link" onClick={t.clear}>effacer les filtres des colonnes</button></>}</p>
       <div className="card flush scroll-x">

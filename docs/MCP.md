@@ -58,11 +58,11 @@ L'adresse donne accès aux données de la famille : la traiter comme un mot de p
 | `tache_ajouter` | Tâche ponctuelle, pour soi ou pour quelqu'un. |
 | `taches_regles` | Les tâches régulières. |
 | `tache_regle_enregistrer` | Crée, modifie, met en pause ou supprime une tâche régulière. |
-| `anniversaires` | À venir, d'un mois, ou de l'année. |
+| `anniversaires` | À venir, d'un mois, ou de l'année. Les idées de cadeaux suivent l'accès aux cadeaux : adultes, jamais au kiosque. |
 | `anniversaire_enregistrer` | Ajoute ou complète (année, note, idées de cadeaux). |
 | `decompte_enregistrer` | Ajoute, modifie ou retire un décompte. |
 | `journal` | Qui a fait quoi : par domaine, action, personne, mots, période. |
-| `cadeaux` | Les cadeaux : prochaines occasions (anniversaires des 60 jours, Noël) avec ce qui est prévu ou les idées, par personne ; ou tout sur une personne (souhaits, idées, années passées). Adultes seulement, jamais au kiosque ; ce qu'on offre à la personne qui demande ne lui est jamais montré. |
+| `cadeaux` | Les cadeaux : prochaines occasions (anniversaires des 60 jours, Noël) avec ce qui est prévu ou les idées, par personne ; ceux d'une année (`annee`) ; ou tout sur une personne (souhaits, idées, années passées). Adultes seulement, jamais au kiosque ; ce qu'on offre à la personne qui demande ne lui est jamais montré. |
 | `cadeau_ajouter`, `cadeau_modifier` | Une idée ou un cadeau prévu (anniversaire, Noël : gros cadeau ou bas), acheté ou non, note, lien, retirer. Pour soi : un souhait. Prévoir le souhait de quelqu'un en fait une copie qu'il ne voit pas. |
 | `cadeau_personne_enregistrer` | Ajoute, change ou retire une personne de la liste (occasions, anniversaire relié, membre qui utilise Hestia). |
 | `films` | Les films et séries : à voir, en cours, vus ou abandonnés ; filtres Netflix, Crave, à télécharger, prêt ce soir. Avec où les voir, la saison suivante d'une série, qui l'a proposé. |

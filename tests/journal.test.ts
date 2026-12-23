@@ -23,6 +23,17 @@ group("the journal", () => {
       .toMatchObject({ text: "prévoit d'arriver à 17 h 45", detail: "au lieu de 17 h 30 · « Je pars du bureau »" });
   });
 
+  it("says when the position of a trip stops or starts being shared", () => {
+    const share = (on: boolean) => describe(row({ entity_type: "arrivals", label: "du bureau", data: { share_location: [!on, on] } }), lk)!.text;
+    expect([share(false), share(true)]).toEqual(["ne partage plus sa position", "partage sa position pendant le trajet"]);
+  });
+
+  it("names what a link taken away was between, from what the server kept of it", () => {
+    const gone = [null, "2026-12-18T22:42:00Z"];
+    expect(describe(row({ action: "delete", entity_type: "risk_mitigation_effects", entity_id: "fx-9", data: { deleted_at: gone, mitigation_id: ["m-3", "m-3"], risk_id: ["r-8", "r-8"] } }), lk)!.text).toBe("a retiré M3 de R8");
+    expect(describe(row({ action: "delete", entity_type: "risk_links", entity_id: "ln-9", data: { deleted_at: gone, risk_a_id: ["r-6", "r-6"], risk_b_id: ["r-8", "r-8"] } }), lk)!.text).toBe("a retiré le lien entre R6 et R8");
+  });
+
   it("names where it was done from, the intercom apart from Claude", () => {
     const item = (via: string) => describe(row({ via, action: "needed", entity_type: "shopping_items", label: "Lait" }), lk)!;
     expect(item("intercom")).toMatchObject({ module: "courses", text: "a mis « Lait » sur la liste", via: "par l'interphone" });

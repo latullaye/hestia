@@ -19,12 +19,14 @@ import { store } from "../lib/store";
 type Mode = "new" | "edit" | "correct" | "copy" | "bank";
 type Form = { date: string; description: string; note: string; lines: FormLine[] };
 
-export function EntryEditor({ buildingId: fallback }: { buildingId: string }) {
+// The first building's books, unless the address names another (?immeuble=)
+export function EntryEditor({ buildingId: first }: { buildingId: string }) {
   const [params] = useSearchParams();
   const entries = useTable("journal_entries"), transactions = useTable("bank_transactions"), banks = useTable("bank_accounts");
   const accounts = useTable("ledger_accounts"), units = useTable("building_units"), keys = useTable("allocation_keys"), periods = useTable("fiscal_periods");
   const payments = useTable("bill_payments"), bills = useTable("bills");
-  const { tz } = useHousehold(), today = useToday(tz);
+  const { tz } = useHousehold(), today = useToday(tz), buildings = useTable("buildings");
+  const fallback = buildings.find((b) => b.id === params.get("immeuble"))?.id ?? first;
   const de = params.get("de"), corrige = params.get("corrige"), copie = params.get("copie"), ligne = params.get("ligne");
   const mode: Mode = de ? "edit" : corrige ? "correct" : copie ? "copy" : ligne ? "bank" : "new";
   const base = entries.find((e) => e.id === (de ?? corrige ?? copie));

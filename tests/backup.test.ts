@@ -30,6 +30,14 @@ describe("the encrypted backup", () => {
     await expect(sealBackup(content, "court")).rejects.toThrow("trop courte");
     await expect(openBackup({ ...sealed, format: "autre" as never }, "une phrase de passe assez longue")).rejects.toThrow("pas une sauvegarde");
   });
+  it("refuses at once a file that asks for an absurd number of rounds", async () => {
+    const sealed = await sealBackup(content, "une phrase de passe assez longue", 1000);
+    for (const iterations of [4e9, 0, 1.5]) {
+      const bad = { ...sealed, kdf: { ...sealed.kdf, iterations } };
+      await expect(openBackup(bad, "une phrase de passe assez longue")).rejects.toThrow("hors limites");
+      await expect(openWithScript(bad, "une phrase de passe assez longue")).rejects.toThrow("hors limites");
+    }
+  });
   it("holds every table, or is not made at all: never one with a hole in it", async () => {
     const pass = "une phrase de passe assez longue";
     const made = await openBackup(await makeBackup(pass, null, () => {}), pass) as { tables: Record<string, unknown[]> };

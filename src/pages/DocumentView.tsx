@@ -16,9 +16,14 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 export function DocumentView({ id }: { id: string }) {
   const documents = useTable("documents"), transactions = useTable("bank_transactions"), banks = useTable("bank_accounts");
   const bills = useTable("bills"), suppliers = useTable("suppliers"), tal = useTable("tal_documents");
-  const [params] = useSearchParams(), page = Number(params.get("page")) || null, full = params.get("plein") === "1";
+  const [params] = useSearchParams(), inUrl = Number(params.get("page")) || null, full = params.get("plein") === "1";
   const navigate = useNavigate(), fromHere = (useLocation().state as { full?: boolean } | null)?.full === true;
-  const reader = useRef<ReaderHandle>(null), [seen, setSeen] = useState(page ?? 1);
+  const reader = useRef<ReaderHandle>(null), [seen, setSeen] = useState(inUrl ?? 1);
+  // The page asked for from elsewhere. The one this view writes in the address itself (see setFull) is where the reader
+  // already is: it must not make it jump.
+  const wrote = useRef(""), asked = useRef(inUrl);
+  if (`${id}:${inUrl}` !== wrote.current) { asked.current = inUrl; wrote.current = ""; }
+  const page = asked.current;
   const d = documents.find((x) => x.id === id);
   const { file, error } = useDocumentFile(d);
   if (!d) return <Empty>Cette pièce n'est pas sur cet appareil.</Empty>;
@@ -26,9 +31,10 @@ export function DocumentView({ id }: { id: string }) {
   const bill = d.bill_id ? bills.find((b) => b.id === d.bill_id) : undefined, talDoc = d.tal_document_id ? tal.find((t) => t.id === d.tal_document_id) : undefined;
   // The full window has its address: « back » leaves it, and « Fenêtre à part » opens straight into it
   const setFull = (on: boolean) => {
-    if (on) navigate(booksPath.document(d.id, page, true), { state: { full: true } });
+    if (on || !fromHere) wrote.current = `${d.id}:${seen}`; // reloaded or shared, the address opens at the page being read
+    if (on) { navigate(booksPath.document(d.id, seen), { replace: true }); navigate(booksPath.document(d.id, seen, true), { state: { full: true } }); }
     else if (fromHere) navigate(-1);
-    else navigate(booksPath.document(d.id, page), { replace: true });
+    else navigate(booksPath.document(d.id, seen), { replace: true });
   };
   return (
     <>

@@ -158,7 +158,7 @@ Plus › **Je rentre**, ou un appui long sur l'icône de Hestia sur Android (rac
     seul le bouton compte.
   - L'**arrivée réelle** est l'heure du point près de la maison, ou du bouton « Je suis à la maison ».
     Sans position, un trajet encore ouvert 20 minutes après l'heure annoncée envoie à la personne une notification « Bien
-    arrivé ? ». Elle a deux boutons, « Arrivé vers 17 h 50 » (l'heure annoncée) et « À l'instant », qui terminent le trajet
+    arrivé ? ». Elle a deux boutons, « Arrivé vers 17 h 50 » (l'heure écrite sur le bouton, même si elle a changé depuis) et « À l'instant », qui terminent le trajet
     sans ouvrir l'app (`functions/notify`, `_shared/notify-actions.ts`).
   - « **Corriger** » : à côté de chacun de ses trajets, on peut donner à la main l'heure de départ et l'heure d'arrivée
     quand la position les a manquées.
@@ -253,7 +253,8 @@ fiches : `_shared/tmdb.ts`, serveur : la fonction `watch`.
   ou par « Synchroniser ». Un film noté sur Letterboxd et présent dans la liste passe *Vu* (au jour noté) ; un film de la
   liste à voir de Letterboxd arrive comme idée de cette personne. Seul ce qui est nouveau compte : un film remis à voir
   ici ne repasse pas vu, un film retiré ici ne revient pas. Au journal : « depuis Letterboxd ». Dans l'autre sens, rien ne
-  s'écrit sur Letterboxd (le bouton « Vu » ouvre la page du film). Si Letterboxd refuse la lecture, l'erreur s'affiche.
+  s'écrit sur Letterboxd (le bouton « Vu » ouvre la page du film). Si Letterboxd refuse la lecture, l'erreur s'affiche
+  et la suivante reprend du même jour ; un autre nom de compte repart du début de son journal.
 - « Abandonner », « Reprendre », « Retirer » (gardé au journal). Une note libre par titre.
 - **Avec Claude** (MCP et interphone) : `films`, `film_ajouter`, `film_modifier` (« qu'est-ce qu'on peut regarder ce soir
   sur Crave ? », « ajoute la série Quart de nuit, idée de Sam », « on a vu la saison 2 », « le film est téléchargé », « la
@@ -474,7 +475,7 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   sans la liseuse du navigateur, pareil sur ordinateur et téléphone. Une barre fine : page précédente et suivante,
   agrandissement (aussi Ctrl+molette, ou deux doigts ; toucher le pourcentage revient à la largeur), plein écran (Échap ou
   « retour » en sort). Le texte se sélectionne et se copie. « Fenêtre à part » ouvre la même liseuse dans une fenêtre
-  (`&plein=1`), à la page où on est. PDF et images ; un autre type de fichier se télécharge. Le moteur se charge à la
+  (`&plein=1`), à la page où on est ; l'adresse garde cette page (la recharger y revient). PDF et images ; un autre type de fichier se télécharge. Le moteur se charge à la
   première pièce ouverte, puis reste sur l'appareil, pour lire hors ligne.
 - **Dans Google Drive aussi** : une pièce garde le lien vers le même fichier dans Google Drive et vers son dossier. « Ouvrir
   dans Drive » et « Dossier Drive » sur la page de la pièce ; deux icônes dans les pièces d'une facture, d'un papier du TAL

@@ -36,7 +36,7 @@ const birthdayNext = (c: Ctx, d: Gifts, p: Row) => { const b = birthdayOf(d, p);
 const ageAt = (d: Gifts, p: Row, year: number) => { const b = birthdayOf(d, p); return b?.year && year > b.year ? year - b.year : null; };
 const ageWord = (n: number) => `${n} an${n > 1 ? "s" : ""}`;
 const ageText = (n: number | null) => (n ? `, ${ageWord(n)}` : "");
-const inDays = (n: number) => (n === 0 ? "aujourd'hui" : n === 1 ? "demain" : `dans ${n} jours`);
+const inDays = (n: number) => (n === 0 ? "aujourd'hui" : n === 1 ? "demain" : n < 0 ? `il y a ${-n} jour${n < -1 ? "s" : ""}` : `dans ${n} jours`);
 const KIND = { main: "gros cadeau", stocking: "bas de Noël" } as Record<string, string>;
 const OCC = { birthday: "anniversaire", christmas: "Noël" } as Record<string, string>;
 
@@ -88,6 +88,15 @@ function dueSoon(c: Ctx, d: Gifts, days = AHEAD, forceChristmas = false): Due[] 
   if ((forceChristmas || daysBetween(t, xmas) <= days) && forXmas.length) {
     out.push({ occasion: "christmas", date: xmas, year: Number(xmas.slice(0, 4)), in: daysBetween(t, xmas), people: forXmas });
   }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+// Every occasion of a given year, with its real dates, whether it is near, far or past
+function inYear(c: Ctx, d: Gifts, year: number): Due[] {
+  const t = today(c), out: Due[] = [], start = `${year}-01-01`;
+  const add = (occasion: Due["occasion"], date: string, people: Row[]) => { out.push({ occasion, date, year, in: daysBetween(t, date), people }); };
+  for (const p of d.people) { const b = p.for_birthday ? birthdayOf(d, p) : null; if (b) add("birthday", nextDate(start, b.month, b.day), [p]); }
+  const forXmas = d.people.filter((p) => p.for_christmas);
+  if (forXmas.length) add("christmas", `${year}-12-25`, forXmas);
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -166,12 +175,11 @@ export const giftTools = [
         if (past.length) out.push(`**Autres années** :\n${past.map((g) => `- ${g.year} · ${OCC[g.occasion]} : ${giftLine(c, d, g)}`).join("\n")}`);
         return out.join("\n");
       }
-      let due = dueSoon(c, d, AHEAD, a.occasion === "noel");
+      let due = a.annee ? inYear(c, d, a.annee) : dueSoon(c, d, AHEAD, a.occasion === "noel");
       if (a.occasion) due = due.filter((x) => x.occasion === toOccasion(a.occasion!));
-      if (a.annee) due = due.map((x) => ({ ...x, year: a.annee! }));
       const out = due.map((x) => `## ${x.occasion === "christmas" ? `Noël ${x.year}` : `Anniversaire de ${x.people[0].name}`} · ${fmtDay(x.date)} (${inDays(x.in)}${x.occasion === "birthday" ? ageText(ageAt(d, x.people[0], x.year)) : ""})\n`
         + x.people.map((p) => personAt(c, d, p, x.occasion, x.year)).join("\n"));
-      if (!out.length) out.push(`Aucune occasion dans les ${AHEAD} prochains jours.`);
+      if (!out.length) out.push(a.annee ? `Aucune occasion en ${a.annee}.` : `Aucune occasion dans les ${AHEAD} prochains jours.`);
       const undated = d.people.filter((p) => p.for_birthday && !p.birthday_id).map((p) => p.name);
       out.push(`Personnes de la liste : ${d.people.map((p) => p.name).join(", ")}.${undated.length ? ` Sans date d'anniversaire : ${undated.join(", ")}.` : ""}`);
       return out.join("\n\n");

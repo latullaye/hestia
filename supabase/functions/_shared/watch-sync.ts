@@ -75,6 +75,7 @@ export async function syncLetterboxd(db: Db, lb: Letterboxd, tmdb: Tmdb | null, 
   const errors: string[] = [];
   for (const p of people) {
     const problems: string[] = [];
+    let read = false; // the diary: the mark moves only once it was read, so that the days it was down are read later
     try {
       for (const f of await lb.diary(p.letterboxd_user)) {
         if (!f.watched_on) continue;
@@ -85,6 +86,7 @@ export async function syncLetterboxd(db: Db, lb: Letterboxd, tmdb: Tmdb | null, 
           returning id`, [f.tmdb_id, f.watched_on, p.id, p.letterboxd_synced_at]);
         seen += rows.length;
       }
+      read = true;
     } catch (e) { problems.push(`journal : ${(e as Error).message}`); }
     try {
       const known = new Set((await db.all(`select letterboxd_slug from public.watch_items where letterboxd_slug is not null`)).map((r) => r.letterboxd_slug));
@@ -104,8 +106,8 @@ export async function syncLetterboxd(db: Db, lb: Letterboxd, tmdb: Tmdb | null, 
         added++;
       }
     } catch (e) { problems.push(`liste : ${(e as Error).message}`); }
-    await db.exec(`update public.members set letterboxd_synced_at = now(), letterboxd_error = $2, updated_via = 'system' where id = $1::uuid`,
-      [p.id, problems.length ? problems.join(" · ").slice(0, 300) : null]);
+    await db.exec(`update public.members set letterboxd_synced_at = case when $3 then now() else letterboxd_synced_at end, letterboxd_error = $2, updated_via = 'system' where id = $1::uuid`,
+      [p.id, problems.length ? problems.join(" · ").slice(0, 300) : null, read]);
     errors.push(...problems.map((x) => `${p.name} : ${x}`));
   }
   return { seen, added, errors };

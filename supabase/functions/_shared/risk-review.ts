@@ -149,6 +149,8 @@ export function reviewChanges(was: Register, is: Register, names: Names = {}): R
     if (a.rho !== b.rho) parts.push({ label: "Corrélation par point de lien", from: String(a.rho), to: String(b.rho) });
     if (a.rhoCover !== b.rhoCover) parts.push({ label: "Corrélation d'une couverture", from: String(a.rhoCover), to: String(b.rhoCover) });
     if (a.threshold !== b.threshold && a.threshold != null && b.threshold != null) parts.push({ label: "Seuil « perdre plus de »", from: money(a.threshold), to: money(b.threshold) });
+    if (a.draws !== b.draws && a.draws != null && b.draws != null) parts.push({ label: "Tirages", from: String(a.draws), to: String(b.draws) });
+    if (a.seed !== b.seed && a.seed != null && b.seed != null) parts.push({ label: "Graine", from: String(a.seed), to: String(b.seed) });
     if (parts.length) out.push({ group: "hypotheses", subject: "Modèle en dollars", what: "changed", parts });
   }
   return out;

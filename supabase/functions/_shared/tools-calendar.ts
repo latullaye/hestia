@@ -2,7 +2,7 @@
 import { uuids } from "./db.ts";
 import { instant, parseWhen } from "./time.ts";
 import {
-  type Ctx, type Row, actorId, addDays, adults, dayArg, daysBetween, fail, family, fmtDay, iconArg, list, nameOf, namesOf, norm, people, pick,
+  type Ctx, type Row, actorId, addDays, adults, allowed, dayArg, daysBetween, fail, family, fmtDay, iconArg, list, nameOf, namesOf, norm, people, pick,
   relDay, today, tool, when, z,
 } from "./tools.ts";
 
@@ -244,6 +244,8 @@ export const calendarTools = [
     },
     write: true,
     run: async (a, c) => {
+      // Gift ideas are gifts: same access (an adult, never the kitchen screen, a Claude address that was given "cadeaux")
+      if (a.idees_cadeaux != null && !allowed(c, "cadeaux")) fail("Les idées de cadeaux ne sont pas accessibles d'ici : note l'anniversaire sans elles.");
       const rows = await c.db.all(`select id, name, month, day, year, kind, note, gift_ideas from public.birthdays where deleted_at is null`);
       const found = rows.filter((r) => norm(r.name) === norm(a.nom));
       const hit = found[0] ?? rows.filter((r) => norm(r.name).includes(norm(a.nom)))[0];
@@ -320,7 +322,7 @@ export function birthdayLine(c: Ctx, r: Row & { next: string; in: number; age: n
   const age = r.age == null ? "" : r.kind === "birthday" ? ` (${r.age} ans)` : r.kind === "anniversary" ? ` (${r.age} ans)` : ` (né en ${r.year})`;
   const soon = r.in === 0 ? "aujourd'hui" : r.in === 1 ? "demain" : `dans ${r.in} jours`;
   return `- ${what} ${r.name}${age} : ${relDay(today(c), r.next) === fmtDay(r.next) ? fmtDay(r.next) : relDay(today(c), r.next)}${r.in > 1 ? ` (${soon})` : ""}`
-    + `${r.note ? ` · ${r.note}` : ""}${r.gift_ideas ? ` · 🎁 ${r.gift_ideas}` : ""}`;
+    + `${r.note ? ` · ${r.note}` : ""}${r.gift_ideas && allowed(c, "cadeaux") ? ` · 🎁 ${r.gift_ideas}` : ""}`;
 }
 
 export { family, list };

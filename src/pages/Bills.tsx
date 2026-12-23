@@ -5,7 +5,7 @@ import { AccountPicker, pickable } from "../components/AccountPicker";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { type Bill, type BillLine, type BillPayment, type CostKind, type PaymentMethod, type Supplier, billEntry, billState, computeLine, computeTotals, lineProject,
+import { PAYABLE, type Bill, type BillLine, type BillPayment, type CostKind, type PaymentMethod, type Supplier, billEntry, billState, computeLine, computeTotals, lineProject,
   paymentEntry } from "@shared/bills.ts";
 import type { RuleAllocation } from "@shared/bank.ts";
 import { checkEntry, inClosedPeriod, type JournalEntry } from "@shared/ledger.ts";
@@ -111,7 +111,7 @@ export function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b:
   const [f, setF] = useState<Partial<Bill>>(() => ({ ...bill, lines: bill.lines?.length ? bill.lines.map((l) => ({ ...l })) : [newLine(b.suppliers.find((s) => s.id === bill.supplier_id)?.default_account ?? "")] }));
   const lines = f.lines!, totals = computeTotals(lines), supplier = b.suppliers.find((s) => s.id === f.supplier_id);
   const payments = b.payments.filter((p) => p.bill_id === f.id).sort((x, y) => x.paid_on.localeCompare(y.paid_on));
-  const choices = pickable(b.accounts, (bill.lines ?? []).map((l) => l.account)).filter((a) => (a.kind === "depense" || (a.kind === "actif" && !b.banks.some((k) => k.ledger_account_id === a.id))))
+  const choices = pickable(b.accounts, lines.map((l) => l.account)).filter((a) => (a.kind === "depense" || (a.kind === "actif" && !b.banks.some((k) => k.ledger_account_id === a.id))))
     .sort((x, y) => x.code.localeCompare(y.code));
   const ctx = { accounts: b.accounts, units: b.units, keys: b.keys };
   const was = f.entry_id ? b.entries.find((e) => e.id === f.entry_id) : undefined;
@@ -221,7 +221,7 @@ function Payments({ bill, payments, b, today }: { bill: Bill; payments: BillPaym
   const from = b.banks.filter((k) => k.ledger_account_id);
   const [p, setP] = useState<{ paid_on: string; amount: number; method: PaymentMethod; bank: string; note: string } | null>(null);
   const id = useMemo(() => crypto.randomUUID(), [p === null]); // the payment's id, known before its entry
-  const draft = p ? paymentEntry(bill, { id, ...p }, supplier, b.banks.find((k) => k.id === p.bank)?.ledger_account_id ?? null, { accounts: b.accounts, units: b.units, keys: b.keys }) : null;
+  const draft = p ? paymentEntry(bill, { id, ...p }, supplier, b.banks.find((k) => k.id === p.bank)?.ledger_account_id ?? null, { accounts: b.accounts, units: b.units, keys: b.keys }, state.paid) : null;
   const why = !draft ? null : "error" in draft ? draft.error : check(b, draft);
   const add = () => {
     if (!p || !draft || "error" in draft || why) return;
@@ -260,6 +260,7 @@ function Payments({ bill, payments, b, today }: { bill: Bill; payments: BillPaym
             {from.map((k) => <option key={k.id} value={k.id}>{k.code} {k.label}</option>)}</select></Field>}
           <Field label="Note"><input className="input" value={p.note} onChange={(e) => setP({ ...p, note: e.target.value })} /></Field>
           <span className="small muted">Un paiement qui apparaît sur un relevé se classe plutôt depuis Banque : la ligne et le paiement restent liés.</span>
+          {p.amount - Math.max(0, state.left) > 0.004 && <span className="small muted">{money(p.amount - Math.max(0, state.left))} de trop : inscrits au compte {PAYABLE}, à récupérer du fournisseur, pas en dépense.</span>}
           {why && <span className="small" style={{ color: "var(--danger)" }}>{why}</span>}
           <div className="row" style={{ gap: 8 }}><button className="btn grow" onClick={() => setP(null)}>Annuler</button>
             <button className="btn primary grow" disabled={!!why || !draft} onClick={add}>Ajouter</button></div>

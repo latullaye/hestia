@@ -56,6 +56,14 @@ describe("risks in dollars", () => {
     expect(contributions(d2, "brut", { ...model, draws: 20_000 }, dr2).filter((x) => x.id !== "b").every((x) => x.value === 0)).toBe(true);
   });
 
+  it("averages the worst 5 % only, even when most draws lose nothing (a rare risk alone)", () => {
+    const rare: RiskData = { risks: [{ id: "a", code: 1, p_gross: 1, i_gross: 5 }], mitigations: [], effects: [], links: [] };
+    const m = { ...model, draws: 20_000 }, dr2 = makeDraws(rare, m), s = dollars(rare, "brut", m, dr2);
+    expect(s.var95).toBe(0); // it happens 2 times in 100: less than the 5 %
+    expect(s.cvar95).toBeCloseTo(s.elSim / 0.05, 4); // the whole loss is in the worst 5 %, not spread over every draw
+    expect(contributions(rare, "brut", m, dr2)[0].value).toBeCloseTo(s.cvar95, 4);
+  });
+
   it("takes a risk's own probability at its gross rating, scaled by a prevention measure", () => {
     const own: RiskData = {
       risks: [{ id: "a", code: 1, p_gross: 2, i_gross: 3, p_override: 0.1 }],

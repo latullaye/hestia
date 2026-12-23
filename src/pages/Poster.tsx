@@ -13,6 +13,7 @@ import { BIRTHDAY_ICON, KIND_ICON, STAY_ICON, addDays, birthdaysOn, cap, countdo
 import { nearlyDaily } from "@shared/schedule.ts";
 import { useHousehold, useMembers, useTable, useToday, type PosterLook } from "../lib/hooks";
 import type { CalEvent, Meal } from "../lib/types";
+import { POSTER_DAYS } from "@shared/photos.ts";
 
 type Variant = "semaine" | "aujourdhui" | "epure";
 
@@ -233,7 +234,7 @@ function Snow() {
 }
 
 function Aujourdhui({ look }: { look: PosterLook }) {
-  const { tz, today, members, days, chores, birthdays, counts, dish } = useDays(10);
+  const { tz, today, members, days, chores, birthdays, counts, dish } = useDays(POSTER_DAYS);
   const now = Date.now(), evening = partsIn(now, tz).time >= EVENING;
   const arrivals = useTable("arrivals").filter((a) => !a.deleted_at && !a.arrived_at && Date.parse(a.eta) + ARRIVAL_SHOWN_MS > now)
     .sort((a, b) => a.eta.localeCompare(b.eta));

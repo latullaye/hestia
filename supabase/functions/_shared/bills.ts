@@ -115,9 +115,11 @@ export function billEntry(bill: Bill, supplier: Supplier | undefined, ctx: Ctx):
 }
 
 // A payment's entry. The money leaves the bank (its ledger account), or, paid by the owners themselves, goes to their
-// contributions. Accrual: accounts payable is settled. Cash: the expenses are recorded now, in proportion to what is paid.
+// contributions. Accrual: accounts payable is settled. Cash: the expenses are recorded now, in proportion to what is paid,
+// up to what was left (`paidBefore`: the bill's other payments). What is paid beyond the bill is no expense: the supplier
+// owes it back, so it sits in accounts payable, as an accrual bill paid twice would leave it.
 export function paymentEntry(bill: Bill, p: Pick<BillPayment, "id" | "paid_on" | "amount" | "method">, supplier: Supplier | undefined, bankAccountId: string | null,
-  ctx: Ctx): Omit<JournalEntry, "id"> | { error: string } {
+  ctx: Ctx, paidBefore = 0): Omit<JournalEntry, "id"> | { error: string } {
   const from = p.method === "contrib_conjointes" ? ctx.accounts.find((a) => a.code === JOINT_CONTRIBUTIONS) : ctx.accounts.find((a) => a.id === bankAccountId);
   if (!from) return { error: p.method === "contrib_conjointes" ? `Compte ${JOINT_CONTRIBUTIONS} introuvable.` : "Choisis le compte d'où part le paiement." };
   const amount = cents(p.amount), what = `Paiement facture ${bill.number ?? ""} ${supplier?.name ?? ""}`.replace(/\s+/g, " ").trim();
@@ -132,9 +134,13 @@ export function paymentEntry(bill: Bill, p: Pick<BillPayment, "id" | "paid_on" |
   const total = gs.reduce((s, g) => s + g.total, 0);
   if (total <= 0) return { error: "La facture n'a pas de montant." };
   // the payment split between the accounts like the bill (largest remainders, to the cent)
-  const parts = allocate(dollars(amount), gs.map((g, i) => ({ unit_id: String(i), percent: (g.total / total) * 100 })));
+  const due = Math.min(amount, Math.max(0, total - cents(paidBefore))), over = amount - due;
+  const payable = over ? ctx.accounts.find((a) => a.code === PAYABLE) : undefined;
+  if (over && !payable) return { error: `Compte ${PAYABLE} (fournisseurs) introuvable.` };
+  const parts = allocate(dollars(due), gs.map((g, i) => ({ unit_id: String(i), percent: (g.total / total) * 100 })));
   const lines = gs.map((g, i) => scaled(g, cents(parts[i].amount))).filter((l) => l.debit > 0);
-  return draft(bill, p.paid_on, what, `bill-payment:${p.id}`, [...lines, { account_id: from.id, debit: 0, credit: dollars(amount) }]);
+  return draft(bill, p.paid_on, what, `bill-payment:${p.id}`, [...lines,
+    ...(payable ? [{ account_id: payable.id, debit: dollars(over), credit: 0, memo: "Payé en trop, à récupérer du fournisseur" }] : []), { account_id: from.id, debit: 0, credit: dollars(amount) }]);
 }
 
 export type BillState = { paid: number; left: number; state: "a_payer" | "partielle" | "payee" | "trop_payee" };
