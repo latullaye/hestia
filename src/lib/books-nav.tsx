@@ -6,7 +6,7 @@ import { type MouseEvent, type ReactNode, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDesktop } from "./desktop";
 
-// The screens of the books, by subject as in the former app: in the sidebar (computer), and in one row on a phone
+// The screens of the books, by subject as in the former app: in the sidebar (computer), and in one list to choose from on a phone
 export type BookLink = { to: string; label: string };
 export const BOOKS_GROUPS: { title: string | null; items: BookLink[] }[] = [
   { title: null, items: [{ to: "/immeuble", label: "Tableau de bord" }] },

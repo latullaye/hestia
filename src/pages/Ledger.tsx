@@ -213,7 +213,7 @@ export function TrialView({ buildingId }: { buildingId: string }) {
             if (!rows.length && !(k === "capitaux" && t.retained)) return null;
             return (
               <tbody key={k}>
-                <tr className="group"><td className="left" colSpan={4}>{label}</td></tr>
+                <tr className="group"><td className="left" colSpan={4}><span className="stay">{label}</span></td></tr>
                 {rows.map((r) => {
                   const s = side(r), to = booksPath.ledger({ compte: r.account.code, ...period(k) });
                   return (
@@ -232,7 +232,7 @@ export function TrialView({ buildingId }: { buildingId: string }) {
               </tbody>
             );
           })}
-          <tfoot><tr className="sum"><td className="left" colSpan={2}>Total</td><td>{money(totalD2)}</td><td>{money(totalC)}</td></tr></tfoot>
+          <tfoot><tr className="sum"><td className="left" colSpan={2}><span className="stay">Total</span></td><td>{money(totalD2)}</td><td>{money(totalC)}</td></tr></tfoot>
         </table>
         {!t.rows.length && <Empty>Aucune écriture en {annee}.</Empty>}
       </div>
@@ -325,7 +325,7 @@ export function EntryView({ id }: { id: string }) {
               );
             })}
           </tbody>
-          <tfoot><tr className="sum"><td className="left" colSpan={2}>{d === c ? "Équilibrée" : "Déséquilibrée"}</td><td>{money(d)}</td><td>{money(c)}</td>{shown.map((u) => <td key={u.id} />)}</tr></tfoot>
+          <tfoot><tr className="sum"><td className="left" colSpan={2}><span className="stay">{d === c ? "Équilibrée" : "Déséquilibrée"}</span></td><td>{money(d)}</td><td>{money(c)}</td>{shown.map((u) => <td key={u.id} />)}</tr></tfoot>
         </table>
       </div>
       {!!evidence.get(e.id)?.length && (
@@ -334,7 +334,7 @@ export function EntryView({ id }: { id: string }) {
           <div className="card flush list">
             {evidence.get(e.id)!.map((x, k) => (
               <div key={k} className="row" style={{ gap: 10 }}>
-                <span className="small muted" style={{ minWidth: 120 }}>{evidenceLabel(x)}</span>
+                <span className="small muted row-kind">{evidenceLabel(x)}</span>
                 <span className="grow"><Drill to={booksPath.document(x.document.id, x.page)}>{x.document.title}</Drill></span>
                 <span className="small muted">{x.what !== x.document.title ? x.what : ""}</span>
                 <DriveIcons d={x.document} />
@@ -349,26 +349,26 @@ export function EntryView({ id }: { id: string }) {
           <div className="card flush list">
             {bankLines.map((t) => (
               <div key={t.id} className="row" style={{ gap: 10 }}>
-                <span className="small muted" style={{ minWidth: 120 }}>Relevé {banks.find((b) => b.id === t.bank_account_id)?.code ?? ""}</span>
+                <span className="small muted row-kind">Relevé {banks.find((b) => b.id === t.bank_account_id)?.code ?? ""}</span>
                 <span className="grow"><Drill to={booksPath.bankLine(t.id)}>{t.posted_on} · {t.description}</Drill></span>
                 <span className="num">{money(t.amount)}</span>
               </div>
             ))}
             {paid.map((x) => (
               <div key={x.id} className="row" style={{ gap: 10 }}>
-                <span className="small muted" style={{ minWidth: 120 }}>Paiement</span>
+                <span className="small muted row-kind">Paiement</span>
                 <span className="grow"><Drill to={booksPath.bill(x.bill_id)}>{supplierOf(x.bill_id)}</Drill></span><span className="num">{money(x.amount)}</span>
               </div>
             ))}
             {accrued.map((b) => (
               <div key={b.id} className="row" style={{ gap: 10 }}>
-                <span className="small muted" style={{ minWidth: 120 }}>Facture</span>
+                <span className="small muted row-kind">Facture</span>
                 <span className="grow"><Drill to={booksPath.bill(b.id)}>{supplierOf(b.id)}</Drill></span><span className="num">{money(b.total)}</span>
               </div>
             ))}
-            {original && <div className="row" style={{ gap: 10 }}><span className="small muted" style={{ minWidth: 120 }}>Corrige</span>
+            {original && <div className="row" style={{ gap: 10 }}><span className="small muted row-kind">Corrige</span>
               <span className="grow"><Drill to={booksPath.entry(original.id)}>{original.entry_date} · {original.description}</Drill></span></div>}
-            {reversedBy.map((x) => <div key={x.id} className="row" style={{ gap: 10 }}><span className="small muted" style={{ minWidth: 120 }}>Corrigée par</span>
+            {reversedBy.map((x) => <div key={x.id} className="row" style={{ gap: 10 }}><span className="small muted row-kind">Corrigée par</span>
               <span className="grow"><Drill to={booksPath.entry(x.id)}>{x.entry_date} · {x.description}</Drill></span></div>)}
           </div>
         </>

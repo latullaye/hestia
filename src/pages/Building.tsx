@@ -4,8 +4,8 @@ import { ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { BooksTabs } from "../components/BooksTabs";
-import { Empty, Field, Segmented, SyncPill, confirmDialog, toast } from "../components/ui";
-import { BOOKS_TABS } from "../lib/books-nav";
+import { Empty, Field, SyncPill, confirmDialog, toast } from "../components/ui";
+import { BOOKS_GROUPS } from "../lib/books-nav";
 import { BankView } from "./Bank";
 import { DocumentView } from "./DocumentView";
 import { EntryEditor } from "./EntryEditor";
@@ -67,8 +67,13 @@ export function Building() {
         </div>
       ) : twoFactors === null ? null : buildings.length ? (
         <>
-          <div className="tabs-scroll books-seg"><Segmented value={tab === "ecriture" || tab === "saisie" ? "journal" : tab === "piece" ? "banque" : tab} onChange={(t) => navigate(t === "apercu" ? "/immeuble" : `/immeuble/${t}`)}
-            options={BOOKS_TABS.map((t) => ({ value: (t.to.split("/")[2] ?? "apercu") as Section, label: t.label }))} /></div>
+          <select className="input books-nav" aria-label="Écran de l'immeuble" value={tab === "apercu" ? "/immeuble" : `/immeuble/${tab === "ecriture" || tab === "saisie" ? "journal" : tab === "piece" ? "banque" : tab}`}
+            onChange={(e) => navigate(e.target.value)}>
+            {BOOKS_GROUPS.map((g) => {
+              const items = g.items.map((i) => <option key={i.to} value={i.to}>{i.label}</option>);
+              return g.title ? <optgroup key={g.title} label={g.title}>{items}</optgroup> : items;
+            })}
+          </select>
           {tab === "ecriture" ? <EntryView id={id ?? ""} /> : tab === "historique" ? <BooksHistoryView /> : tab === "piece" ? <DocumentView id={id ?? ""} /> : tab === "saisie" ? <EntryEditor buildingId={buildings[0].id} /> : buildings.map((b) => view(b.id))}
         </>
       ) : (

@@ -126,9 +126,10 @@ function Line({ tx, books, marked, onOpen }: { tx: BankTransaction; books: Retur
       <div className="row" style={{ gap: 10 }}>
         <span className="small muted num" style={{ minWidth: 86 }}>{tx.posted_on}</span>
         <span className="grow">{tx.description}</span>
-        {tx.document_id
+        <span className="col" style={{ gap: 0, alignItems: "flex-end" }}>{tx.document_id
           ? <Drill to={booksPath.document(tx.document_id, tx.page)} title={`Voir le relevé${tx.page ? `, page ${tx.page}` : ""}`}><b className="num">{money(tx.amount)}</b></Drill>
           : <b className="num" style={{ color: tx.amount < 0 ? undefined : "var(--accent)" }}>{money(tx.amount)}</b>}
+          {tx.balance != null && <span className="tiny muted num">Solde {money(tx.balance)}</span>}</span>
       </div>
       <div className="row wrap" style={{ gap: 8 }}>
         {entry && <span className="grow small muted">Écriture : <Drill to={booksPath.entry(entry.id)}>{accountsOf(entry)}</Drill></span>}
