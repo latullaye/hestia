@@ -2,7 +2,8 @@
 // DPA, which may not create a loss), the balance sheet, the analysis (value, equity, return, what living there costs),
 // and the general ledger as a CSV for the archives. Pure: the app, Claude's tools, the tests.
 import { type BuildingUnit, type IncomeStatement, type JournalEntry, type LedgerAccount, balanceSheet, cents, dollars, incomeStatement } from "./ledger.ts";
-import { type Bill, type CapitalProject, type CcaClass, ccaSchedule, mortgageYears, rentalShare } from "./bills.ts";
+import type { BankAccount } from "./bank.ts";
+import { type Bill, type BillPayment, type CapitalProject, type CcaClass, ccaSchedule, mortgageYears, rentalShare } from "./bills.ts";
 
 export type PropertyValuation = { id: string; building_id: string; kind: "externe" | "municipale" | "autre"; valued_on: string; value: number;
   source_date: string | null; appraiser: string | null; note: string | null; deleted_at?: string | null };
@@ -11,7 +12,8 @@ export type OwnerRent = { id: string; building_id: string; unit_id: string; star
 const live = <T extends { deleted_at?: string | null }>(xs: T[]) => xs.filter((x) => !x.deleted_at);
 
 export type Books = { building_id: string; entries: JournalEntry[]; accounts: LedgerAccount[]; units: BuildingUnit[];
-  cca: CcaClass[]; projects: CapitalProject[]; bills: Bill[]; valuations: PropertyValuation[]; ownerRents: OwnerRent[] };
+  cca: CcaClass[]; projects: CapitalProject[]; bills: Bill[]; valuations: PropertyValuation[]; ownerRents: OwnerRent[];
+  banks: BankAccount[]; payments: BillPayment[] }; // which accounts are cash, and what each payment was for (cash-flow.ts)
 
 export type RentalYear = {
   year: number; statement: IncomeStatement;

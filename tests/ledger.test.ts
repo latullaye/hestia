@@ -2,7 +2,7 @@
 // A fictional building: units A and B rented, C where the family lives.
 import { describe, expect, it } from "vitest";
 import {
-  accountLedger, allocate, amountOf, balanceSheet, checkEntry, compareYears, equalShares, equityByOwner, incomeStatement, trialBalance,
+  accountLedger, allocate, amountOf, balanceSheet, checkEntry, equalShares, equityByOwner, incomeStatement, trialBalance,
   type BuildingUnit, type FiscalPeriod, type JournalEntry, type LedgerAccount,
 } from "../supabase/functions/_shared/ledger.ts";
 
@@ -107,18 +107,6 @@ describe("the reports", () => {
     expect([bs.retained, bs.current]).toEqual([1000, 1200]);
     expect(bs.totals).toEqual({ assets: 502_200, liabilities: 400_000, equity: 102_200 });
     expect(bs.balanced).toBe(true);
-  });
-  it("compare each year with another source's figures, every gap kept with both amounts", () => {
-    const control = { year: 2025, end: "2025-12-31", balances: { 1110: 2200, 1310: 500_000, 2300: 400_000, 3100: 100_000, 4100: 2500, 5400: 300 },
-      revenue: 1500, expenses: 300, personal_revenue: 0, personal_expenses: 100 };
-    const same = compareYears(year, accounts, units, [control], "bld");
-    expect(same).toEqual([{ year: 2025, revenue: 1500, expenses: 300, net: 1200, personalExpenses: 100, balanced: true, gaps: [] }]);
-    const other = compareYears(year, accounts, units, [{ ...control, expenses: 300.01, balances: { ...control.balances, 1110: 2199.99, 9999: 5 } }], "bld");
-    expect(other[0].gaps).toEqual([
-      { what: "Dépenses de l'année", books: 300, other: 300.01 },
-      { what: "Solde du 1110 1110 au 2025-12-31", books: 2200, other: 2199.99 },
-      { what: "Solde du 9999 au 2025-12-31", books: 0, other: 5 },
-    ]);
   });
 });
 

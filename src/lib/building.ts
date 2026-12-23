@@ -1,8 +1,7 @@
-// The building: taking over the former accounting app (the file `scripts/brique-export.py` writes on the laptop), and
-// the comparison, year by year, of the books with the figures another source gave for them. A gap is shown with both
-// figures, never corrected here: deciding what is right is a conversation, then an entry.
+// The building: taking over the former accounting app (the file `scripts/brique-export.py` writes on the laptop),
+// how an amount is written, and whether this session gave both factors.
 import { useEffect, useState } from "react";
-import { type BuildingUnit, type Control, type FiscalPeriod, type JournalEntry, type LedgerAccount, checkEntry } from "@shared/ledger.ts";
+import { type BuildingUnit, type FiscalPeriod, type JournalEntry, type LedgerAccount, checkEntry } from "@shared/ledger.ts";
 import { useSession } from "./session";
 import { store } from "./store";
 import { supabase } from "./supabase";
@@ -10,11 +9,13 @@ import type { BankAccount, BankRule, BankTransaction } from "@shared/bank.ts";
 import type { BooksDocument } from "@shared/documents.ts";
 import type { Building } from "./types";
 
-export type { Control };
-export { compareYears } from "@shared/ledger.ts";
+// The former app's own figures for a year, kept with the building (reference_figures)
+export type Control = {
+  year: number; end: string; balances: Record<string, number>;
+  revenue: number; expenses: number; personal_revenue: number; personal_expenses: number;
+};
 export type Anomaly = { kind: string; entry?: number; date?: string; account?: string; detail: string };
 export type Reference = { exported_at?: string; imported_at?: string; controls: Control[]; anomalies?: Anomaly[] };
-export type References = Record<string, Reference>;
 
 type Row<T> = T & { note: string | null };
 export type BriqueExport = {

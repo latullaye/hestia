@@ -55,6 +55,10 @@ document dit ce qui existe, les règles, et ce qui vient.
 
 ## Reprendre les données de Brique
 
+Fait une fois, en décembre 2026 ; la page « Reprise de Brique » de la Configuration est retirée. Hestia est maintenant la
+référence : ne pas reprendre de nouveau, cela remplacerait les corrections faites depuis. Ce qui suit dit d'où viennent les
+données ; l'app n'offre la reprise que si elle n'a encore aucun immeuble.
+
 1. Sur le portable, avec Python 3 (format `brique-export/7` : avec la banque, les baux, les factures, les travaux, les taux, le TAL, les évaluations, le loyer économique et les pièces) :
    `python scripts/brique-export.py <chemin de brique.db> brique-export.json [dossier des pièces]`. Avec le troisième
    argument, les PDF de Brique (relevés, factures, papiers du TAL en cours) sont copiés dans ce dossier, nommés par leur
@@ -63,16 +67,13 @@ document dit ce qui existe, les règles, et ce qui vient.
    comptable, écritures (lignes au cent, répartitions), et les chiffres de Brique pour chaque année, calculés de ses
    propres tables. Ce qui ne passe pas les règles de Hestia est listé dans `anomalies`, jamais changé en silence (la
    seule transformation : une répartition sur un compte qui ne se répartit pas est retirée, et signalée).
-2. Dans Hestia, connecté avec les deux facteurs : Plus › Immeuble, choisir le fichier (la première fois ; ensuite
-   Immeuble › Configuration › Reprise de Brique › « Nouvel export de Brique »). L'app le vérifie
+2. Dans Hestia, connecté avec les deux facteurs : Plus › Immeuble, choisir le fichier. L'app le vérifie
    (`refusals`, `src/lib/building.ts`), puis l'envoie par paquets de 200 directement à la base, qui revérifie chaque
-   écriture. Les identifiants viennent du fichier (uuid5 de la table et de l'identifiant de Brique) : reprendre deux
-   fois met à jour. Une écriture reprise puis corrigée dans Hestia serait remplacée par la version de Brique : on
-   reprend de nouveau seulement tant que Brique reste la référence.
+   écriture. Les identifiants viennent du fichier (uuid5 de la table et de l'identifiant de Brique).
 3. Les pièces : Configuration › Pièces › « Choisir les fichiers », tout le dossier d'un coup. Chaque fichier est reconnu à son
    contenu (sha256), vérifié, puis envoyé ; un fichier inconnu est ignoré. On peut s'y prendre en plusieurs fois.
-4. Les chiffres de Brique restent sur l'immeuble (`buildings.reference_figures.brique`) : l'écran compare, année par
-   année, les livres de Hestia avec eux (`compareYears`). Un écart s'affiche avec les deux montants.
+4. Les chiffres de Brique restent sur l'immeuble (`buildings.reference_figures.brique`), pour mémoire : ils ont servi à
+   comparer les livres année par année, l'app ne les affiche plus.
 
 Le fichier contient toute la comptabilité : il reste sur un appareil de confiance, jamais dans le dépôt.
 
@@ -202,6 +203,18 @@ Le fichier contient toute la comptabilité : il reste sur un appareil de confian
   compte, avec la part du logement de la famille à part (non déductible) ; le résultat avant DPA ; la DPA de chaque
   catégorie, limitée au résultat (la DPA ne peut pas créer ni augmenter une perte locative), avec un avertissement si la
   DPA demandée dépasse cette limite ; le résultat après DPA. Puis par logement, le bilan au 31 décembre (équilibré ou non) et les capitaux attribuables à chaque propriétaire.
+- **État des flux de trésorerie** (`cashFlow`, `_shared/cash-flow.ts`, `tests/cash-flow.test.ts`), méthode indirecte : du
+  résultat net à la variation du compte courant, par l'exploitation, l'investissement et le financement. Il se lit écriture
+  par écriture, donc les trois sections font toujours la variation de l'encaisse au cent, et la trésorerie de fin est celle
+  du bilan. La trésorerie : les comptes des livres reliés à un compte bancaire `courant`. Les sections suivent les tranches
+  du plan comptable (`FIXED_ASSETS_FROM`, `LOANS_FROM`) : actifs sous 1300 et passifs sous 2300, à court terme
+  (exploitation) ; au-delà, immobilisations et emprunts ; le compte d'un prêt est toujours du financement. Les règles :
+  - ce qui ne passe pas par le compte (facture réglée par un propriétaire, travaux facturés mais pas encore payés,
+    amortissement) est exclu des sections et listé à part ;
+  - un ajustement entre résultats et capitaux seulement (une mise en accord) reclasse de l'argent déjà compté : il reste ;
+  - un paiement à un fournisseur pour des travaux est un investissement, d'après la facture qu'il règle ;
+  - un refinancement se lit en brut : le nouvel emprunt, et le remboursement de l'ancien ;
+  - la première année des livres, les soldes d'ouverture comptent comme des flux (l'écran le dit).
 - **Analyse** (`analysis`) : la dernière évaluation connue à la fin de l'année (rôle municipal, évaluation externe :
   `property_valuations`), l'hypothèque au 31 décembre (lue dans les livres, `mortgageYears`), l'avoir, le rendement avant
   DPA sur la valeur ; pour le logement de la famille, ce qu'il coûte dans les livres face à son loyer économique
@@ -221,7 +234,7 @@ Trois outils en lecture seule (`_shared/tools-building.ts`), pour un adulte, jam
 seulement avec une adresse qui a le domaine *Immeuble* (créée avec la double authentification) ; par l'interphone,
 seulement depuis une session ouverte avec les deux facteurs. `immeuble` : ce qui attend (lignes à classer, factures à
 payer, ce que doit chaque logement, échéances du TAL, résultat de l'an passé) ; `immeuble_rapport` : les revenus de
-location, le bilan et l'analyse d'une année ; `immeuble_ecritures` : les écritures, par compte, période ou mots. Une
+location, le bilan, les flux de trésorerie et l'analyse d'une année ; `immeuble_ecritures` : les écritures, par compte, période ou mots. Une
 écriture se fait dans l'app, où ses règles sont vérifiées avant de partir.
 
 ## Sur ordinateur : naviguer par les chiffres
@@ -243,7 +256,7 @@ ce qui le compose (`Drill`, `src/lib/books-nav.tsx`). Chaque détail a son adres
 | `#/immeuble/piece/<id>?page=2` | une pièce, ouverte à sa page, et les lignes de relevé qu'elle porte |
 | `#/immeuble/baux?logement=<code>` | un logement et son bail (un clic dans le dessin de l'immeuble) |
 | `#/immeuble/hypotheque` | l'hypothèque : soldes, taux, livres à côté des relevés du prêt |
-| `#/immeuble/configuration?vue=logements` | la configuration (`logements`, `comptes`, `regles`, `exercices`, `cles`, `banques`, `pieces`, `brique`) |
+| `#/immeuble/configuration?vue=logements` | la configuration (`logements`, `comptes`, `regles`, `exercices`, `cles`, `banques`, `pieces`) |
 | `…&tri=montant&ordre=desc&f_montant=>100` | une colonne triée et filtrée (Journal, Banque : `src/lib/table.tsx`) |
 
 Un clic ouvre le détail dans un nouvel onglet (`bookTabs`, gardés dans le navigateur de l'appareil) ; la barre latérale

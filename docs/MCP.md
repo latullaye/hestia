@@ -79,7 +79,7 @@ L'adresse donne accès aux données de la famille : la traiter comme un mot de p
 | `risques_revue` | Enregistre une revue (instantané, avec les indicateurs en dollars et les hypothèses), dit l'évolution et liste chaque changement depuis la revue précédente. `apercu` : liste les changements sans rien enregistrer, pour écrire la note. |
 | `risques_roue`, `taxonomie_modifier` | La taxonomie avec ses expositions ; ajouter, renommer, réordonner, archiver. |
 | `immeuble` | L'immeuble locatif : lignes de relevés à classer, factures à payer, ce que doit chaque logement, échéances du TAL, résultat de l'an passé. Domaine *Immeuble* ; à l'interphone, avec la double authentification. |
-| `immeuble_rapport` | Une année : revenus de location (logement de la famille à part, DPA dans sa limite), par logement, bilan, analyse (valeur, avoir, rendement). |
+| `immeuble_rapport` | Une année : revenus de location (logement de la famille à part, DPA dans sa limite), par logement, bilan, flux de trésorerie, analyse (valeur, avoir, rendement). |
 | `immeuble_ecritures` | Les écritures de l'immeuble : par compte, période, mots ; avec leur répartition par logement. Lecture seule. |
 | `trousse`, `trousse_modifier`, `trousse_vers_courses` | La trousse d'autonomie : ce qui manque, la mettre à jour, l'envoyer aux courses. |
 

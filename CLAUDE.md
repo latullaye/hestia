@@ -66,6 +66,7 @@ supabase/
     rent.ts               l'immeuble : baux, ce que doit chaque logement (lu dans les livres), constatation, avances
     tal.ts                l'immeuble : dossiers du TAL et leurs échéances (RN, notifications), calendrier .ics
     reports.ts            l'immeuble : revenus de location (T776, DPA dans sa limite), analyse, grand livre en CSV
+    cash-flow.ts          l'immeuble : l'état des flux de trésorerie (exploitation, investissement, financement)
     tools-building.ts     l'immeuble pour Claude (lecture seule, domaine « immeuble », deux facteurs à l'interphone)
     documents.ts          l'immeuble : pièces (relevés, factures), à quelle écriture elles servent, archive d'une année
     drive.ts              l'immeuble : chaque pièce copiée dans le Google Drive de la famille, dans le bon dossier

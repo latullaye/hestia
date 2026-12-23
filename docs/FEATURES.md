@@ -366,14 +366,6 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   décroissant, retour) ; sous chaque titre, une case filtre : pour un montant `>100`, `<=50`, `=1262,53`, `100:200` ou des
   chiffres qu'il contient ; pour une date `2025-07`, `2025-01-01:2025-03-31`, `>2025-06-30` ; pour un texte, chaque mot.
   Le tri et les filtres sont dans l'adresse : un tableau filtré peut être un onglet (`src/lib/table.tsx`).
-- **Reprise des données de Brique** : un fichier préparé sur le portable (`scripts/brique-export.py`), choisi dans
-  l'écran, lu dans le navigateur. Avant d'envoyer quoi que ce soit, l'app dit combien de logements, comptes et
-  écritures, ce que l'export signale, et refuse le tout si une écriture ne passe pas les règles (`checkEntry`). Les
-  lignes gardent les identifiants du fichier : reprendre deux fois met à jour, sans doublon (`updated_via = 'import'`).
-- **Comme dans Brique ?** : pour chaque année, revenus, dépenses, résultat, dépenses du logement de la famille, bilan
-  équilibré ou non, et les écarts avec les chiffres de Brique (revenus, dépenses, part de la famille, solde de chaque
-  compte au 31 décembre), les deux montants côte à côte. Rien n'est corrigé en silence (`compareYears`,
-  `_shared/ledger.ts`). « À revoir » : ce que l'export a signalé.
 - **Banque** (Immeuble › Banque, `#/immeuble/banque`) : par compte, les lignes à classer, classées ou mises de côté, et le
   solde. Pour chaque ligne à classer, la règle qui s'applique et ce qu'elle ferait (« 5500 Entretien, entre tous les
   logements »), ou pourquoi elle ne peut pas ; « Classer » écrit l'écriture, « Autrement » choisit le compte et la
@@ -415,16 +407,16 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   il sert, ce qui aide aussi à le trouver en tapant, le désactiver : il n'est plus proposé et les inactifs se cachent, mais
   ses écritures comptent toujours ; le numéro est fixé à la création, le type dès qu'il sert) ; les règles de classement de la banque (motif, priorité,
   ce qu'elles font, combien de lignes elles prennent, les tester) ; les exercices (fermer, rouvrir) ; les clés de
-  répartition ; les comptes bancaires (lequel va dans quel compte des livres) ; les pièces ; la reprise de Brique.
+  répartition ; les comptes bancaires (lequel va dans quel compte des livres) ; les pièces.
 - **TAL** (Immeuble › TAL) : « À venir », les échéances des dossiers en cours (formulaire RN, preuves de notification à
   chaque défendeur, audience, rappels), les plus proches d'abord, « Bientôt » à 21 jours et « En retard » ; un calendrier
   `.ics` à télécharger. Chaque dossier : ses parties, ses documents (genre, signature, transmis au TAL le…, lien vers le
   fichier), ses rappels (`_shared/tal.ts`, `tests/tal.test.ts`).
 - **Rapports** (Immeuble › Rapports) : pour une année, les revenus de location comme la déclaration les veut (T776 : le
-  logement de la famille à part, la DPA dans sa limite), par logement, le bilan, les capitaux propres attribuables à chaque propriétaire (ses comptes, plus sa part égale du commun : contributions conjointes et résultats ; à qui appartient un compte se choisit dans le plan comptable) ; l'analyse (valeur, hypothèque, avoir,
+  logement de la famille à part, la DPA dans sa limite), par logement, le bilan, les capitaux propres attribuables à chaque propriétaire (ses comptes, plus sa part égale du commun : contributions conjointes et résultats ; à qui appartient un compte se choisit dans le plan comptable) ; l'état des flux de trésorerie (exploitation, investissement, financement, jusqu'au solde du compte courant ; ce qui ne passe pas par le compte est listé à part) ; l'analyse (valeur, hypothèque, avoir,
   rendement, coût du logement de la famille face à son loyer économique) avec les évaluations et le loyer économique à
   saisir ; les archives à télécharger : grand livre (CSV) et archive complète (JSON), notées au journal des accès
-  (`_shared/reports.ts`, `tests/reports.test.ts`).
+  (`_shared/reports.ts`, `_shared/cash-flow.ts`, `tests/reports.test.ts`, `tests/cash-flow.test.ts`).
 - **Historique des modifications** (Immeuble › Rapports › Historique des modifications, `#/immeuble/historique`) : chaque
   création, modification, suppression ou effacement définitif dans les livres (écritures, banque, factures, baux, TAL,
   comptes, réglages), avec le jour et l'heure, **qui** et **par où** : dans l'app, Claude (connecteur), Claude Code,
@@ -486,7 +478,7 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
 - **Pièces de Brique** (Immeuble › Configuration › Pièces) : la reprise crée les fiches des relevés, factures et papiers du TAL ;
   on choisit ensuite les fichiers du dossier préparé par le script, l'app reconnaît chacun à son contenu et l'envoie. La
   carte dit combien de pièces sont gardées, la place prise sur 1 Go et ce qui attend.
-- La démo (`?demo`) a un petit immeuble fictif, avec un écart pour montrer à quoi il ressemble, et quelques lignes de
+- La démo (`?demo`) a un petit immeuble fictif, quelques lignes de
   banque à classer, deux locataires et leurs baux, deux fournisseurs (une facture payée depuis le relevé, une à payer
   dont le retrait attend dans Banque), des travaux, une catégorie de DPA, deux taux, un dossier au TAL, une évaluation municipale, un loyer économique une clé « Superficie » dont se sert la règle du gaz, et deux pièces (le relevé de juillet, dont la page 2 porte les taxes, et la facture du balcon), dessinées par l'app.
 

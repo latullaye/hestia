@@ -7,6 +7,7 @@ import { type JournalEntry, type LedgerAccount, type BuildingUnit, equityByOwner
 import { type Lease, monthOf, tenantLedger } from "./rent.ts";
 import { type Bill, type BillPayment, billState } from "./bills.ts";
 import { type TalCase, type TalDocument, type TalParty, type TalReminder, openDeadlines } from "./tal.ts";
+import { cashFlow, financingLabels, flowLabel } from "./cash-flow.ts";
 import { type Books, analysis, rentalYear, yearBalance } from "./reports.ts";
 
 export const buildingAllowed = (c: Ctx) => allowed(c, "immeuble");
@@ -32,13 +33,30 @@ async function buildingOf(c: Ctx, name?: string): Promise<Row> {
 }
 async function books(c: Ctx, b: Row): Promise<Books> {
   const id = b.id as string;
-  const [entries, accounts, units, cca, projects, bills, valuations, ownerRents] = [
+  const [entries, accounts, units, cca, projects, bills, valuations, ownerRents, banks, payments] = [
     await rows(c, "journal_entries", "and building_id = $1", [id]), await rows(c, "ledger_accounts"), await rows(c, "building_units", "and building_id = $1", [id]),
     await rows(c, "cca_classes", "and building_id = $1", [id]), await rows(c, "capital_projects", "and building_id = $1", [id]), await rows(c, "bills", "and building_id = $1", [id]),
     await rows(c, "property_valuations", "and building_id = $1", [id]), await rows(c, "owner_rents", "and building_id = $1", [id]),
+    await rows(c, "bank_accounts", "and building_id = $1", [id]), await rows(c, "bill_payments", "and bill_id in (select id from public.bills where building_id = $1)", [id]),
   ];
   return { building_id: id, entries: entries as JournalEntry[], accounts: accounts as LedgerAccount[], units: units as BuildingUnit[], cca: cca as never,
-    projects: projects as never, bills: bills as Bill[], valuations: valuations as never, ownerRents: ownerRents as never };
+    projects: projects as never, bills: bills as Bill[], valuations: valuations as never, ownerRents: ownerRents as never, banks: banks as never, payments: payments as BillPayment[] };
+}
+// The cash flow statement, in the order of the screen
+function flows(d: Books, year: number): string {
+  const f = cashFlow(d, year), line = (label: string, x: number) => (x ? [`- ${label} : ${money(x)}`] : []);
+  if (!f.cash.length) return "Aucun compte bancaire courant n'est relié aux livres.";
+  return [
+    `Exploitation : ${money(f.operating.total)}`, `- Résultat net : ${money(f.operating.net)}`,
+    ...f.operating.working.flatMap((r) => line(`Variation : ${r.account.code} ${r.account.name}`, r.amount)),
+    ...line("Réglé directement par les propriétaires", f.operating.paidByOwners), ...line("Autres éléments sans effet sur la trésorerie", f.operating.otherNonCash),
+    `Investissement : ${money(f.investing.total)}`, ...f.investing.rows.flatMap((r) => line(`${r.account.code} ${flowLabel(r)}`, r.amount)),
+    `Financement : ${money(f.financing.total)}`, ...f.financing.rows.flatMap((r) => { const [i, o] = financingLabels(r.account);
+      return [...line(`${r.account.code} ${r.account.name} (${i})`, r.received), ...line(`${r.account.code} ${r.account.name} (${o})`, r.paid)]; }),
+    `Variation de la trésorerie : ${money(f.change)} (de ${money(f.opening)} au début à ${money(f.closing)} à la fin).`
+      + (f.first ? " Première année des livres : les soldes d'ouverture comptent comme des flux." : "")
+      + (f.nonCash.length ? ` ${f.nonCash.length} écriture${f.nonCash.length > 1 ? "s" : ""} sans effet sur la trésorerie, exclue${f.nonCash.length > 1 ? "s" : ""}.` : ""),
+  ].join("\n");
 }
 // Each co-owner's equity: their own accounts, and their equal share of the rest
 async function owners(c: Ctx, q: ReturnType<typeof equityByOwner>): Promise<string> {
@@ -97,7 +115,7 @@ export const buildingTools = [
     name: "immeuble_rapport",
     title: "L'immeuble : rapport d'une année",
     description: "Le rapport d'une année de l'immeuble : revenus et dépenses par compte (total, part du logement de la famille, part déductible), DPA (maximum, demandée, limite), "
-      + "résultat par logement, bilan au 31 décembre (équilibré ou non, capitaux attribuables à chaque propriétaire), valeur, hypothèque et rendement. Un aide-mémoire pour le T776, pas une déclaration." + TEXT,
+      + "résultat par logement, bilan au 31 décembre (équilibré ou non, capitaux attribuables à chaque propriétaire), flux de trésorerie (exploitation, investissement, financement), valeur, hypothèque et rendement. Un aide-mémoire pour le T776, pas une déclaration." + TEXT,
     shape: { annee: z.number().int().min(2000).max(2100).optional().describe("l'année ; par défaut l'an dernier"), immeuble: building },
     write: false, adults: true, scope: "immeuble",
     run: async (a, c) => {
@@ -117,6 +135,7 @@ export const buildingTools = [
         `## Bilan au 31 décembre\nActif ${money(bs.totals.assets)}, passif ${money(bs.totals.liabilities)}, capitaux propres ${money(bs.totals.equity)} (dont résultat ${y} ${money(bs.current)}). `
           + (bs.balanced ? "Équilibré." : "DÉSÉQUILIBRÉ : une erreur dans les livres, à chercher.")
           + await owners(c, equityByOwner(bs, d.accounts)),
+        `## Flux de trésorerie\n${flows(d, y)}`,
         `## Analyse\n${an.value ? `Valeur ${money(an.value.value)} (${an.value.kind}, ${an.value.valued_on}) ; hypothèque ${money(an.debt)} ; avoir ${money(an.equity!)} ; rendement avant DPA ${(an.returnOnValue! * 100).toFixed(2)} %.` : "Aucune évaluation."}`
           + an.owner.map((o) => `\nLogement de la famille (${o.unit.code}) : sa part nette des dépenses ${money(o.cost)}${o.economicRent ? `, son loyer économique ${money(o.economicRent)}` : ""}.`).join(""),
       ].join("\n\n");
