@@ -74,7 +74,7 @@ function ClassSchedule({ cls, projects, bills, accounts, upTo, share, onEdit }: 
     <div className="col" style={{ gap: 4 }}>
       <button className="tap" style={{ textAlign: "left" }} onClick={onEdit}><b>{cls.label}</b> <span className="small muted">· taux {pct(cls.rate)}</span></button>
       <div style={{ overflowX: "auto" }}>
-        <table className="small num" style={{ width: "100%", borderCollapse: "collapse", whiteSpace: "nowrap" }}>
+        <table className="small num cca-table" style={{ width: "100%", borderCollapse: "collapse", whiteSpace: "nowrap" }}>
           <thead><tr style={{ textAlign: "right" }}><th style={{ textAlign: "left" }}>Année</th><th>FNACC au début</th><th>Ajouts</th><th>Maximum</th><th>Demandée</th><th>FNACC à la fin</th></tr></thead>
           <tbody>{years.map((y) => (
             <tr key={y.year} style={{ textAlign: "right" }}>

@@ -435,6 +435,10 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   un nouvel onglet en haut de l'écran (gardés d'une séance à l'autre, sur l'appareil) ; Ctrl+clic ou le bouton du milieu
   l'ouvre dans une fenêtre à part. Chaque détail a son adresse, filtres compris (`src/lib/books-nav.tsx`). Sur téléphone,
   un lien va simplement à sa page.
+- **Sur téléphone, tout reste à portée** : le module est fait pour l'ordinateur, mais aucune colonne n'est cachée. Un
+  tableau large se fait glisser du doigt, sa première colonne (la date, le compte) reste en place. Une liste en haut de
+  l'écran, rangée par sujet, mène à chaque écran ; les filtres et l'éditeur d'écriture prennent la largeur du téléphone,
+  et une ligne de banque donne le solde du relevé.
 - **Journal** (Immeuble › Journal) : toutes les écritures en tableau, filtrées par période, compte, origine (banque,
   loyer, facture, saisie, reprise) ou recherche (mots, ou un montant : « 1262,53 »).
 - **Grand livre** (Immeuble › Grand livre) : un compte ligne par ligne sur une période, du solde reporté au solde de fin,

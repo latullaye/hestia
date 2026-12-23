@@ -50,7 +50,14 @@ export function MemberChips({ value, onChange, options, none, single }: { value:
 }
 
 export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[] }) {
-  return <div className="seg">{options.map((o) => <button type="button" key={o.value} className={o.value === value ? "on" : ""} onClick={() => onChange(o.value)}>{o.label}</button>)}</div>;
+  const track = useRef<HTMLDivElement>(null);
+  // A row wider than the phone opens on its chosen button, not on its first ones
+  useEffect(() => {
+    const el = track.current, on = el?.querySelector<HTMLElement>("button.on");
+    if (!el || !on || el.scrollWidth <= el.clientWidth) return;
+    el.scrollLeft += on.getBoundingClientRect().left - el.getBoundingClientRect().left - (el.clientWidth - on.offsetWidth) / 2;
+  }, [value]);
+  return <div className="seg" ref={track}>{options.map((o) => <button type="button" key={o.value} className={o.value === value ? "on" : ""} onClick={() => onChange(o.value)}>{o.label}</button>)}</div>;
 }
 
 // A field's name is tied to its control: a lone input, select or textarea gets a <label> (read aloud, a tap on the name

@@ -260,7 +260,8 @@ ce qui le compose (`Drill`, `src/lib/books-nav.tsx`). Chaque détail a son adres
 | `…&tri=montant&ordre=desc&f_montant=>100` | une colonne triée et filtrée (Journal, Banque : `src/lib/table.tsx`) |
 
 Un clic ouvre le détail dans un nouvel onglet (`bookTabs`, gardés dans le navigateur de l'appareil) ; la barre latérale
-change l'onglet actif. Le téléphone garde les écrans simples : un lien y va à sa page.
+change l'onglet actif. Le téléphone garde les écrans simples : un lien y va à sa page, une liste
+remplace le menu, et un tableau large (`card flush scroll-x` autour d'un `table.dense`) glisse sous sa première colonne.
 
 Ce qui vient de l'ergonomie de Brique : le menu en sections (Comptabilité, Fournisseurs, Gestion locative, Rapports),
 le tableau de bord qui s'ouvre sur le dessin de l'immeuble, la recherche d'un compte en tapant (`AccountPicker`), les

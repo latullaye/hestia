@@ -115,9 +115,9 @@ export function WorksTrackingView({ buildingId }: { buildingId: string }) {
             ))}
           </tbody>
           {t.rows.length > 0 && <tfoot>
-            <tr className="sum"><td className="left" colSpan={before}>Total</td><td>{money(sum.ht)}</td>{hasFee && <td>{money(sum.fee)}</td>}{hasTaxes && <td>{money(sum.taxes)}</td>}<td>{money(sum.total)}</td></tr>
-            <tr><td className="left muted" colSpan={cols.length - 1}>dont dépenses en capital</td><td>{money(sum.capital)}</td></tr>
-            <tr><td className="left muted" colSpan={cols.length - 1}>dont dépenses courantes</td><td>{money(sum.current)}</td></tr>
+            <tr className="sum"><td className="left" colSpan={before}><span className="stay">Total</span></td><td>{money(sum.ht)}</td>{hasFee && <td>{money(sum.fee)}</td>}{hasTaxes && <td>{money(sum.taxes)}</td>}<td>{money(sum.total)}</td></tr>
+            <tr><td className="left muted" colSpan={cols.length - 1}><span className="stay">dont dépenses en capital</span></td><td>{money(sum.capital)}</td></tr>
+            <tr><td className="left muted" colSpan={cols.length - 1}><span className="stay">dont dépenses courantes</span></td><td>{money(sum.current)}</td></tr>
           </tfoot>}
         </table>
         {!t.rows.length && <Empty>{all.length ? "Aucune ligne pour ces filtres." : "Aucune facture liée à des travaux. Dans une facture, choisis ses travaux (ou ceux d'une ligne)."}</Empty>}
