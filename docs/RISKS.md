@@ -152,7 +152,7 @@ propres ramenées à 1e-6 au moins, diagonale remise à 1).
 **Simulation** : 100 000 tirages, graine fixe, les mêmes nombres pour toutes les vues et pour chaque mesure essayée (les
 écarts sont stables). Dans un tirage, le risque j arrive si sa normale corrélée Z_j < Φ⁻¹(p_j), et coûte un montant tiré
 dans sa log-normale (tirages de montant indépendants). VaR : le quantile 95 (interpolé, comme numpy) ; CVaR : la moyenne
-des 5 % pires tirages exactement (`tailWeights` ; des tirages égaux à la limite se partagent la place qui reste, ce qui compte
+des 5 % pires tirages, arrondis au tirage entier (`tailWeights` ; des tirages égaux à la limite se partagent la place qui reste, ce qui compte
 quand presque tous valent 0). La perte attendue affichée est exacte, Σ p_j × exp(μ_j + σ_j² / 2) ; la moyenne des tirages la
 vérifie.
 

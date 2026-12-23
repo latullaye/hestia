@@ -249,7 +249,7 @@ function select(x: Float64Array, k: number): number {
   }
   return x[k];
 }
-// The worst 5 % of the draws, exactly: those beyond the VaR, and, when draws are tied at the VaR (rare risks: most draws
+// The worst 5 % of the draws (to the whole draw above when 5 % of them is not a whole number): those beyond the VaR, and, when draws are tied at the VaR (rare risks: most draws
 // lose nothing), only the part of the tied ones that completes the 5 %. Taking all of them would spread the bad cases over
 // the good ones, down to the expected loss.
 function tailWeights(t: Float64Array, var95: number): { beyond: number; tied: number; size: number } {
