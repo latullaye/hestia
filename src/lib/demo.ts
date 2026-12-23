@@ -279,7 +279,7 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     ...Array.from({ length: 11 }, (_, m) => entry(`2026-${String(m + 1).padStart(2, "0")}-15`, "Versement hypothécaire PR1", [{ account_id: "a-2300", debit: 650, credit: 0 },
       { account_id: "a-5100", debit: 1_800, credit: 0, allocation: allocate(1_800, equalShares(all)) }, { account_id: "a-1110", debit: 0, credit: 2_450 }], "bank")),
   ];
-  const buildings = [{ id: b, name: "Immeuble de démonstration", address: null, acquired_on: null, note: null, ...sync }];
+  const buildings = [{ id: b, name: "Immeuble de démonstration", address: null, acquired_on: null, note: null, drive_folders: { releve: "demo-etats-de-compte", facture: "demo-factures-01" }, ...sync }];
   // The bank: the current account, a few lines already recorded, three waiting (one with a rule, one without, one refund)
   const bank_accounts = [{ id: "bk-eop", building_id: b, code: "EOP", label: "Compte courant", kind: "courant" as const, ledger_account_id: "a-1110", active: true, note: null, ...sync }];
   let s = 0;

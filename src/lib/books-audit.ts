@@ -51,7 +51,7 @@ export const BOOK_ACTIONS: Record<string, string> = {
 const FIELD: Record<string, string> = {
   description: "description", entry_date: "date", lines: "lignes", note: "note", source: "origine", source_ref: "référence",
   reverses_id: "corrige l'écriture", deleted_at: "supprimée le", building_id: "immeuble", amount: "montant", balance: "solde",
-  posted_on: "date", entry_id: "écriture", ignored_at: "ignorée le", document_id: "pièce", drive_file_id: "fichier Google Drive", drive_folder_id: "dossier Google Drive", page: "page", bank_account_id: "compte bancaire",
+  posted_on: "date", entry_id: "écriture", ignored_at: "ignorée le", document_id: "pièce", drive_file_id: "fichier Google Drive", drive_folder_id: "dossier Google Drive", drive_folders: "dossiers Google Drive", page: "page", bank_account_id: "compte bancaire",
   name: "nom", code: "code", kind: "type", title: "titre", status: "statut", supplier_id: "fournisseur", number: "numéro",
   issued_on: "date", due_on: "échéance", total: "total", subtotal: "sous-total", gst: "TPS", qst: "TVQ", mode: "mode", paid_on: "payée le",
   method: "moyen", bill_id: "facture", project_id: "projet", account_id: "compte", unit_id: "logement", start_date: "début", end_date: "fin",

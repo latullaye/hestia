@@ -187,6 +187,25 @@ Une fois. Il faut un client OAuth Google (le même que pour Google Agenda, voie 
    accès au seul dépôt de Hestia, permission **Actions : Read and write**, rien d'autre. Dans Supabase › Edge Functions ›
    Secrets : `GITHUB_POSTER_TOKEN` = ce jeton, `GITHUB_POSTER_REPO` = `propriétaire/dépôt`.
 
+## Google Drive : les pièces de l'immeuble copiées toutes seules
+
+Une fois. Avec le client OAuth Google de la télé (section 8) ou de Google Agenda (voie B) :
+
+1. [console.cloud.google.com](https://console.cloud.google.com) › projet « Hestia » › *API et services › Bibliothèque* ›
+   activer **Google Drive API**.
+2. *Écran de consentement OAuth* (**En production** : en mode test, l'accès expire au bout de 7 jours) › *Accès aux
+   données* › ajouter le scope `https://www.googleapis.com/auth/drive`.
+3. *Identifiants* › le client OAuth › *URI de redirection autorisés* : ajouter
+   `https://<projet>.supabase.co/functions/v1/drive/callback`.
+4. Pas encore de client dans Supabase › Edge Functions › Secrets : `GOOGLE_OAUTH_CLIENT_ID` et `GOOGLE_OAUTH_CLIENT_SECRET`
+   (ou `GOOGLE_DRIVE_CLIENT_ID` / `GOOGLE_DRIVE_CLIENT_SECRET` pour un client à part).
+5. Dans Hestia : **Immeuble › Configuration › Pièces › Choisir les dossiers**, puis **Relier** et accepter
+   (l'avertissement « application non validée » est normal : *Paramètres avancés › Accéder à Hestia*).
+
+Cet accès permet à Hestia de lire et de modifier tout le Drive de ce compte. Il est gardé dans `private.config`, que seul le
+serveur lit. « Délier » l'oublie ; pour le retirer aussi chez Google :
+[myaccount.google.com/connections](https://myaccount.google.com/connections) (cela coupe aussi Google Photos, même client).
+
 ## 9. Tablette, Claude
 
 Voir [KIOSK.md](KIOSK.md) et [MCP.md](MCP.md).

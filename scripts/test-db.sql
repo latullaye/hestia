@@ -1217,6 +1217,13 @@ do $$ begin
 end $$;
 rollback;
 
+-- ---------- The documents copied to Drive (20261223040000): asked for only once Drive is linked ----------
+do $$ begin
+  assert (select drive_folders from public.buildings limit 1) = '{}'::jsonb, 'no folder chosen yet';
+  assert not has_function_privilege('authenticated', 'private.copy_to_drive()', 'execute'), 'only the server asks for a copy';
+  perform private.copy_to_drive(); -- not linked: nothing, and no error
+end $$;
+
 -- ---------- A member removed for good: nothing blocks, their name leaves the rows ----------
 -- (rolled back: the tool tests that follow use the same family)
 begin;

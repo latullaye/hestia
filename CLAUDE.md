@@ -69,6 +69,8 @@ supabase/
     cash-flow.ts          l'immeuble : l'état des flux de trésorerie (exploitation, investissement, financement)
     tools-building.ts     l'immeuble pour Claude (lecture seule, domaine « immeuble », deux facteurs à l'interphone)
     documents.ts          l'immeuble : pièces (relevés, factures), à quelle écriture elles servent, archive d'une année
+    drive.ts              l'immeuble : chaque pièce copiée dans le Google Drive de la famille, dans le bon dossier
+    google-oauth.ts       le consentement Google du propriétaire (Photos et Drive, un accès chacun)
     bills.ts              l'immeuble : factures (TPS/TVQ, écritures au comptant ou aux fournisseurs), travaux et DPA, hypothèque
     ledger.ts             l'immeuble : règles d'une écriture (comme private.v_journal_entry), répartition au cent, rapports
     risks.ts, tools-risks.ts  le moteur des risques de la famille et ses outils (adultes seulement, docs/RISKS.md)
@@ -78,7 +80,7 @@ supabase/
     schedule.ts           rythmes des tâches (même règle que private.chore_matches en SQL)
     tmdb.ts, watch*.ts, tools-watch.ts  films et séries (fiches TMDB, où les voir, saisons)
     letterboxd.ts         lecture d'un profil Letterboxd public (journal RSS, liste à voir), sans API
-  functions/mcp|intercom|gcal-sync|notify|location|poster|watch|bank-pdf/   les huit points d'entrée
+  functions/mcp|intercom|gcal-sync|notify|location|poster|watch|bank-pdf|drive/   les neuf points d'entrée
   seed/family.example.sql le modèle des données de la famille
 scripts/                  tests de base, vérification des fonctions, icônes
 tests/                    tests (vitest)
@@ -100,7 +102,7 @@ docs/                     la documentation
   Postgres donne `execute` à tout le monde par défaut.
 - Une colonne dont la valeur par défaut appelle une fonction de `private` (ex. `chores.start_date`) exige que
   `authenticated` puisse exécuter cette fonction.
-- Les huit `deno.json` des fonctions sont identiques : les garder en phase, et en phase avec les versions de `package.json`.
+- Les neuf `deno.json` des fonctions sont identiques : les garder en phase, et en phase avec les versions de `package.json`.
 - Les fonctions sont déployées avec `verify_jwt = false` et vérifient elles-mêmes l'appelant (`_shared/http.ts`).
 - Créer un formateur `Intl` (ou appeler `toLocaleDateString`/`toLocaleTimeString` avec des options) est lent : le kiosque
   en faisait des milliers par rendu, ce qui figeait les balayages sur tablette. Pour les dates et heures affichées en

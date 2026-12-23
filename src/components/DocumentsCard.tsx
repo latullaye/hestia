@@ -10,6 +10,7 @@ import { sendWaiting, sizeText } from "../lib/documents";
 import { plural } from "../lib/domain";
 import { useSyncStatus, useTable } from "../lib/hooks";
 import { DriveIcons } from "./DriveLinks";
+import { DriveSync } from "./DriveSync";
 import { Field, toast } from "./ui";
 
 const QUOTA = 1_073_741_824;
@@ -36,7 +37,6 @@ export function DocumentsCard({ buildingId }: { buildingId: string }) {
       failed && `${plural(failed, "envoi raté", "envois ratés")} : réessaie`].filter(Boolean).join(" · "));
     if (sent) toast(plural(sent, "pièce envoyée", "pièces envoyées"));
   };
-  if (!docs.length) return null;
   return (
     <>
       <div className="section-title"><h2>Pièces</h2></div>
@@ -55,6 +55,7 @@ export function DocumentsCard({ buildingId }: { buildingId: string }) {
         {!!kept.length && <span className="small" style={missing ? { color: "var(--warn)" } : undefined}>
           {missing ? `${plural(missing, "pièce n'est pas encore", "pièces ne sont pas encore")} dans Google Drive` : "Toutes les pièces sont aussi dans Google Drive"}</span>}
       </div>
+      <DriveSync buildingId={buildingId} missing={missing} />
       {!!listed.length && (
         <div className="card flush list">
           {listed.map((d) => (

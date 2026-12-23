@@ -18,6 +18,7 @@
                               │   poster     l'affiche de la télé dans Google Photos
                               │   watch      films et séries : recherche et fiches TMDB, où les voir
                               │   bank-pdf   un relevé PDF de l'immeuble → Claude le recopie (l'app vérifie les soldes)
+                              │   drive      les pièces de l'immeuble copiées dans le Google Drive de la famille
                               └ pg_cron + pg_net (horaires, appels base → fonctions)
                                          │
                                          └──► API Anthropic (interphone, relevés PDF) · TMDB (films) · services push · Open-Meteo, itinéraires
@@ -124,6 +125,16 @@ Une tâche GitHub planifiée (`.github/workflows/poster.yml`) demande à `poster
 nouvelle d'un trajet part, `notify` demande aussitôt une image à GitHub (`_shared/github.ts`, jeton `GITHUB_POSTER_TOKEN`) ;
 le reste du temps, c'est `pg_cron` (`hestia-poster`, toutes les 30 minutes) qui la demande, le calendrier de GitHub
 n'étant pas fiable.
+
+### Pièces vers Google Drive (`drive`)
+
+Une pièce arrivée dans le stockage déclenche `drive` (`z_to_drive`, puis `private.copy_to_drive`) ; `pg_cron` (`hestia-drive`,
+chaque heure) reprend ce qui manque. Rien ne part tant que Drive n'est pas relié. La fonction lit le fichier avec la clé
+secrète du projet, le classe (`_shared/drive.ts`), l'envoie, vérifie son empreinte SHA-256 et écrit `drive_file_id` et
+`drive_folder_id` en `updated_via = 'system'`, donc hors du journal. Une seule copie tourne à la fois (`drive_lock`).
+L'accès est le consentement du propriétaire pour tout son Drive (`_shared/google-oauth.ts`) : l'accès limité aux fichiers
+de l'app ne permet pas de ranger dans des dossiers qu'elle n'a pas créés. Le jeton est dans `private.config`, que seul le
+serveur lit ; relier, délier et copier demandent un adulte avec ses deux facteurs.
 
 ### Films et séries (`watch`)
 

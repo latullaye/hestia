@@ -27,3 +27,6 @@ verify_jwt = false
 
 [functions.bank-pdf]
 verify_jwt = false
+
+[functions.drive]
+verify_jwt = false
