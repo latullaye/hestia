@@ -939,7 +939,33 @@ table.dense.works .sort-btn { white-space: normal; text-align: inherit; }
 .filter .input { min-width: 150px; font-weight: 400; color: var(--ink); }
 .filter.grow .input { width: 100%; }
 .marked { background: var(--accent-soft); border-radius: 8px; }
-.doc-frame { width: 100%; height: calc(100vh - 240px); min-height: 480px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+/* The reader of a document (components/DocumentReader.tsx): a thin bar, then the pages. Paper stays white in the dark. */
+.reader { display: flex; flex-direction: column; height: calc(100vh - 240px); height: calc(100dvh - 240px); min-height: 480px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.reader.full { position: fixed; inset: 0; z-index: 45; height: auto; min-height: 0; border: 0; border-radius: 0; padding: var(--safe-top) 0 var(--safe-bottom); }
+.reader-bar { display: flex; align-items: center; gap: 10px; padding: 2px 6px; min-height: 44px; border-bottom: 1px solid var(--line); }
+.reader-bar .icon-btn:disabled { opacity: 0.4; cursor: default; }
+.reader-title { flex: 0 1 auto; min-width: 0; padding-left: 8px; font-size: 0.93rem; }
+@media (max-width: 600px) { .doc-title { flex-basis: 100%; } .reader-title { display: none; } } /* a phone: the title on its own line, the bar for the buttons */
+.reader-count { min-width: 48px; text-align: center; white-space: nowrap; }
+.reader-zoom { min-width: 52px; min-height: 40px; text-align: center; white-space: nowrap; color: var(--muted); }
+.reader-frame { flex: 1; min-height: 0; overflow: auto; background: var(--group); touch-action: pan-x pan-y; overflow-anchor: none; -webkit-overflow-scrolling: touch; }
+.reader-frame:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.reader.full .reader-frame { overscroll-behavior: contain; }
+.reader-wait { padding: 16px; }
+.reader-page { position: absolute; background: #fff; color: #1d2b2a; box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); overflow: hidden; }
+.reader-page .reader-wait { position: absolute; inset: 0; }
+.reader-page img, .reader-drawing, .reader-drawing canvas { display: block; width: 100%; height: 100%; }
+/* The invisible text over a drawing: PDF.js places it with these variables (from its pdf_viewer.css) */
+.reader-text { position: absolute; inset: 0; overflow: clip; color-scheme: only light; line-height: 1; text-align: initial; transform-origin: 0 0; -webkit-text-size-adjust: none; text-size-adjust: none;
+  --scale-round-x: 1px; --scale-round-y: 1px; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.reader-text :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+.reader-text > :not(.markedContent), .reader-text .markedContent span:not(.markedContent) { z-index: 1; --font-height: 0; --scale-x: 1; --rotate: 0deg;
+  font-size: calc(var(--text-scale-factor) * var(--font-height)); transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.reader-text .markedContent { display: contents; }
+.reader-text[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.reader-text[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.reader-text[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+.reader-text ::selection { background: rgb(31 111 120 / 0.3); color: transparent; }
 .entry-lines { display: flex; flex-direction: column; gap: 6px; }
 .entry-line { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(120px, 2fr) 120px 120px 44px; gap: 6px; align-items: center; }
 .entry-line .r { text-align: right; }

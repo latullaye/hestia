@@ -104,16 +104,15 @@ function demoPdf(title: string, pages: number): Blob {
   return new Blob([out], { type: "application/pdf" });
 }
 
-// An address for the file while a screen shows it
-export function useDocumentUrl(d: BooksDocument | undefined): { url: string | null; error: string | null } {
-  const [state, setState] = useState<{ url: string | null; error: string | null }>({ url: null, error: null });
+// The file itself, while a screen shows it
+export function useDocumentFile(d: BooksDocument | undefined): { file: Blob | null; error: string | null } {
+  const [state, setState] = useState<{ file: Blob | null; error: string | null }>({ file: null, error: null });
   useEffect(() => {
     if (!d) return;
-    let url: string | null = null, live = true;
-    setState({ url: null, error: null });
-    fileOf(d).then((b) => { url = URL.createObjectURL(b); if (live) setState({ url, error: null }); else URL.revokeObjectURL(url); },
-      (e: Error) => { if (live) setState({ url: null, error: e.message }); });
-    return () => { live = false; if (url) URL.revokeObjectURL(url); };
+    let live = true;
+    setState({ file: null, error: null });
+    fileOf(d).then((file) => { if (live) setState({ file, error: null }); }, (e: Error) => { if (live) setState({ file: null, error: e.message }); });
+    return () => { live = false; };
   }, [d?.id, d?.uploaded_at]); // eslint-disable-line react-hooks/exhaustive-deps
   return state;
 }

@@ -6,6 +6,7 @@
 import { clientsClaim } from "workbox-core";
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
+import { CacheFirst } from "workbox-strategies";
 import { FUNCTIONS_URL, SUPABASE_KEY } from "./config";
 
 declare const self: ServiceWorkerGlobalScope;
@@ -33,6 +34,9 @@ clientsClaim();
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 registerRoute(new NavigationRoute(createHandlerBoundToURL("index.html")));
+// The document reader's engine (PDF.js) is heavy and few devices need it: kept from the first document opened, so that
+// a document already on the device opens offline. Its version is in its folder's name: a file there never changes.
+registerRoute(({ url, sameOrigin }) => sameOrigin && /\/pdfjs-[\d.]+\//.test(url.pathname), new CacheFirst({ cacheName: "hestia-pdfjs" }));
 
 self.addEventListener("push", (event) => {
   let p: Payload = { title: "Hestia" };
