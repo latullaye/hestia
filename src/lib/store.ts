@@ -163,13 +163,14 @@ class Store {
           const offline = !navigator.onLine || /fetch|network|timeout/i.test(error.message) || !("code" in error && error.code);
           if (offline) break;
           console.warn("sync refused", op.table, error.message);
-          this.outbox.shift();
+          this.sent(op);
           this.setStatus({ error: `Modification refusée (${op.table}) : ${error.message}` });
           const { data: fresh } = await supabase.from(op.table).select("*").eq("id", op.id).maybeSingle();
-          if (fresh && !(fresh as Row).deleted_at) this.data.get(op.table)!.set(op.id, fresh as Row); else this.data.get(op.table)!.delete(op.id);
+          if (this.outbox.some((o) => o.table === op.table && o.id === op.id)) { /* a newer change of that row waits: it is sent next */ }
+          else if (fresh && !(fresh as Row).deleted_at) this.data.get(op.table)!.set(op.id, fresh as Row); else this.data.get(op.table)!.delete(op.id);
           this.emit(op.table); this.persist(op.table);
         } else {
-          this.outbox.shift();
+          this.sent(op);
           // A newer local change for the same row is still waiting: keep the local one
           if (data && !this.outbox.some((o) => o.table === op.table && o.id === op.id)) this.apply(op.table, data as Row);
         }
@@ -179,6 +180,13 @@ class Store {
     } finally {
       this.flushing = false;
     }
+  }
+
+  // Takes out the change that was sent, and only that one: put() may have replaced it by a newer change of the same row
+  // while the server was answering, which then stays first in line
+  private sent(op: Op) {
+    const i = this.outbox.indexOf(op);
+    if (i >= 0) this.outbox.splice(i, 1);
   }
 
   private apply(table: TableName, row: Row) {

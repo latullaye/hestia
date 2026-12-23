@@ -8,7 +8,7 @@ import { useSearchParams } from "react-router-dom";
 import { type Bill, type BillLine, type BillPayment, type CostKind, type PaymentMethod, type Supplier, billEntry, billState, computeLine, computeTotals, lineProject,
   paymentEntry } from "@shared/bills.ts";
 import type { RuleAllocation } from "@shared/bank.ts";
-import { checkEntry, type JournalEntry } from "@shared/ledger.ts";
+import { checkEntry, inClosedPeriod, type JournalEntry } from "@shared/ledger.ts";
 import { AllocationPicker } from "../components/AllocationPicker";
 import { Attachments } from "../components/Attachments";
 import { Empty, Field, Segmented, Sheet, toast } from "../components/ui";
@@ -33,6 +33,12 @@ export function useBills(buildingId: string) {
 export type Books = ReturnType<typeof useBills>;
 const check = (b: Books, e: Omit<JournalEntry, "id">, before?: JournalEntry) =>
   checkEntry(e, { accounts: new Map(b.accounts.map((a) => [a.id, a])), units: b.units, periods: b.periods }, before);
+
+// Its entry is in a closed year: the server keeps it, so what hangs from it (a payment, a bill) stays too
+const isClosed = (b: Books, entryId: string | null | undefined) => {
+  const e = entryId ? b.entries.find((x) => x.id === entryId) : undefined;
+  return !!e && inClosedPeriod(e.entry_date, b.periods);
+};
 
 export function BillsView({ buildingId }: { buildingId: string }) {
   const b = useBills(buildingId), { tz } = useHousehold(), today = useToday(tz);
@@ -109,10 +115,11 @@ export function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b:
     .sort((x, y) => x.code.localeCompare(y.code));
   const ctx = { accounts: b.accounts, units: b.units, keys: b.keys };
   const was = f.entry_id ? b.entries.find((e) => e.id === f.entry_id) : undefined;
-  const full = { ...f, ...totals } as Bill;
+  const full = { ...f, ...totals } as Bill, closed = isClosed(b, f.entry_id);
   const draft = f.mode === "accrual" && lines.length ? billEntry(full, supplier, ctx) : null;
   const why = !f.supplier_id ? "Choisis le fournisseur." : !f.issued_on ? "Donne la date de la facture." : !lines.length ? "Une facture a au moins une ligne."
     : lines.some((l) => !l.description.trim() || !l.account) ? "Chaque ligne a une description et un compte."
+    : closed && f.mode !== "accrual" ? "Exercice fermé : l'écriture de cette facture reste, la facture aussi."
     : draft && "error" in draft ? draft.error : draft ? check(b, draft, was) : null;
   const setLine = (i: number, patch: Partial<BillLine>) => setF({ ...f, lines: lines.map((l, k) => (k === i ? { ...l, ...patch } : l)) });
 
@@ -133,6 +140,7 @@ export function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b:
     toast(f.id ? "Facture modifiée" : "Facture ajoutée"); onClose();
   };
   const remove = () => {
+    if (closed) return;
     if (f.entry_id) store.remove("journal_entries", f.entry_id);
     store.remove("bills", f.id!); toast("Facture retirée"); onClose();
   };
@@ -140,7 +148,7 @@ export function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b:
   return (
     <Sheet title={f.id ? `Facture ${supplier?.name ?? ""}${f.number ? ` · ${f.number}` : ""}` : "Nouvelle facture"} onClose={onClose}
       footer={<>
-        {f.id && !payments.length && <button className="btn danger" onClick={remove}>Retirer</button>}
+        {f.id && !payments.length && !closed && <button className="btn danger" onClick={remove}>Retirer</button>}
         <button className="btn primary grow" disabled={!!why} onClick={save}>Enregistrer</button>
       </>}>
       <Field label="Fournisseur"><select className="input" value={f.supplier_id ?? ""} onChange={(e) => {
@@ -222,6 +230,7 @@ function Payments({ bill, payments, b, today }: { bill: Bill; payments: BillPaym
     toast("Paiement ajouté"); setP(null);
   };
   const remove = (x: BillPayment) => {
+    if (isClosed(b, x.entry_id)) return;
     if (x.bank_transaction_id) {
       // recorded from a statement line: the line goes back to "à classer"
       if (x.entry_id) store.remove("journal_entries", x.entry_id);
@@ -234,9 +243,9 @@ function Payments({ bill, payments, b, today }: { bill: Bill; payments: BillPaym
       <div className="row"><b className="grow">Paiements</b><span className="small muted">{STATES[state.state]}{state.left > 0 ? ` · reste ${money(state.left)}` : ""}</span></div>
       {payments.map((x) => (
         <div key={x.id} className="row" style={{ gap: 8 }}>
-          <span className="grow small">{x.paid_on} · {METHODS[x.method]}{x.bank_transaction_id ? <> · <Drill to={booksPath.bankLine(x.bank_transaction_id)}>ligne de relevé</Drill></> : ""}{x.entry_id ? "" : " · sans écriture"}</span>
+          <span className="grow small">{x.paid_on} · {METHODS[x.method]}{x.bank_transaction_id ? <> · <Drill to={booksPath.bankLine(x.bank_transaction_id)}>ligne de relevé</Drill></> : ""}{x.entry_id ? "" : " · sans écriture"}{isClosed(b, x.entry_id) ? " · exercice fermé" : ""}</span>
           <span className="num">{x.entry_id ? <Drill to={booksPath.entry(x.entry_id)}>{money(x.amount)}</Drill> : money(x.amount)}</span>
-          <button className="icon-btn" aria-label={`Retirer le paiement du ${x.paid_on}`} onClick={() => remove(x)}><Trash2 /></button>
+          {!isClosed(b, x.entry_id) && <button className="icon-btn" aria-label={`Retirer le paiement du ${x.paid_on}`} onClick={() => remove(x)}><Trash2 /></button>}
         </div>
       ))}
       {p ? (

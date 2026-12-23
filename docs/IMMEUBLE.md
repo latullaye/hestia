@@ -32,7 +32,8 @@ document dit ce qui existe, les règles, et ce qui vient.
   résultats de toutes les années, comptes sans propriétaire), à parts égales entre les propriétaires, au cent près, le
   cent impair au propriétaire du plus petit code (`equityByOwner`). Les parts font toujours le total des capitaux. C'est
   la règle du bilan tenu à la main avant Hestia : (capitaux − comptes de chacun) / 2 + ses comptes.
-- Rien n'est supprimé pour de bon (`deleted_at`), tout est au journal avec son auteur. La base refuse un `DELETE`,
+- Rien n'est supprimé pour de bon (`deleted_at`), tout est au journal avec son auteur. Dans un exercice fermé, un
+  classement de banque ou un paiement de facture ne s'annule plus : leur écriture reste. La base refuse un `DELETE`,
   même par l'API ; un effacement fait quand même en base (console SQL) laisse la ligne entière au journal (`purge`).
 - Une correction faite directement en base dit d'où elle vient : `set_config('hestia.via', 'claude_code', true)` et
   `set_config('hestia.actor', <qui l'a demandée>, true)` dans sa transaction. Sinon le serveur la marque `sql`, sans auteur (docs/DATA_MODEL.md, « Écrit à la main »). Tout se relit dans

@@ -158,6 +158,7 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.4; }
   .btn.small, .chip, .icon-btn, .tap, .sort-btn, .seg button { position: relative; }
   .btn.small::after, .chip::after, .icon-btn::after, .tap::after, .sort-btn::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
   .seg button::after { content: ""; position: absolute; inset: -3px -1px; }
+  .tap .btn, .tap .icon-btn { z-index: 1; } /* a button inside a row that is itself tapped stays above the row's area */
 }
 /* Keyboard focus is always visible, in the accent, and only for the keyboard */
 :where(button, a, [role="button"], [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

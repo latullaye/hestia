@@ -40,6 +40,8 @@ if (process.argv[1]?.endsWith("backup-open.mjs")) { // run, not imported (tests)
     writeFileSync(out, JSON.stringify(content, null, 1));
     const counts = Object.entries(content.tables ?? {}).map(([t, rows]) => `${t} ${rows.length}`).join(", ");
     console.log(`Sauvegarde du ${content.created_at} ouverte dans ${out}. ${counts}`);
+    // Before 2026-12-23, a table that could not be read was left out without a word
+    if (content.refused?.length) console.warn(`Attention, sauvegarde incomplète : ${content.refused.join(", ")}.`);
   } catch (e) {
     console.error(e.message); process.exit(1);
   }
