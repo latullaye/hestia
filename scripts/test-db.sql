@@ -1023,6 +1023,25 @@ do $$ begin
   update public.ledger_accounts set owner_id = '10000000-0000-0000-0000-000000000002' where code = '3110';
   assert (select owner_id from public.ledger_accounts where code = '3110') = '10000000-0000-0000-0000-000000000002', 'the owner changes, even on a used account';
 end $$;
+-- An account that serves stays (20261223010000): neither taken away nor renumbered; made inactive, or taken away unused, fine
+insert into public.ledger_accounts (id, code, name, kind) values ('b2000000-0000-0000-0000-000000009998', '9998', 'Jamais servi', 'actif');
+do $$ begin
+  begin
+    update public.ledger_accounts set deleted_at = now() where code = '3220';
+    assert false, 'an account with entries is not taken away';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.ledger_accounts set code = '3221' where code = '3220';
+    assert false, 'nor renumbered';
+  exception when check_violation then null;
+  end;
+  update public.ledger_accounts set active = false, name = 'Contributions communes' where code = '3220';
+  update public.ledger_accounts set active = true, name = 'Contributions conjointes' where code = '3220';
+  update public.ledger_accounts set code = '9997' where code = '9998';
+  update public.ledger_accounts set deleted_at = now() where code = '9997';
+  assert (select deleted_at is not null from public.ledger_accounts where code = '9997'), 'an unused account goes';
+end $$;
 -- Closing 2025: its entries no longer move; nothing goes in; reopening is allowed
 insert into public.fiscal_periods (id, start_date, end_date, closed_at) values ('b4000000-0000-0000-0000-000000002025', '2025-01-01', '2025-12-31', now());
 do $$ begin

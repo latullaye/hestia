@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { type BankRule, type RuleAllocation, type RuleTemplate, describeTemplate, matchRule } from "@shared/bank.ts";
 import { type AccountKind, trialBalance } from "@shared/ledger.ts";
-import { AccountPicker, KIND_LABELS } from "../components/AccountPicker";
+import { AccountPicker, KIND_LABELS, fold, pickable } from "../components/AccountPicker";
 import { AllocationKeys } from "../components/AllocationKeys";
 import { AllocationPicker } from "../components/AllocationPicker";
 import { BuildingPlan } from "../components/BuildingPlan";
@@ -116,14 +116,18 @@ function Accounts({ buildingId }: { buildingId: string }) {
   const entries = useMemo(() => all.filter((e) => e.building_id === buildingId), [all, buildingId]);
   const balances = useMemo(() => new Map(trialBalance(entries, accounts, { to: today }).map((r) => [r.account.id, r.balance])), [entries, accounts, today]);
   const used = useMemo(() => { const n = new Map<string, number>(); for (const e of entries) for (const l of e.lines) n.set(l.account_id, (n.get(l.account_id) ?? 0) + 1); return n; }, [entries]);
-  const [q, setQ] = useState(""), [edit, setEdit] = useState<Partial<LedgerAccountRow> | null>(null);
-  const shown = accounts.filter((a) => !q || `${a.code} ${a.name}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  const [q, setQ] = useState(""), [withOld, setWithOld] = useState(false), [edit, setEdit] = useState<Partial<LedgerAccountRow> | null>(null);
+  // Inactive accounts keep the past of the books: out of the way until asked for, or searched
+  const hidden = accounts.filter((a) => !a.active).length;
+  const shown = accounts.filter((a) => (q ? fold(`${a.code} ${a.name} ${a.note ?? ""}`).includes(fold(q.trim())) : a.active || withOld)).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
   return (
     <>
       <div className="filters">
-        <label className="filter grow"><span>Chercher</span><input className="input" value={q} placeholder="Code ou nom" onChange={(e) => setQ(e.target.value)} /></label>
+        <label className="filter grow"><span>Chercher</span><input className="input" value={q} placeholder="Code, nom ou usage" onChange={(e) => setQ(e.target.value)} /></label>
         <button className="btn" onClick={() => setEdit({ kind: "depense", allocatable: true, active: true })}><Plus />Compte</button>
       </div>
+      {hidden > 0 && !q && <div className="row"><span className="grow small muted">{plural(accounts.length - hidden, "compte")} à choisir. {plural(hidden, "compte inactif garde le passé et compte", "comptes inactifs gardent le passé et comptent")} toujours dans les rapports.</span>
+        <button className="btn small" aria-pressed={withOld} onClick={() => setWithOld(!withOld)}>{withOld ? "Cacher les inactifs" : "Montrer les inactifs"}</button></div>}
       {KIND_ORDER.map((k) => {
         const rows = shown.filter((a) => a.kind === k);
         if (!rows.length) return null;
@@ -133,7 +137,7 @@ function Accounts({ buildingId }: { buildingId: string }) {
               <thead><tr><th className="left">{KIND_LABELS[k]}</th><th className="left">{k === "capitaux" ? "Appartient à" : "Réparti entre les logements"}</th><th>Écritures</th><th>Solde au {today}</th><th /></tr></thead>
               <tbody>{rows.map((a) => (
                 <tr key={a.id} className={a.active ? undefined : "muted"}>
-                  <td className="left" data-label="Compte"><b className="num">{a.code}</b> {a.name}{!a.active && <span className="tag" style={{ marginLeft: 6 }}>Inactif</span>}</td>
+                  <td className="left" data-label="Compte"><b className="num">{a.code}</b> {a.name}{!a.active && <span className="tag" style={{ marginLeft: 6 }}>Inactif</span>}{a.note && <div className="small muted" style={{ whiteSpace: "normal", maxWidth: 520 }}>{a.note}</div>}</td>
                   <td className="left" data-label={k === "capitaux" ? "Appartient à" : "Réparti"}>{k === "capitaux" ? (a.owner_id ? members.byId.get(a.owner_id)?.name ?? "Ancien membre" : "Commun") : a.allocatable ? "Oui" : ""}</td>
                   <td data-label="Écritures" className="num">{used.get(a.id) ?? ""}</td>
                   <td data-label="Solde" className="num"><Drill to={booksPath.ledger({ compte: a.code, au: today })}>{money(balances.get(a.id) ?? 0)}</Drill></td>
@@ -182,12 +186,14 @@ function AccountSheet({ account, used, taken, onClose }: { account: Partial<Ledg
       {f.id && used > 0 && <p className="small muted">{plural(used, "ligne d'écriture", "lignes d'écritures")} sur ce compte : sa nature ne change plus. Changer « réparti »
         vaut pour les écritures à venir ; celles qui existent gardent leur répartition.</p>}
       {why && code && <p className="small" style={{ color: "var(--danger)" }}>{why}</p>}
-      <Field label="Note"><input className="input" value={f.note ?? ""} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
+      <Field label="À quoi il sert" hint="Affiché sous son nom ; ses mots servent aussi à le trouver en tapant (« plombier », « peinture »)."><input className="input" value={f.note ?? ""} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
     </Sheet>
   );
 }
 
 // ---------- The bank's rules ----------
+// The accounts a rule names already
+const held = (t?: RuleTemplate) => (t ? Object.values(t).filter((v): v is string => typeof v === "string") : []);
 const MATCH = { contains: "contient", exact: "est exactement", regex: "correspond à l'expression" } as const;
 
 function Rules({ buildingId }: { buildingId: string }) {
@@ -223,7 +229,7 @@ function Rules({ buildingId }: { buildingId: string }) {
 }
 
 function RuleSheet({ rule, lines, rules, onClose }: { rule: Partial<BankRule>; lines: { description: string }[]; rules: BankRule[]; onClose: () => void }) {
-  const accounts = useTable("ledger_accounts").filter((a) => a.active), units = useTable("building_units"), keys = useTable("allocation_keys");
+  const accounts = pickable(useTable("ledger_accounts"), held(rule.template)), units = useTable("building_units"), keys = useTable("allocation_keys");
   const [f, setF] = useState(rule), t = f.template ?? { account: "" };
   const kind = t.kind ?? "account", set = (template: RuleTemplate) => setF({ ...f, template });
   const acc = (code: string | undefined) => accounts.find((a) => a.code === code);
@@ -344,7 +350,7 @@ function Banks({ buildingId }: { buildingId: string }) {
 }
 
 function BankSheet({ bank, onClose }: { bank: { id: string; code: string; label: string; ledger_account_id: string; active: boolean }; onClose: () => void }) {
-  const accounts = useTable("ledger_accounts").filter((a) => a.active && (a.kind === "actif" || a.kind === "passif"));
+  const accounts = useTable("ledger_accounts").filter((a) => (a.active || a.id === bank.ledger_account_id) && (a.kind === "actif" || a.kind === "passif"));
   const [f, setF] = useState(bank), code = accounts.find((a) => a.id === f.ledger_account_id)?.code ?? "";
   const save = () => { store.put("bank_accounts", { id: f.id, label: f.label.trim() || f.code, ledger_account_id: f.ledger_account_id, active: f.active }); toast("Compte enregistré"); onClose(); };
   return (

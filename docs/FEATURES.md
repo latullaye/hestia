@@ -411,8 +411,9 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   année, les intérêts, le capital remboursé et le solde lus dans les livres, à côté des mêmes chiffres lus sur les
   relevés du prêt (un écart est marqué) ; l'historique des taux (`mortgageYears`, `statementYears`, `_shared/bills.ts`).
 - **Configuration** (Immeuble › Configuration, `#/immeuble/configuration?vue=…`) : les logements (ajouter, modifier, et
-  leur place dans le dessin : étage, colonne, largeur) ; le plan comptable (ajouter un compte, le renommer, le désactiver ;
-  le numéro est fixé à la création, le type dès qu'il sert) ; les règles de classement de la banque (motif, priorité,
+  leur place dans le dessin : étage, colonne, largeur) ; le plan comptable (ajouter un compte, le renommer, dire à quoi
+  il sert, ce qui aide aussi à le trouver en tapant, le désactiver : il n'est plus proposé et les inactifs se cachent, mais
+  ses écritures comptent toujours ; le numéro est fixé à la création, le type dès qu'il sert) ; les règles de classement de la banque (motif, priorité,
   ce qu'elles font, combien de lignes elles prennent, les tester) ; les exercices (fermer, rouvrir) ; les clés de
   répartition ; les comptes bancaires (lequel va dans quel compte des livres) ; les pièces ; la reprise de Brique.
 - **TAL** (Immeuble › TAL) : « À venir », les échéances des dossiers en cours (formulaire RN, preuves de notification à

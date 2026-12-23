@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { type CapitalProject, type CcaClass, CCA_CLASSES, ccaSchedule, projectCost, rentalShare } from "@shared/bills.ts";
 import type { LedgerAccount } from "@shared/ledger.ts";
-import { AccountPicker } from "../components/AccountPicker";
+import { AccountPicker, pickable } from "../components/AccountPicker";
 import { Empty, Field, Sheet, toast } from "../components/ui";
 import { Drill } from "../lib/books-nav";
 import { money } from "../lib/building";
@@ -93,7 +93,7 @@ function ClassSchedule({ cls, projects, bills, accounts, upTo, share, onEdit }: 
 
 function ProjectSheet({ project, onClose }: { project: Partial<CapitalProject>; onClose: () => void }) {
   const [f, setF] = useState<Partial<CapitalProject>>(project);
-  const accounts = useTable("ledger_accounts").filter((a) => a.active && (a.kind === "actif" || a.kind === "depense"));
+  const accounts = pickable(useTable("ledger_accounts"), [project.account]).filter((a) => a.kind === "actif" || a.kind === "depense");
   const num = (v: string) => (v === "" ? null : Number(v));
   const save = () => {
     store.put("capital_projects", { ...f, name: f.name!.trim(), contractor: f.contractor?.trim() || null, note: f.note?.trim() || null,
