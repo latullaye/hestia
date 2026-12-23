@@ -2,6 +2,7 @@
 // bill, a paper of the TAL. With what it backs: the statement lines on it, the bill, the TAL document.
 import { Download, ExternalLink } from "lucide-react";
 import { KINDS } from "@shared/documents.ts";
+import { DriveButtons } from "../components/DriveLinks";
 import { Empty } from "../components/ui";
 import { Drill, booksPath } from "../lib/books-nav";
 import { money } from "../lib/building";
@@ -32,6 +33,7 @@ export function DocumentView({ id }: { id: string }) {
           {page ? ` · page ${page}` : ""} · {sizeText(d.size)} · {d.file_name}</span>
         {bill && <span className="small">Facture : <Drill to={booksPath.bill(bill.id)}>{suppliers.find((s) => s.id === bill.supplier_id)?.name ?? "?"}{bill.number ? ` n° ${bill.number}` : ""} du {bill.issued_on}</Drill></span>}
         {talDoc && <span className="small">Document du TAL : {talDoc.title}</span>}
+        <DriveButtons d={d} />
       </div>
       {error ? <Empty>{error}</Empty> : src
         ? <iframe key={src} className="doc-frame" src={src} title={d.title} />

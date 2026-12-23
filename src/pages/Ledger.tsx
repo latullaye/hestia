@@ -3,6 +3,7 @@
 // that a tab, a link or a window opened apart shows the same thing.
 import { type Col, SortHead, useColumns } from "../lib/table";
 import { AccountPicker } from "../components/AccountPicker";
+import { DriveIcons } from "../components/DriveLinks";
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -336,6 +337,7 @@ export function EntryView({ id }: { id: string }) {
                 <span className="small muted" style={{ minWidth: 120 }}>{evidenceLabel(x)}</span>
                 <span className="grow"><Drill to={booksPath.document(x.document.id, x.page)}>{x.document.title}</Drill></span>
                 <span className="small muted">{x.what !== x.document.title ? x.what : ""}</span>
+                <DriveIcons d={x.document} />
               </div>
             ))}
           </div>

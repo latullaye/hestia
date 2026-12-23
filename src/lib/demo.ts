@@ -302,8 +302,8 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   // The July statement kept as a PDF (the taxes are on its second page) and the balcony's bill: the demo draws them
   const docRow = (id: string, kind: "releve" | "facture", title: string, extra: object) => ({ id, building_id: b, kind, title, file_name: `${id}.pdf`, mime: "application/pdf",
     size: 2_048, sha256: id.slice(-1).repeat(64), storage_path: `${b}/${id.slice(-1).repeat(64)}`, uploaded_at: "2026-12-20T12:05:00Z", page_count: 2, doc_date: null,
-    period_start: null, period_end: null, bill_id: null, tal_document_id: null, lease_id: null, note: null, ...sync, ...extra });
-  const documents = [docRow("dm-a", "releve", "Relevé de juillet 2025", { period_start: "2025-07-01", period_end: "2025-07-31", doc_date: "2025-07-31" }),
+    period_start: null, period_end: null, bill_id: null, tal_document_id: null, lease_id: null, note: null, drive_file_id: null, drive_folder_id: null, ...sync, ...extra });
+  const documents = [docRow("dm-a", "releve", "Relevé de juillet 2025", { period_start: "2025-07-01", period_end: "2025-07-31", doc_date: "2025-07-31", drive_file_id: "demo-releve-2025-07", drive_folder_id: "demo-etats-de-compte" }),
     docRow("dm-b", "facture", "Facture B-2207", { bill_id: "bi-1", doc_date: "2025-03-10", page_count: 1 })];
   Object.assign(bank_transactions[1], { document_id: "dm-a", page: 2 });
   const bank_rules = [
