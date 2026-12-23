@@ -159,6 +159,10 @@ OwnTracks (app libre, sur le téléphone) envoie sa position en HTTP à `locatio
 ## Déploiement
 
 - **App** : `.github/workflows/deploy-pages.yml` construit et publie sur GitHub Pages à chaque push sur `main`.
+- **Version** : `1.80` se lit « Hestia 1, 80e changement fusionné dans `main` ». Le second nombre se calcule à la
+  construction (`appVersion`, `vite.config.ts`) : rien à changer dans une pull request. Le premier se change à la main dans
+  `package.json` (et `package-lock.json`), pour une grande étape ; le second continue alors sans repartir de zéro. Une
+  fusion qui ne touche que la doc ou Supabase compte aussi, sans republier l'app : un numéro peut donc sauter.
 - **Supabase** : `.github/workflows/deploy-supabase.yml` applique les migrations et déploie les fonctions (secrets GitHub).
 - **Vérifications** : `.github/workflows/ci.yml` à chaque pull request.
 
