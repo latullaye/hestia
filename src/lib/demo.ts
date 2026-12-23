@@ -279,14 +279,7 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
     ...Array.from({ length: 11 }, (_, m) => entry(`2026-${String(m + 1).padStart(2, "0")}-15`, "Versement hypothécaire PR1", [{ account_id: "a-2300", debit: 650, credit: 0 },
       { account_id: "a-5100", debit: 1_800, credit: 0, allocation: allocate(1_800, equalShares(all)) }, { account_id: "a-1110", debit: 0, credit: 2_450 }], "bank")),
   ];
-  const control = { year: 2025, end: "2025-12-31", revenue: 27_600, expenses: 6_690.5, personal_revenue: 0, personal_expenses: 2_016.83,
-    balances: { 1110: 25_909.5, 1310: 600_000, 2300: 450_000, 3100: 155_000, 4100: 27_600, 5400: 1_890.5, 5600: 4_800 } };
-  const buildings = [{ id: b, name: "Immeuble de démonstration", address: null, acquired_on: null, note: null, ...sync, reference_figures: { brique: {
-    exported_at: "2026-12-20T12:00:00Z", imported_at: "2026-12-20T12:05:00Z",
-    // the former app counted the balcony twice in the family's part: the gap the screen shows
-    controls: [{ ...control, personal_expenses: 2_433.66 }],
-    anomalies: [{ kind: "allocation_on_neutral_account", entry: 41, date: "2025-04-01", account: "1310", detail: "Répartition par logement sur le compte 1310, qui ne se répartit pas : retirée à la reprise." }],
-  } } }];
+  const buildings = [{ id: b, name: "Immeuble de démonstration", address: null, acquired_on: null, note: null, ...sync }];
   // The bank: the current account, a few lines already recorded, three waiting (one with a rule, one without, one refund)
   const bank_accounts = [{ id: "bk-eop", building_id: b, code: "EOP", label: "Compte courant", kind: "courant" as const, ledger_account_id: "a-1110", active: true, note: null, ...sync }];
   let s = 0;

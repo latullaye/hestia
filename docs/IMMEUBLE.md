@@ -55,6 +55,10 @@ document dit ce qui existe, les règles, et ce qui vient.
 
 ## Reprendre les données de Brique
 
+Fait une fois, en décembre 2026 ; la page « Reprise de Brique » de la Configuration est retirée. Hestia est maintenant la
+référence : ne pas reprendre de nouveau, cela remplacerait les corrections faites depuis. Ce qui suit dit d'où viennent les
+données ; l'app n'offre la reprise que si elle n'a encore aucun immeuble.
+
 1. Sur le portable, avec Python 3 (format `brique-export/7` : avec la banque, les baux, les factures, les travaux, les taux, le TAL, les évaluations, le loyer économique et les pièces) :
    `python scripts/brique-export.py <chemin de brique.db> brique-export.json [dossier des pièces]`. Avec le troisième
    argument, les PDF de Brique (relevés, factures, papiers du TAL en cours) sont copiés dans ce dossier, nommés par leur
@@ -63,16 +67,13 @@ document dit ce qui existe, les règles, et ce qui vient.
    comptable, écritures (lignes au cent, répartitions), et les chiffres de Brique pour chaque année, calculés de ses
    propres tables. Ce qui ne passe pas les règles de Hestia est listé dans `anomalies`, jamais changé en silence (la
    seule transformation : une répartition sur un compte qui ne se répartit pas est retirée, et signalée).
-2. Dans Hestia, connecté avec les deux facteurs : Plus › Immeuble, choisir le fichier (la première fois ; ensuite
-   Immeuble › Configuration › Reprise de Brique › « Nouvel export de Brique »). L'app le vérifie
+2. Dans Hestia, connecté avec les deux facteurs : Plus › Immeuble, choisir le fichier. L'app le vérifie
    (`refusals`, `src/lib/building.ts`), puis l'envoie par paquets de 200 directement à la base, qui revérifie chaque
-   écriture. Les identifiants viennent du fichier (uuid5 de la table et de l'identifiant de Brique) : reprendre deux
-   fois met à jour. Une écriture reprise puis corrigée dans Hestia serait remplacée par la version de Brique : on
-   reprend de nouveau seulement tant que Brique reste la référence.
+   écriture. Les identifiants viennent du fichier (uuid5 de la table et de l'identifiant de Brique).
 3. Les pièces : Configuration › Pièces › « Choisir les fichiers », tout le dossier d'un coup. Chaque fichier est reconnu à son
    contenu (sha256), vérifié, puis envoyé ; un fichier inconnu est ignoré. On peut s'y prendre en plusieurs fois.
-4. Les chiffres de Brique restent sur l'immeuble (`buildings.reference_figures.brique`) : l'écran compare, année par
-   année, les livres de Hestia avec eux (`compareYears`). Un écart s'affiche avec les deux montants.
+4. Les chiffres de Brique restent sur l'immeuble (`buildings.reference_figures.brique`), pour mémoire : ils ont servi à
+   comparer les livres année par année, l'app ne les affiche plus.
 
 Le fichier contient toute la comptabilité : il reste sur un appareil de confiance, jamais dans le dépôt.
 
@@ -243,7 +244,7 @@ ce qui le compose (`Drill`, `src/lib/books-nav.tsx`). Chaque détail a son adres
 | `#/immeuble/piece/<id>?page=2` | une pièce, ouverte à sa page, et les lignes de relevé qu'elle porte |
 | `#/immeuble/baux?logement=<code>` | un logement et son bail (un clic dans le dessin de l'immeuble) |
 | `#/immeuble/hypotheque` | l'hypothèque : soldes, taux, livres à côté des relevés du prêt |
-| `#/immeuble/configuration?vue=logements` | la configuration (`logements`, `comptes`, `regles`, `exercices`, `cles`, `banques`, `pieces`, `brique`) |
+| `#/immeuble/configuration?vue=logements` | la configuration (`logements`, `comptes`, `regles`, `exercices`, `cles`, `banques`, `pieces`) |
 | `…&tri=montant&ordre=desc&f_montant=>100` | une colonne triée et filtrée (Journal, Banque : `src/lib/table.tsx`) |
 
 Un clic ouvre le détail dans un nouvel onglet (`bookTabs`, gardés dans le navigateur de l'appareil) ; la barre latérale

@@ -1,6 +1,6 @@
 // Immeuble › Configuration, as the former app had it: the units and where they are in the drawing, the chart of
-// accounts, the bank's rules, the fiscal years (closing one locks its entries), the allocation keys, the bank accounts,
-// the documents kept, and the check against the former app. One subject at a time (?vue=).
+// accounts, the bank's rules, the fiscal years (closing one locks its entries), the allocation keys, the bank accounts
+// and the documents kept. One subject at a time (?vue=).
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -19,10 +19,9 @@ import { plural } from "../lib/domain";
 import { useHousehold, useMembers, useTable, useToday } from "../lib/hooks";
 import { store } from "../lib/store";
 import type { BuildingUnitRow, LedgerAccountRow } from "../lib/types";
-import { BriqueCheck } from "./Building";
 
 const VIEWS = [["logements", "Logements"], ["comptes", "Plan comptable"], ["regles", "Règles de banque"], ["exercices", "Exercices"],
-  ["cles", "Clés de répartition"], ["banques", "Comptes bancaires"], ["pieces", "Pièces"], ["brique", "Reprise de Brique"]] as const;
+  ["cles", "Clés de répartition"], ["banques", "Comptes bancaires"], ["pieces", "Pièces"]] as const;
 type View = (typeof VIEWS)[number][0];
 export const configLabel = (v: string | null) => VIEWS.find(([k]) => k === v)?.[1] ?? null;
 
@@ -35,7 +34,7 @@ export function ConfigView({ buildingId }: { buildingId: string }) {
       <div className="tabs-scroll"><Segmented value={view} onChange={go} options={VIEWS.map(([value, label]) => ({ value, label }))} /></div>
       {view === "logements" ? <Units buildingId={buildingId} /> : view === "comptes" ? <Accounts buildingId={buildingId} /> : view === "regles" ? <Rules buildingId={buildingId} />
         : view === "exercices" ? <Years buildingId={buildingId} /> : view === "cles" ? <AllocationKeys buildingId={buildingId} /> : view === "banques" ? <Banks buildingId={buildingId} />
-        : view === "pieces" ? <DocumentsCard buildingId={buildingId} /> : <BriqueCheck id={buildingId} />}
+        : <DocumentsCard buildingId={buildingId} />}
     </>
   );
 }
