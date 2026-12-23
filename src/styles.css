@@ -155,8 +155,8 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.4; }
 /* On a touch screen, small controls keep their look but take a whole finger: an invisible hit area of 44 px around them
    (a segmented control's buttons fill their track, which is 40 px). Scrolling rows hide what passes their edge. */
 @media (pointer: coarse) {
-  .btn.small, .chip, .icon-btn, .tap, .seg button { position: relative; }
-  .btn.small::after, .chip::after, .icon-btn::after, .tap::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+  .btn.small, .chip, .icon-btn, .tap, .sort-btn, .seg button { position: relative; }
+  .btn.small::after, .chip::after, .icon-btn::after, .tap::after, .sort-btn::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
   .seg button::after { content: ""; position: absolute; inset: -3px -1px; }
 }
 /* Keyboard focus is always visible, in the accent, and only for the keyboard */
@@ -1075,7 +1075,7 @@ th.num .sort-btn { flex-direction: row-reverse; }
   .books .scroll-x > table.dense > tbody > tr > td.left:first-child:not([colspan]) { max-width: 150px; }
   .books table.dense td.left:not([colspan]) { white-space: normal; }
   .books table.dense td.left:not(:first-child):not([colspan]) { min-width: 120px; }
-  .books .scroll-x > table.dense > tbody > tr.on > :first-child { background: var(--accent-soft); }
+  .books .scroll-x > table.dense > tbody > tr.on:not(.detail) > :first-child:not([colspan]) { background: var(--accent-soft); }
   .books .stay { display: inline-block; position: sticky; left: 10px; } /* a group's title, "Total": in a cell wider than the screen */
   .books table.dense td { padding-top: 10px; padding-bottom: 10px; }
   .books table.dense td.left.wrap:not(:first-child) { min-width: 160px; }
