@@ -1,7 +1,7 @@
 // The books on a computer, the parts that are pure logic: the account search, the column filters, the drawing of the
 // building and the loan's statements by year. A fictional building only.
 import { describe, expect, it } from "vitest";
-import { accountOptions, filterOptions } from "../src/components/AccountPicker";
+import { accountOptions, filterOptions, pickable } from "../src/components/AccountPicker";
 import { overlaps, planOf } from "../src/lib/building-plan";
 import { passes } from "../src/lib/table";
 import { statementYears } from "../supabase/functions/_shared/bills.ts";
@@ -25,6 +25,15 @@ describe("account search", () => {
     expect(filterOptions(o, "REPARATIONS").map((x) => x.value)).toEqual(["5400"]);
     expect(filterOptions(o, "depenses 541").map((x) => x.value)).toEqual(["5410"]); // the group counts too
     expect(filterOptions(o, "")).toHaveLength(4);
+  });
+  it("finds by what the account is for (its note)", () => {
+    const o = accountOptions([...accounts, { id: "a9", code: "5500", name: "Entretien", kind: "depense" as const, note: "Plombier, peinture" }]);
+    expect(filterOptions(o, "plombier").map((x) => x.value)).toEqual(["5500"]);
+  });
+  it("offers the active accounts, and the inactive one a form already holds", () => {
+    const all = [{ code: "1330", active: false }, { code: "1340", active: false }, { code: "5400", active: true }];
+    expect(pickable(all).map((a) => a.code)).toEqual(["5400"]);
+    expect(pickable(all, ["1330", null]).map((a) => a.code)).toEqual(["1330", "5400"]);
   });
   it("puts a code that begins with the query first", () => {
     const o = [{ value: "x", label: "9000 Compte 41" }, { value: "y", label: "4100 Loyers" }];

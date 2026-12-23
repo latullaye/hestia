@@ -403,8 +403,9 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   année, les intérêts, le capital remboursé et le solde lus dans les livres, à côté des mêmes chiffres lus sur les
   relevés du prêt (un écart est marqué) ; l'historique des taux (`mortgageYears`, `statementYears`, `_shared/bills.ts`).
 - **Configuration** (Immeuble › Configuration, `#/immeuble/configuration?vue=…`) : les logements (ajouter, modifier, et
-  leur place dans le dessin : étage, colonne, largeur) ; le plan comptable (ajouter un compte, le renommer, le désactiver ;
-  le numéro est fixé à la création, le type dès qu'il sert) ; les règles de classement de la banque (motif, priorité,
+  leur place dans le dessin : étage, colonne, largeur) ; le plan comptable (ajouter un compte, le renommer, dire à quoi
+  il sert, ce qui aide aussi à le trouver en tapant, le désactiver : il n'est plus proposé et les inactifs se cachent, mais
+  ses écritures comptent toujours ; le numéro est fixé à la création, le type dès qu'il sert) ; les règles de classement de la banque (motif, priorité,
   ce qu'elles font, combien de lignes elles prennent, les tester) ; les exercices (fermer, rouvrir) ; les clés de
   répartition ; les comptes bancaires (lequel va dans quel compte des livres) ; les pièces.
 - **TAL** (Immeuble › TAL) : « À venir », les échéances des dossiers en cours (formulaire RN, preuves de notification à
@@ -464,6 +465,10 @@ vérifiées par la base, exercices fermés, répartition par logement, balance, 
   ouvre son fichier. La visionneuse (`#/immeuble/piece/<id>?page=N`) montre aussi les lignes de relevé portées par la
   pièce ; « Télécharger » et « Fenêtre à part ». Une pièce ouverte une fois reste sur l'appareil (lisible hors ligne) ;
   la déconnexion l'efface. Envoyer une pièce demande le réseau (`src/lib/documents.ts`, `_shared/documents.ts`).
+- **Dans Google Drive aussi** : une pièce garde le lien vers le même fichier dans Google Drive et vers son dossier. « Ouvrir
+  dans Drive » et « Dossier Drive » sur la page de la pièce ; deux icônes dans les pièces d'une facture, d'un papier du TAL
+  et d'une écriture. Une pièce qui n'y est pas le dit ; « Relier à Drive » y colle les deux liens. Immeuble › Configuration
+  › Pièces donne la liste, celles qui manquent dans Drive en premier (`src/components/DriveLinks.tsx`).
 - **Joindre un fichier** à une facture (enregistrée), à un papier du TAL : la pièce s'ajoute à sa liste, « Retirer » la
   retire (au journal). Un relevé PDF lu par Claude est gardé avec ses lignes, chacune avec sa page.
 - **Pièces de Brique** (Immeuble › Configuration › Pièces) : la reprise crée les fiches des relevés, factures et papiers du TAL ;
