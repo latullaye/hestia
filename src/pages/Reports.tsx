@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { type Books, type OwnerRent, type PropertyValuation, analysis, journalCsv, rentalYear, yearBalance } from "@shared/reports.ts";
 import { type IncomeRow, type TrialRow, equityByOwner } from "@shared/ledger.ts";
+import { cashFlow, financingLabels, flowLabel } from "@shared/cash-flow.ts";
 import { Empty, Field, Segmented, Sheet, toast } from "../components/ui";
 import { Drill, booksPath } from "../lib/books-nav";
 import { archiveName, yearDocuments } from "@shared/documents.ts";
@@ -26,8 +27,9 @@ function useReportBooks(buildingId: string): Books {
   const entries = useTable("journal_entries"), accounts = useTable("ledger_accounts"), units = useTable("building_units");
   const cca = useTable("cca_classes"), projects = useTable("capital_projects"), bills = useTable("bills");
   const valuations = useTable("property_valuations"), ownerRents = useTable("owner_rents");
-  return useMemo(() => ({ building_id: buildingId, entries, accounts, units, cca, projects, bills, valuations, ownerRents }),
-    [buildingId, entries, accounts, units, cca, projects, bills, valuations, ownerRents]);
+  const banks = useTable("bank_accounts"), payments = useTable("bill_payments");
+  return useMemo(() => ({ building_id: buildingId, entries, accounts, units, cca, projects, bills, valuations, ownerRents, banks, payments }),
+    [buildingId, entries, accounts, units, cca, projects, bills, valuations, ownerRents, banks, payments]);
 }
 
 export function ReportsView({ buildingId }: { buildingId: string }) {
@@ -52,7 +54,7 @@ export function ReportsView({ buildingId }: { buildingId: string }) {
     <>
       <div className="tabs-scroll"><Segmented value={year} onChange={setYear} options={years.slice(-8).map((v) => ({ value: v, label: v }))} /></div>
       <div className="card col" style={{ gap: 8 }}>
-        <b>Revenus de location {y}</b>
+        <b>État des résultats {y}</b> <span className="small muted">Revenus de location, comme la déclaration les veut</span>
         <div style={{ overflowX: "auto" }}>
           <table className="report small num">
             <thead><tr><th /><th>Total</th><th>Logement de la famille</th><th>Déductible</th></tr></thead>
@@ -92,11 +94,71 @@ export function ReportsView({ buildingId }: { buildingId: string }) {
         <span className="small muted">Chaque solde mène au grand livre du compte ; la <Drill to={booksPath.balance({ annee: y })}>balance {y}</Drill> les donne tous.</span>
       </div>
 
+      <CashFlowCard b={b} y={y} />
+
       <OwnersEquity b={b} bs={bs} y={y} end={period.au} />
 
       <Analysis b={b} an={an} y={y} buildingId={buildingId} />
       <Archives b={b} y={y} buildingId={buildingId} />
     </>
+  );
+}
+
+// The cash flow statement (_shared/cash-flow.ts): from the year's result to what the current account moved by
+function CashFlowCard({ b, y }: { b: Books; y: number }) {
+  const f = useMemo(() => cashFlow(b, y), [b, y]);
+  const [open, setOpen] = useState(false);
+  const period = booksPath.year(y);
+  const row = (key: string, label: string, amount: number, to?: string) => (amount ? (
+    <tr key={key}><td>{to ? <Drill to={to}>{label}</Drill> : label}</td><td>{to ? <Drill to={to}>{money(amount)}</Drill> : money(amount)}</td></tr>) : null);
+  const ledger = (compte: string) => booksPath.ledger({ compte, ...period });
+  const sum = (label: string, amount: number) => <tr className="sum"><td>{label}</td><td>{money(amount)}</td></tr>;
+  const o = f.operating;
+  return (
+    <div className="card col" style={{ gap: 8 }}>
+      <b>État des flux de trésorerie {y}</b>
+      {!f.cash.length ? <span className="small muted">Aucun compte bancaire courant n'est relié aux livres (Configuration › Comptes bancaires).</span> : <>
+        <table className="report small num">
+          <tbody>
+            <tr><td>Résultat net (état des résultats)</td><td>{money(o.net)}</td></tr>
+            {o.working.map((r) => row(r.account.id, `Variation : ${r.account.code} ${r.account.name}`, r.amount, ledger(r.account.code)))}
+            {row("owners", "Réglé directement par les propriétaires, hors du compte", o.paidByOwners)}
+            {row("other", "Autres éléments sans effet sur la trésorerie", o.otherNonCash)}
+            {sum("Exploitation", o.total)}
+          </tbody>
+        </table>
+        <table className="report small num">
+          <tbody>
+            {f.investing.rows.map((r) => row(`${r.account.id}${r.for_account?.id ?? ""}`, `${r.account.code} ${flowLabel(r)}`, r.amount, ledger(r.account.code)))}
+            {sum("Investissement", f.investing.total)}
+          </tbody>
+        </table>
+        <table className="report small num">
+          <tbody>
+            {f.financing.rows.map((r) => {
+              const [received, paid] = financingLabels(r.account), name = `${r.account.code} ${r.account.name}`;
+              return [row(`${r.account.id}+`, `${name} : ${received}`, r.received, ledger(r.account.code)), row(`${r.account.id}-`, `${name} : ${paid}`, r.paid, ledger(r.account.code))];
+            })}
+            {sum("Financement", f.financing.total)}
+          </tbody>
+        </table>
+        <table className="report small num">
+          <tbody>
+            {sum("Variation de la trésorerie", f.change)}
+            <tr><td>Trésorerie au début de l'année</td><td>{money(f.opening)}</td></tr>
+            <tr className="sum"><td>Trésorerie au 31 décembre {y} ({f.cash.map((a, i) => <span key={a.id}>{i ? ", " : ""}<Drill to={ledger(a.code)}>{a.code}</Drill></span>)})</td><td>{money(f.closing)}</td></tr>
+          </tbody>
+        </table>
+        {f.first && <span className="small muted">Première année des livres : les soldes d'ouverture (achat, hypothèque, mises de fonds) comptent comme des flux de l'année.</span>}
+        {!!f.nonCash.length && <>
+          <button className="btn small" style={{ alignSelf: "flex-start" }} aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "Masquer" : "Voir"} {plural(f.nonCash.length, "opération")} sans effet sur la trésorerie</button>
+          {open && <table className="report small num"><tbody>{f.nonCash.map((n) => (
+            <tr key={n.entry.id}><td><Drill to={booksPath.entry(n.entry.id)}>{n.entry.entry_date} · {n.entry.description}</Drill></td><td>{money(n.amount)}</td></tr>))}</tbody></table>}
+          <span className="small muted">Ce que les propriétaires paient eux-mêmes et les travaux facturés mais pas encore payés ne passent pas par le compte : ils sont exclus de l'état.</span>
+        </>}
+      </>}
+    </div>
   );
 }
 
