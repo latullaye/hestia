@@ -983,6 +983,12 @@ do $$ begin
     assert false, 'the same file once';
   exception when unique_violation then null;
   end;
+  update public.documents set drive_file_id = 'fichier_Drive-01', drive_folder_id = 'dossier_Drive-01' where id = 'b6000000-0000-0000-0000-000000000001';
+  begin
+    update public.documents set drive_file_id = 'https://drive.google.com/file/d/x' where id = 'b6000000-0000-0000-0000-000000000001';
+    assert false, 'an identifier of Google Drive, not an address (20261223020000)';
+  exception when check_violation then null;
+  end;
   begin
     update public.bank_transactions set page = 0 where description = 'Réparation';
     assert false, 'a page counts from 1';
@@ -996,7 +1002,7 @@ do $$ begin
   update storage.objects set name = 'remplacé' where bucket_id = 'books';
   delete from storage.objects where bucket_id = 'books';
   assert (select count(*) from storage.objects where bucket_id = 'books' and name like '%/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa') = 1, 'a file is never replaced nor deleted';
-  assert (select count(*) from public.activity_log where entity_type = 'documents') = 1, 'documents in the journal';
+  assert (select count(*) from public.activity_log where entity_type = 'documents') = 2, 'documents in the journal, their links to Drive too';
 end $$;
 -- The equity of each co-owner (20261222050000): an equity account may belong to an adult, nothing else does
 insert into public.ledger_accounts (id, code, name, kind, owner_id) values
@@ -1022,6 +1028,25 @@ do $$ begin
   update public.ledger_accounts set owner_id = null where code = '3110';
   update public.ledger_accounts set owner_id = '10000000-0000-0000-0000-000000000002' where code = '3110';
   assert (select owner_id from public.ledger_accounts where code = '3110') = '10000000-0000-0000-0000-000000000002', 'the owner changes, even on a used account';
+end $$;
+-- An account that serves stays (20261223010000): neither taken away nor renumbered; made inactive, or taken away unused, fine
+insert into public.ledger_accounts (id, code, name, kind) values ('b2000000-0000-0000-0000-000000009998', '9998', 'Jamais servi', 'actif');
+do $$ begin
+  begin
+    update public.ledger_accounts set deleted_at = now() where code = '3220';
+    assert false, 'an account with entries is not taken away';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.ledger_accounts set code = '3221' where code = '3220';
+    assert false, 'nor renumbered';
+  exception when check_violation then null;
+  end;
+  update public.ledger_accounts set active = false, name = 'Contributions communes' where code = '3220';
+  update public.ledger_accounts set active = true, name = 'Contributions conjointes' where code = '3220';
+  update public.ledger_accounts set code = '9997' where code = '9998';
+  update public.ledger_accounts set deleted_at = now() where code = '9997';
+  assert (select deleted_at is not null from public.ledger_accounts where code = '9997'), 'an unused account goes';
 end $$;
 -- Closing 2025: its entries no longer move; nothing goes in; reopening is allowed
 insert into public.fiscal_periods (id, start_date, end_date, closed_at) values ('b4000000-0000-0000-0000-000000002025', '2025-01-01', '2025-12-31', now());

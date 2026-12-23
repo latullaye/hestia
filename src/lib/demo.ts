@@ -251,7 +251,10 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   const ledger_accounts = [acc("1110", "Encaisse", "actif"), acc("1310", "Bâtiment", "actif"), acc("2300", "Hypothèque", "passif"),
     acc("3100", "Mise de fonds Alex", "capitaux", false, "m-alex"), acc("3110", "Contributions Sam", "capitaux", false, "m-sam"), acc("1210", "Loyers à recevoir", "actif", true), acc("2210", "Loyers payés d'avance", "passif", true), acc("4100", "Loyers", "revenu", true), acc("5400", "Entretien et réparations", "depense", true), acc("5600", "Taxes municipales", "depense", true),
     acc("1360", "Améliorations", "actif"), acc("2100", "Comptes fournisseurs", "passif"), acc("3220", "Contributions conjointes", "capitaux"), acc("5100", "Intérêts hypothécaires", "depense", true),
-    acc("5200", "Chauffage et électricité", "depense", true)];
+    acc("5200", "Chauffage et électricité", "depense", true),
+    { ...acc("1330", "Travaux de 2023", "actif"), active: false, note: "Travaux terminés : les nouveaux vont au 1360." }];
+  const uses: Record<string, string> = { 5400: "Plombier, électricien, peinture, quincaillerie, extermination", 1360: "Tout chantier qui améliore l'immeuble ; le détail est dans Travaux" };
+  for (const a of ledger_accounts) a.note ??= uses[a.code] ?? null;
   let k = 0;
   const entry = (entry_date: string, description: string, lines: Tables["journal_entries"]["lines"], source = "import") =>
     ({ id: `je-${++k}`, building_id: b, entry_date, description, source, source_ref: null, lines, reverses_id: null, note: null, ...sync });
@@ -299,8 +302,8 @@ function demoBooks(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   // The July statement kept as a PDF (the taxes are on its second page) and the balcony's bill: the demo draws them
   const docRow = (id: string, kind: "releve" | "facture", title: string, extra: object) => ({ id, building_id: b, kind, title, file_name: `${id}.pdf`, mime: "application/pdf",
     size: 2_048, sha256: id.slice(-1).repeat(64), storage_path: `${b}/${id.slice(-1).repeat(64)}`, uploaded_at: "2026-12-20T12:05:00Z", page_count: 2, doc_date: null,
-    period_start: null, period_end: null, bill_id: null, tal_document_id: null, lease_id: null, note: null, ...sync, ...extra });
-  const documents = [docRow("dm-a", "releve", "Relevé de juillet 2025", { period_start: "2025-07-01", period_end: "2025-07-31", doc_date: "2025-07-31" }),
+    period_start: null, period_end: null, bill_id: null, tal_document_id: null, lease_id: null, note: null, drive_file_id: null, drive_folder_id: null, ...sync, ...extra });
+  const documents = [docRow("dm-a", "releve", "Relevé de juillet 2025", { period_start: "2025-07-01", period_end: "2025-07-31", doc_date: "2025-07-31", drive_file_id: "demo-releve-2025-07", drive_folder_id: "demo-etats-de-compte" }),
     docRow("dm-b", "facture", "Facture B-2207", { bill_id: "bi-1", doc_date: "2025-03-10", page_count: 1 })];
   Object.assign(bank_transactions[1], { document_id: "dm-a", page: 2 });
   const bank_rules = [

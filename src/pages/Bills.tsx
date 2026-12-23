@@ -1,7 +1,7 @@
 // Immeuble › Factures: the suppliers and their bills (_shared/bills.ts). A bill is kept "au comptant" (nothing in the
 // books until it is paid, then the expenses as they are paid) or "aux fournisseurs" (the expenses on its date, against
 // accounts payable, settled by the payments). A payment from a statement line is recorded from Banque.
-import { AccountPicker } from "../components/AccountPicker";
+import { AccountPicker, pickable } from "../components/AccountPicker";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -105,7 +105,7 @@ export function BillSheet({ bill, b, today, onClose }: { bill: Partial<Bill>; b:
   const [f, setF] = useState<Partial<Bill>>(() => ({ ...bill, lines: bill.lines?.length ? bill.lines.map((l) => ({ ...l })) : [newLine(b.suppliers.find((s) => s.id === bill.supplier_id)?.default_account ?? "")] }));
   const lines = f.lines!, totals = computeTotals(lines), supplier = b.suppliers.find((s) => s.id === f.supplier_id);
   const payments = b.payments.filter((p) => p.bill_id === f.id).sort((x, y) => x.paid_on.localeCompare(y.paid_on));
-  const choices = b.accounts.filter((a) => a.active && (a.kind === "depense" || (a.kind === "actif" && !b.banks.some((k) => k.ledger_account_id === a.id))))
+  const choices = pickable(b.accounts, (bill.lines ?? []).map((l) => l.account)).filter((a) => (a.kind === "depense" || (a.kind === "actif" && !b.banks.some((k) => k.ledger_account_id === a.id))))
     .sort((x, y) => x.code.localeCompare(y.code));
   const ctx = { accounts: b.accounts, units: b.units, keys: b.keys };
   const was = f.entry_id ? b.entries.find((e) => e.id === f.entry_id) : undefined;
@@ -263,7 +263,7 @@ function Payments({ bill, payments, b, today }: { bill: Bill; payments: BillPaym
 function SupplierSheet({ supplier, b, onClose }: { supplier: Partial<Supplier>; b: Books; onClose: () => void }) {
   const [f, setF] = useState<Partial<Supplier>>(supplier);
   const clash = b.suppliers.some((s) => s.id !== f.id && s.name.trim().toLowerCase() === f.name?.trim().toLowerCase());
-  const choices = b.accounts.filter((a) => a.active && (a.kind === "depense" || a.kind === "actif")).sort((x, y) => x.code.localeCompare(y.code));
+  const choices = pickable(b.accounts, [supplier.default_account]).filter((a) => a.kind === "depense" || a.kind === "actif").sort((x, y) => x.code.localeCompare(y.code));
   const save = () => {
     const clean = (s?: string | null) => s?.trim() || null;
     store.put("suppliers", { ...f, name: f.name!.trim(), contact: clean(f.contact), phone: clean(f.phone), email: clean(f.email), address: clean(f.address),

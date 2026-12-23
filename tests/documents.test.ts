@@ -1,7 +1,7 @@
 // The building's documents: which ones back an entry, which go in a year's archive, and the archive itself (a fictional building).
 import { describe, expect, it } from "vitest";
 import type { BankTransaction } from "../supabase/functions/_shared/bank.ts";
-import { type BooksDocument, archiveName, evidenceFor, evidenceIndex, storagePath, yearDocuments } from "../supabase/functions/_shared/documents.ts";
+import { type BooksDocument, archiveName, driveFileUrl, driveFolderUrl, driveId, evidenceFor, evidenceIndex, storagePath, yearDocuments } from "../supabase/functions/_shared/documents.ts";
 import { crc32, zip } from "../src/lib/zip.ts";
 
 const sha = (c: string) => c.repeat(64);
@@ -32,6 +32,28 @@ describe("evidence of an entry", () => {
   it("gives a bill's file to the bill's entry and to its payment's", () => {
     expect(evidenceFor("e3", ctx).map((e) => e.document.id)).toEqual(["c"]);
     expect(evidenceFor("e4", ctx)[0].page).toBeNull();
+  });
+});
+
+describe("a document in Google Drive", () => {
+  it("reads the identifier in a link copied from Drive", () => {
+    expect(driveId(" https://drive.google.com/file/d/abc_DEF-123456/view?usp=drive_link ", "file")).toBe("abc_DEF-123456");
+    expect(driveId("https://docs.google.com/spreadsheets/d/abc_DEF-123456/edit#gid=0", "file")).toBe("abc_DEF-123456");
+    expect(driveId("https://drive.google.com/open?id=abc_DEF-123456&usp=drive_fs", "file")).toBe("abc_DEF-123456");
+    expect(driveId("https://drive.google.com/drive/u/0/folders/abc_DEF-123456?usp=sharing", "folder")).toBe("abc_DEF-123456");
+  });
+  it("refuses a folder for a file, a file for a folder, and another site", () => {
+    expect(driveId("https://drive.google.com/drive/folders/abc_DEF-123456", "file")).toBeNull();
+    expect(driveId("https://drive.google.com/file/d/abc_DEF-123456/view", "folder")).toBeNull();
+    expect(driveId("https://exemple.test/file/d/abc_DEF-123456/view", "file")).toBeNull();
+    expect(driveId("", "file")).toBeNull();
+  });
+  it("makes addresses that read back, and none without an identifier", () => {
+    const d = doc("a", { drive_file_id: "abc_DEF-123456", drive_folder_id: "xyz_DEF-123456" });
+    expect(driveId(driveFileUrl(d)!, "file")).toBe(d.drive_file_id);
+    expect(driveId(driveFolderUrl(d)!, "folder")).toBe(d.drive_folder_id);
+    expect(driveFileUrl(doc("b", {}))).toBeNull();
+    expect(driveFolderUrl(doc("b", {}))).toBeNull();
   });
 });
 
