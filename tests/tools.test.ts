@@ -135,8 +135,12 @@ describe("films and series", () => {
     expect(asked).toEqual(["diary alex_films", "watchlist alex_films"]);
     // Letterboxd unreachable: said on the person, the rest goes on
     const down = { ...lb, diary: async () => { throw new Error("Letterboxd ne répond pas (403)"); } };
+    const mark = () => db.one(`select letterboxd_synced_at::text as at from public.members where id = $1::uuid`, [alex]), before = await mark();
     expect((await syncLetterboxd(db, down, null)).errors).toEqual(["Alex : journal : Letterboxd ne répond pas (403)"]);
     expect((await db.one(`select letterboxd_error from public.members where id = $1::uuid`, [alex]))!.letterboxd_error).toBe("journal : Letterboxd ne répond pas (403)");
+    expect(await mark()).toEqual(before); // not read: the next read starts from the same day
+    await db.exec(`update public.members set letterboxd_user = 'alex_autre' where id = $1::uuid`, [alex]);
+    expect((await mark())!.at).toBeNull(); // another account: its diary from the start
     await db.exec(`update public.members set letterboxd_user = null, letterboxd_synced_at = null, letterboxd_error = null, updated_via = 'system' where id = $1::uuid`, [alex]);
   });
   it("a new episode of a series followed: everyone with an account is told, once", async () => {
@@ -331,12 +335,13 @@ describe("notification buttons", () => {
       values ($1::uuid, 'du bureau', now() - interval '60 minutes', now() - interval '25 minutes', '{}', 'system') returning id, eta`, [c.actor!.id]);
     await db.exec(`insert into public.notifications (member_id, kind, title, url, data) values ($1::uuid, 'trip_check', 'Bien arrivé ?', '#/leaving', $2::text::jsonb)`,
       [c.actor!.id, JSON.stringify({ arrival_id: t.id, eta: new Date(t.eta).toISOString() })]);
+    await db.exec(`update public.arrivals set eta = eta + interval '10 minutes', updated_via = 'system' where id = $1::uuid`, [t.id]); // changed since
     const n = await latest("trip_check");
     const b = await buttons(db, n);
     expect(b.actions?.map((a) => a.action)).toEqual(["arrived_eta", "arrived_now"]);
     expect(b.actions?.[0].title).toMatch(/^Arrivé vers \d+ h/);
     expect((await act(db, n.action_token, "arrived_eta")).message).toMatch(/^Bienvenue à la maison : arrivée notée à \d+ h/);
-    const row = await db.one(`select arrived_at = eta as on_time from public.arrivals where id = $1::uuid`, [t.id]);
+    const row = await db.one(`select arrived_at = $2::timestamptz as on_time from public.arrivals where id = $1::uuid`, [t.id, new Date(t.eta).toISOString()]);
     expect(row!.on_time).toBe(true);
     expect(await act(db, n.action_token, "arrived_now")).toMatchObject({ ok: false, message: "Ce trajet était déjà terminé." });
     // A button of the wrong kind of notification is refused
@@ -361,6 +366,12 @@ describe("birthdays, countdowns, overview, log", () => {
     const text = await ok(c, "anniversaires", { jours: 10 });
     expect(text).toMatch(/Mamie Jo \(\d+ ans\)/);
     expect(text).toContain("🎁 un livre");
+    // gift ideas follow the gifts' access: not at the kiosk, not through a Claude address without "cadeaux"
+    for (const x of [kiosk, { ...c, scopes: ["risques"] as Ctx["scopes"] }]) {
+      expect(await ok(x, "anniversaires", { jours: 10 })).toMatch(/Mamie Jo/);
+      expect(await ok(x, "anniversaires", { jours: 10 })).not.toContain("un livre");
+      expect((await run(x, "anniversaire_enregistrer", { nom: "Mamie Jo", idees_cadeaux: "autre" })).error).toBe(true);
+    }
   });
   it("manages countdowns", async () => {
     expect(await ok(c, "decompte_enregistrer", { titre: "Vacances", date: addDays(today, 30), icone: "umbrella" })).toContain("dans 30 jours");
@@ -543,6 +554,10 @@ describe("gifts", () => {
     expect(await ok(c, "cadeau_ajouter", { personne: "Sam", titre: "Livre de cuisine", occasion: "noel", annee: xmas })).toBe(`Ajouté pour Sam : Livre de cuisine (gros cadeau), Noël ${xmas}.`);
     const alex = await ok(c, "cadeaux", { occasion: "noel", annee: xmas });
     expect(alex).toContain("Livre de cuisine (gros cadeau) · à acheter");
+    const later = await ok(c, "cadeaux", { annee: xmas + 1 }); // another year: its own dates, near or far
+    expect(later).toMatch(new RegExp(`Noël ${xmas + 1} · .+ \\(dans \\d{3} jours\\)`));
+    expect(later).toContain("Anniversaire de Mamie");
+    expect(later).not.toContain("Livre de cuisine");
     const mine = await ok(sam, "cadeaux", { personne: "Sam" });
     expect(mine).toContain("Envie de Sam");
     expect(mine).not.toContain("Livre de cuisine");

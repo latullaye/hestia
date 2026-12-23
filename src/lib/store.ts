@@ -30,6 +30,7 @@ const SERVER_COLUMNS: Partial<Record<TableName, string[]>> & { all: string[] } =
   gifts: ["created_by"], // decides who may see the present: set by the server only
   birthdays: ["gcal_recurring_id"],
 };
+const PAGE = 1000; // rows asked for at a time (the server gives no more)
 const NO_AUTHOR: TableName[] = ["notifications", "arrival_locations"]; // tables without updated_by / updated_via
 
 class Store {
@@ -198,18 +199,23 @@ class Store {
   }
 
   private async pullTable(table: TableName) {
+    // A few seconds of overlap: rows written during the previous pull are not missed
+    const since = this.cursors[table] ? new Date(Date.parse(this.cursors[table]!) - 5000).toISOString() : null;
+    // Within a pull, each page starts right after the last row of the one before, by time then id: a big import can give
+    // more than a page of rows the same instant
+    let after: Row | null = null;
     for (;;) {
-      // A few seconds of overlap: rows written during the previous pull are not missed
-      const since = this.cursors[table] ? new Date(Date.parse(this.cursors[table]!) - 5000).toISOString() : null;
-      let q = supabase.from(table).select("*").order("updated_at", { ascending: true }).limit(1000);
+      let q = supabase.from(table).select("*").order("updated_at", { ascending: true }).order("id", { ascending: true }).limit(PAGE);
       if (since) q = q.gt("updated_at", since); else if (table !== "notifications") q = q.is("deleted_at", null);
+      if (after) q = q.or(`updated_at.gt."${after.updated_at}",and(updated_at.eq."${after.updated_at}",id.gt."${after.id}")`);
       const { data, error } = await q;
       if (error) throw new Error(error.message);
       const rows = (data || []) as Row[];
       for (const r of rows) this.apply(table, r);
-      const last = rows[rows.length - 1]?.updated_at;
+      after = rows[rows.length - 1] ?? null;
+      const last = after?.updated_at;
       if (last && last !== this.cursors[table]) { this.cursors[table] = last; this.persist("cursors"); }
-      if (rows.length < 1000) break;
+      if (rows.length < PAGE) break;
     }
   }
 

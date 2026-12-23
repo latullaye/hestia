@@ -41,9 +41,9 @@ export const booksPath = {
   report: (annee: number) => `/immeuble/rapports${query({ annee })}`,
   balance: (o: { annee?: number; au?: string }) => `/immeuble/balance${query(o)}`,
   // The entry editor: a new entry, one changed (de), corrected in a closed period (corrige), copied (copie), or the
-  // entry of a bank line, shared between several accounts (ligne)
+  // entry of a bank line, shared between several accounts (ligne). immeuble: whose books, when there are several
   document: (id: string, page?: number | null, full = false) => `/immeuble/piece/${id}${query({ page, plein: full ? 1 : null })}`, // full: the reader over the whole window
-  edit: (o: { de?: string; corrige?: string; copie?: string; ligne?: string } = {}) => `/immeuble/saisie${query(o)}`,
+  edit: (o: { de?: string; corrige?: string; copie?: string; ligne?: string; immeuble?: string } = {}) => `/immeuble/saisie${query(o)}`,
 };
 
 // ---------- The tabs (computer) ----------

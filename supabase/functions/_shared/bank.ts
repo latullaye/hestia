@@ -277,6 +277,23 @@ export function draftEntry(tx: BankTransaction, template: RuleTemplate, ctx: Dra
   }
 }
 
+// Several lines classed at once: each draft is made knowing what the ones before it took. Two mortgage payments of the
+// same day and amount must not both point to the same line of the loan's statement.
+export function draftsInTurn<D extends { links: string[] }>(lines: BankTransaction[], transactions: BankTransaction[],
+  draft: (tx: BankTransaction, free: BankTransaction[]) => D | null): { tx: BankTransaction; draft: D }[] {
+  const taken = new Set<string>(), out: { tx: BankTransaction; draft: D }[] = [];
+  let free = transactions;
+  for (const tx of lines) {
+    if (taken.has(tx.id)) continue;
+    const d = draft(tx, free);
+    if (!d || d.links.some((id) => taken.has(id))) continue;
+    d.links.forEach((id) => taken.add(id));
+    if (d.links.length > 1) free = free.filter((t) => !taken.has(t.id));
+    out.push({ tx, draft: d });
+  }
+  return out;
+}
+
 // What the rule says, in words: "5500 Entretien, réparti entre tous les logements"
 export function describeTemplate(t: RuleTemplate, accounts: LedgerAccount[], keys: AllocationKey[] = []): string {
   const name = (code: string) => { const a = accounts.find((x) => x.code === code); return a ? `${a.code} ${a.name}` : code; };

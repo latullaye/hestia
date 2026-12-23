@@ -11,6 +11,8 @@ export const PHOTOS_SCOPES = [
   "https://www.googleapis.com/auth/photoslibrary.edit.appcreateddata",  // move Hestia's own pictures between its albums
 ];
 export const ALBUM_TV = "Hestia · Télé", ALBUM_TRASH = "Hestia · À supprimer";
+// The days the picture may show, today included: src/pages/Poster.tsx draws them, functions/poster sends their rows
+export const POSTER_DAYS = 10;
 const API = "https://photoslibrary.googleapis.com/v1";
 
 // The same picture with an invisible note in it: Google Photos merges identical files into one photo, so each copy must

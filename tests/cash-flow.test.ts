@@ -48,6 +48,12 @@ describe("the cash flow statement", () => {
     expect([f.investing.rows, f.financing.rows]).toEqual([[], []]);
     expect(f.nonCash.map((x) => x.amount)).toEqual([80, 2_300]);
   });
+  it("what is paid beyond a cash bill for works is owed back, not works", () => {
+    const paid = e("2025-02-05", { 1350: 8_000, 2100: 500, 1110: -8_500 });
+    const f = run([paid], { bills: [{ ...bill([["1350", 8_000]]), mode: "cash" as const }], payments: [pays(paid.id)] });
+    expect(f.investing.total).toBe(-8_000);
+    expect(f.operating.total).toBe(-500);
+  });
   it("counts works when they are paid, through accounts payable too, and the repair on the same bill as operations", () => {
     const owed = e("2025-01-05", { 1350: 8_000, 5400: 2_000, 2100: -10_000 }, { source: "bill" }), paid = e("2025-02-05", { 2100: 5_000, 1110: -5_000 });
     const f = run([owed, paid], { bills: [bill([["1350", 8_000], ["5400", 2_000]])], payments: [pays(paid.id)] });

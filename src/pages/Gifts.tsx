@@ -228,7 +228,7 @@ function GiftSheet({ gift, person, me, today, onClose }: { gift: Gift; person: G
     // Someone else's wish is never changed: planning it makes a hidden copy
     const kind = occasion === "christmas" ? f.kind : null;
     if (theirWish) { if (occasion) planIdea(gift, person, me, occasion, year, false, kind); onClose(); return; }
-    if (!occasion && gift.occasion && gift.wish_id) { backToIdeas(gift); onClose(); return; } // their wish is the idea
+    if (!occasion && gift.wish_id) { backToIdeas(gift); onClose(); return; } // their wish is the idea
     // Back to an idea: no longer "bought" either, or it would vanish from the ideas
     const bought = occasion ? {} : { bought_at: null, bought_by: null };
     store.put("gifts", { ...gift, title: f.title.trim(), note: f.note.trim() || null, url: f.url.trim() || null, occasion, year, kind, ...bought });

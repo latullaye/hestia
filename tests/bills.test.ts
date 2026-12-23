@@ -41,6 +41,18 @@ describe("a bill's entries", () => {
     expect(e.lines.map((l) => [l.account_id, l.debit, l.credit])).toEqual([["a5200", 114.98, 0], ["a5300", 30.03, 0], ["a2100", 0, 145.01]]);
     expect(e.lines[1].allocation?.map((a) => a.amount)).toEqual([10.01, 10.01, 10.01]);
   });
+  it("cash, paid too much: the excess is owed back by the supplier, not an expense", () => {
+    const over = paymentEntry(bill(), pay("p1", 200), supplier, "a1110", ctx);
+    if ("error" in over) throw new Error(over.error);
+    expect(check(over)).toBeNull();
+    expect(over.lines.map((l) => [l.account_id, l.debit, l.credit])).toEqual([["a5200", 114.98, 0], ["a5300", 30.03, 0], ["a2100", 54.99, 0], ["a1110", 0, 200]]);
+    // the second payment: what was left first, then the excess; a bill already paid takes nothing more
+    const rest = paymentEntry(bill(), pay("p2", 50), supplier, "a1110", ctx, 100), all = paymentEntry(bill(), pay("p3", 50), supplier, "a1110", ctx, 145.01);
+    if ("error" in rest || "error" in all) throw new Error("refused");
+    expect(rest.lines.filter((l) => l.account_id === "a2100").map((l) => l.debit)).toEqual([4.99]);
+    expect(check(rest)).toBeNull();
+    expect(all.lines.map((l) => [l.account_id, l.debit, l.credit])).toEqual([["a2100", 50, 0], ["a1110", 0, 50]]);
+  });
   it("accrual payment settles accounts payable", () => {
     const e = paymentEntry(bill({ mode: "accrual" }), pay("p1", 145.01), supplier, "a1110", ctx);
     if ("error" in e) throw new Error(e.error);

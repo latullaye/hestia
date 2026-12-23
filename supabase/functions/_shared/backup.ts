@@ -8,6 +8,7 @@
 export const BACKUP_FORMAT = "hestia-backup/1";
 export const ITERATIONS = 600_000; // OWASP's figure for PBKDF2-SHA256 (2023)
 export const MIN_PASSPHRASE = 12;
+const MAX_ITERATIONS = 5_000_000; // read from the file before anything proves it is ours: a huge count would hang the reader
 
 export type SealedBackup = {
   format: typeof BACKUP_FORMAT; created_at: string;
@@ -38,9 +39,11 @@ export async function sealBackup(content: unknown, passphrase: string, iteration
 
 export async function openBackup(sealed: SealedBackup, passphrase: string): Promise<unknown> {
   if (sealed?.format !== BACKUP_FORMAT) throw new Error("Ce fichier n'est pas une sauvegarde de Hestia.");
+  const n = sealed.kdf?.iterations;
+  if (!Number.isInteger(n) || n < 1 || n > MAX_ITERATIONS) throw new Error("Ce fichier n'est pas une sauvegarde de Hestia (nombre de tours hors limites).");
   let zipped: Uint8Array<ArrayBuffer>;
   try {
-    const k = await key(passphrase, unb64(sealed.kdf.salt), sealed.kdf.iterations);
+    const k = await key(passphrase, unb64(sealed.kdf.salt), n);
     zipped = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(sealed.cipher.iv) }, k, unb64(sealed.data)));
   } catch {
     throw new Error("Phrase de passe incorrecte, ou fichier abîmé.");

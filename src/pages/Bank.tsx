@@ -7,7 +7,7 @@ import { AccountPicker } from "../components/AccountPicker";
 import { FileUp } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { type BankRule, type BankTransaction, type RuleAllocation, type RuleTemplate, type SectionCheck, type StatementLine, checkStatement, describeTemplate, draftEntry, matchRule, newLines, parseDesjardinsCsv } from "@shared/bank.ts";
+import { type BankRule, type BankTransaction, type RuleAllocation, type RuleTemplate, type SectionCheck, type StatementLine, checkStatement, describeTemplate, draftEntry, draftsInTurn, matchRule, newLines, parseDesjardinsCsv } from "@shared/bank.ts";
 import { checkEntry, inClosedPeriod, type JournalEntry } from "@shared/ledger.ts";
 import { tenantFor } from "@shared/rent.ts";
 import { type Bill, billState, paymentEntry, supplierFor } from "@shared/bills.ts";
@@ -70,14 +70,15 @@ export function BankView({ buildingId }: { buildingId: string }) {
   useEffect(() => { if (at >= 0) document.getElementById(`tx-${target!.id}`)?.scrollIntoView({ block: "center" }); }, [at, target?.id]);
   const desk = useDesktop();
   // Every line waiting whose rule gives an entry that passes: classed at once, after one look at the list
-  const ready = useMemo(() => filter !== "todo" ? [] : todo.flatMap((t) => { const r = suggestion(t, books); const d = r && draftFor(t, r.template, books);
-    return d && !("error" in d) ? [{ t, d, name: r!.name }] : []; }), [filter, todo, books]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ready = useMemo(() => filter !== "todo" ? [] : draftsInTurn(todo, books.transactions, (t, free) => {
+    const r = suggestion(t, books), d = r && draftFor(t, r.template, { ...books, transactions: free });
+    return d && !("error" in d) ? { ...d, name: r!.name } : null;
+  }), [filter, todo, books]); // eslint-disable-line react-hooks/exhaustive-deps
   const classAll = async () => {
     if (!(await confirmDialog({ title: `Classer ${plural(ready.length, "ligne")} ?`, ok: "Classer",
-      changes: ready.slice(0, 12).map((x) => ({ label: `${x.t.posted_on} · ${x.t.description}`, to: x.name })),
+      changes: ready.slice(0, 12).map((x) => ({ label: `${x.tx.posted_on} · ${x.tx.description}`, to: x.draft.name })),
       note: ready.length > 12 ? `Et ${ready.length - 12} autres. Chacune devient son écriture, comme avec « Classer ».` : "Chacune devient son écriture, comme avec « Classer »." }))) return;
-    const seen = new Set<string>();
-    for (const x of ready) if (!x.d.links.some((id) => seen.has(id))) { record(x.d); x.d.links.forEach((id) => seen.add(id)); }
+    for (const x of ready) record(x.draft);
     toast(plural(ready.length, "ligne classée", "lignes classées"));
   };
 
@@ -235,7 +236,7 @@ function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: Ret
   function billDraft() {
     if (!paying) return { error: "Choisis la facture." };
     const e = paymentEntry(paying, { id: paymentId, paid_on: tx.posted_on, amount: -tx.amount, method: "eft" }, books.suppliers.find((s) => s.id === paying.supplier_id),
-      bank.ledger_account_id, { accounts: books.accounts, units: books.units });
+      bank.ledger_account_id, { accounts: books.accounts, units: books.units, keys: books.keys }, billState(paying, books.payments).paid);
     if ("error" in e) return { error: e.error };
     const why = checkEntry(e, { accounts: new Map(books.accounts.map((a) => [a.id, a])), units: books.units, periods: books.periods });
     return why ? { error: why } : { entry: e, links: [tx.id] };
@@ -296,7 +297,7 @@ function ClassifySheet({ tx, books, onClose }: { tx: BankTransaction; books: Ret
           {units.filter((u) => !u.owner_occupied).map((u) => <option key={u.id} value={u.code}>{u.code}</option>)}</select></Field>}
         {hand.account === BILL && <Field label="Facture"><select className="input" value={paying?.id ?? ""} onChange={(e) => setHand({ ...hand, bill: e.target.value })}>
           {openBills.map((b) => <option key={b.id} value={b.id}>{supplierName(b)}{b.number ? ` ${b.number}` : ""} · {b.issued_on} · reste {money(billState(b, books.payments).left)}</option>)}</select></Field>}
-        {hand.account === BILL && paying && Math.abs(billState(paying, books.payments).left + tx.amount) > 0.004 && <p className="small muted">Le retrait ne paie pas exactement ce qui reste : la facture restera {billState(paying, books.payments).left + tx.amount > 0 ? "payée en partie" : "payée en trop"}.</p>}
+        {hand.account === BILL && paying && Math.abs(billState(paying, books.payments).left + tx.amount) > 0.004 && <p className="small muted">Le retrait ne paie pas exactement ce qui reste : la facture restera {billState(paying, books.payments).left + tx.amount > 0 ? "payée en partie" : "payée en trop, et l'excédent inscrit au compte 2100, à récupérer du fournisseur"}.</p>}
         {hand.account !== RENT && hand.account !== BILL && acc?.allocatable && <AllocationPicker value={hand.allocation} onChange={(a) => setHand({ ...hand, allocation: a as RuleAllocation })}
           units={units} keys={books.keys} buildingId={bank.building_id} amount={Math.abs(tx.amount)} noAmounts />}
         {draft && "error" in draft && <p className="small" style={{ color: "var(--danger)" }}>{draft.error}</p>}

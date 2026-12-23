@@ -22,8 +22,9 @@ export function DocumentsCard({ buildingId }: { buildingId: string }) {
   const kept = docs.filter((d) => d.uploaded_at), waiting = docs.filter((d) => !d.uploaded_at);
   const used = kept.reduce((s, d) => s + d.size, 0);
   const byKind = Object.entries(KINDS).map(([k, label]) => [label, kept.filter((d) => d.kind === k).length] as const).filter(([, n]) => n);
-  const missing = kept.filter((d) => !d.drive_file_id).length;
-  const listed = [...kept].sort((a, z) => Number(!!a.drive_file_id) - Number(!!z.drive_file_id) || (z.doc_date ?? "").localeCompare(a.doc_date ?? ""));
+  const missing = docs.filter((d) => !d.drive_file_id).length;
+  // Those still waiting for their file too: their link to Drive does not depend on it
+  const listed = [...docs].sort((a, z) => Number(!!a.drive_file_id) - Number(!!z.drive_file_id) || (z.doc_date ?? "").localeCompare(a.doc_date ?? ""));
   const send = async (files: FileList | null) => {
     if (!files?.length) return;
     let sent = 0, other = 0, failed = 0;
@@ -52,17 +53,17 @@ export function DocumentsCard({ buildingId }: { buildingId: string }) {
         </>}
         {busy && <span className="small muted" role="status"><FileUp /> {busy}</span>}
         {report && <span className="small">{report}</span>}
-        {!!kept.length && <span className="small" style={missing ? { color: "var(--warn)" } : undefined}>
+        {!!docs.length && <span className="small" style={missing ? { color: "var(--warn)" } : undefined}>
           {missing ? `${plural(missing, "pièce n'est pas encore", "pièces ne sont pas encore")} dans Google Drive` : "Toutes les pièces sont aussi dans Google Drive"}</span>}
       </div>
-      <DriveSync buildingId={buildingId} missing={missing} />
+      <DriveSync buildingId={buildingId} missing={kept.filter((d) => !d.drive_file_id).length} />
       {!!listed.length && (
         <div className="card flush list">
           {listed.map((d) => (
             <div key={d.id} className="row" style={{ gap: 10 }}>
               <span className="small muted" style={{ minWidth: 92 }}>{d.doc_date ?? KINDS[d.kind]}</span>
               <span className="grow"><Drill to={booksPath.document(d.id)}>{d.title}</Drill></span>
-              {d.drive_file_id ? <DriveIcons d={d} /> : <span className="small" style={{ color: "var(--warn)" }}>Pas dans Drive</span>}
+              {d.drive_file_id ? <DriveIcons d={d} /> : <span className="small" style={{ color: "var(--warn)" }}>{d.uploaded_at ? "Pas dans Drive" : "Attend son fichier"}</span>}
             </div>
           ))}
         </div>

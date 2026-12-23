@@ -52,7 +52,7 @@ const SLOT: Record<string, string> = { breakfast: "déjeuner", lunch: "dîner", 
 const LINK: Record<string, string> = { contagion: "contagion", aggravation: "aggravation", couverture: "couverture" };
 const SETTING: Record<string, string> = { household: "les réglages de la maison", reminders: "les rappels", risk_model: "les hypothèses des risques en dollars" };
 // Changes that are the machinery, not somebody's act: the line is not shown
-const PLUMBING = ["gcal_event_id", "first_eta", "share_location", "notify_ids", "sort_order"];
+const PLUMBING = ["gcal_event_id", "first_eta", "notify_ids", "sort_order"];
 
 type Diff = Record<string, [unknown, unknown]>;
 const q = (s: unknown) => (s == null || s === "" ? "" : `« ${String(s).length > 60 ? `${String(s).slice(0, 58).trim()}…` : String(s)} »`);
@@ -86,6 +86,7 @@ export function describe(r: LogRow, lk: Lookup): Line | null {
       if (diff.eta) return line(`prévoit d'arriver à ${at(diff.eta[1])}`, [diff.eta[0] ? `au lieu de ${at(diff.eta[0])}` : null, from].filter(Boolean).join(" · "));
       if (diff.departed_at && diff.departed_at[1]) return line("a pris la route de la maison", [`départ à ${at(diff.departed_at[1])}`, from].filter(Boolean).join(" · "));
       if (diff.note) return line(diff.note[1] ? `a laissé un mot : ${q(diff.note[1])}` : "a retiré son mot", from);
+      if (diff.share_location) return line(diff.share_location[1] ? "partage sa position pendant le trajet" : "ne partage plus sa position", from);
       return line("a modifié son retour à la maison", from);
     }
     case "chore_occurrences": {

@@ -63,8 +63,8 @@ export async function act(db: Db, token: string, what: string): Promise<Answer> 
   }
   if (what === "arrived_eta" || what === "arrived_now") {
     if (n.kind !== "trip_check") return { status: 400, ok: false, message: "Demande invalide." };
-    const rows = await db.exec(`update public.arrivals set arrived_at = case when $3 then least(eta, now()) else now() end, updated_by = $2::uuid, updated_via = 'app'
-      where id = $1::uuid and member_id = $2::uuid and arrived_at is null and deleted_at is null returning arrived_at`, [n.data.arrival_id, who, what === "arrived_eta"]);
+    const rows = await db.exec(`update public.arrivals set arrived_at = case when $3 then least(coalesce($4::timestamptz, eta), now()) else now() end, updated_by = $2::uuid, updated_via = 'app'
+      where id = $1::uuid and member_id = $2::uuid and arrived_at is null and deleted_at is null returning arrived_at`, [n.data.arrival_id, who, what === "arrived_eta", n.data.eta ?? null]); // the time its button said, even if the trip's changed since
     await read();
     if (!rows.length) return { status: 200, ok: false, message: "Ce trajet était déjà terminé." };
     return { status: 200, ok: true, message: `Bienvenue à la maison : arrivée notée à ${fmtTime(Date.parse(rows[0].arrived_at), await householdTz(db))}.` };
