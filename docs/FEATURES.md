@@ -203,6 +203,11 @@ Plus › **Cadeaux** (adultes seulement ; le kiosque ne les voit pas). Écran : 
   sapin) et le **bas de Noël** (petites attentions).
 - Une fiche par personne : ses idées, ce qui a été prévu et offert les années passées ; une fiche par cadeau : précision,
   lien, occasion.
+- **Juste passés** : Noël et chaque anniversaire restent affichés **30 jours après leur date** (`KEEP_DAYS`), sous les
+  prochaines occasions, pour cocher un achat ou remettre un cadeau en idée. Ensuite, tout reste dans la fiche de la personne.
+- **Les liens** : un lien collé avec le nom (« Lampe https://… »), dans l'app ou par Claude, va dans le champ « Lien » et
+  le nom reste propre (`_shared/gift-link.ts`). Une icône à côté de chaque idée, envie ou cadeau prévu ouvre la page, sans
+  prévoir le cadeau ; la fiche a un bouton « Ouvrir le lien », même pour l'envie de quelqu'un d'autre.
 - **Remettre en idée** (fiche d'un cadeau prévu) : on ne l'offre pas cette fois, mais on le garde. Il perd sa date et
   son « acheté », et revient parmi les idées de la personne. Si c'était la copie cachée d'une envie, la copie s'en va :
   l'envie, restée intacte, redevient l'idée.

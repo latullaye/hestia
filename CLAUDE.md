@@ -77,6 +77,7 @@ supabase/
     risks.ts, tools-risks.ts  le moteur des risques de la famille et ses outils (adultes seulement, docs/RISKS.md)
     risk-var.ts           les risques en dollars (perte attendue, VaR, CVaR) : app (Web Worker) et outils
     tools-gifts.ts        les cadeaux (adultes seulement ; la surprise gardée comme private.gift_visible)
+    gift-link.ts          le lien d'un cadeau : sorti du nom où il est collé, http(s) seulement
     gcal*.ts, calendar-codec.ts  le miroir Google Agenda
     schedule.ts           rythmes des tâches (même règle que private.chore_matches en SQL)
     tmdb.ts, watch*.ts, tools-watch.ts  films et séries (fiches TMDB, où les voir, saisons)

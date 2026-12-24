@@ -132,11 +132,11 @@ export function demoTables(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   const xmas = today.slice(5) <= "12-25" ? Number(today.slice(0, 4)) : Number(today.slice(0, 4)) + 1;
   const gift = (pid: string, title: string, by: string, extra: Partial<Tables["gifts"]> = {}): Tables["gifts"] =>
     ({ id: id("g"), person_id: pid, title, note: null, url: null, occasion: null, year: null, bought_at: null, bought_by: null, wish_id: null, created_by: by, ...extra });
-  const samWish = gift("g-sam", "Roman de science-fiction", sam);
+  const samWish = gift("g-sam", "Roman de science-fiction", sam, { url: "https://example.com/roman" });
   const gifts = [
     gift("g-noah", "Livre sur les dinosaures", alex, { occasion: "birthday", year: Number(d(4).slice(0, 4)), bought_at: at(-2, "15:00"), bought_by: alex }),
     gift("g-noah", "Puzzle 100 pièces", sam, { occasion: "birthday", year: Number(d(4).slice(0, 4)) }),
-    gift("g-noah", "Lampe de poche", alex),
+    gift("g-noah", "Lampe de poche", alex, { url: "https://example.com/lampe" }),
     samWish, gift("g-sam", "Écharpe en laine", alex, { occasion: "christmas", year: xmas, note: "gris clair", kind: "main" }),
     gift("g-sam", "Chaussettes de laine", alex, { occasion: "christmas", year: xmas, kind: "stocking" }),
     gift("g-sam", samWish.title, alex, { occasion: "christmas", year: xmas, wish_id: samWish.id, kind: "stocking" }),

@@ -587,6 +587,23 @@ describe("gifts", () => {
 });
 
 describe("gifts, back to ideas and ages", () => {
+  it("keeps an occasion listed for 30 days once past", async () => {
+    const at = async (day: string) => ok({ ...c, now: () => Date.parse(day + "T17:00:00Z") }, "cadeaux");
+    expect(await at("2027-01-24")).toContain("## Noël 2026 ·");
+    expect(await at("2027-01-24")).toContain("(il y a 30 jours)");
+    expect(await at("2027-01-25")).not.toContain("Noël 2026");
+    expect((await at("2026-12-25")).match(/## Noël 2026/g)).toHaveLength(1);
+  });
+
+  it("keeps a pasted address as a link, never in the name, there and back", async () => {
+    await ok(c, "cadeau_ajouter", { personne: "Mamie", titre: "Bol bleu https://example.com/bol", occasion: "noel" });
+    expect(await ok(c, "cadeau_modifier", { cadeau: "Bol bleu", occasion: "idee" })).toContain("Bol bleu · https://example.com/bol, en idée");
+    // A wish from before, with the address in its name: the hidden copy is clean
+    await c.db.exec(`insert into public.gifts (person_id, title, created_by, updated_via) select id, 'Vase https://example.com/vase', member_id, 'app' from public.gift_people where name = 'Sam'`);
+    expect(await ok(c, "cadeau_modifier", { cadeau: "Vase", occasion: "noel" })).toContain("repris : Vase, Noël");
+    expect(await ok(c, "cadeaux", { personne: "Sam" })).toContain("Vase (gros cadeau) · à acheter · répond à son souhait · https://example.com/vase");
+  });
+
   it("tells the age turned, and puts a present back among the ideas", async () => {
     await ok(c, "anniversaire_enregistrer", { nom: "Mamie Jo", annee: 1950 });
     const y = Number(addDays(today, 5).slice(0, 4));
