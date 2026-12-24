@@ -305,6 +305,8 @@ body.dragging * { cursor: grabbing !important; }
 .gift-line { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 .gift-line > .tap { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; }
 .gift-line > .gift-title { align-self: stretch; }
+.idea-row > .tap { gap: 10px; border-radius: 8px; overflow-wrap: anywhere; }
+.idea-chip { display: inline-flex; align-items: center; max-width: 100%; }
 /* Films and series: a poster beside each title (a frame of the same size when there is none) */
 .watch-row { text-align: left; align-items: flex-start !important; }
 .cover { flex: none; display: grid; place-items: center; border-radius: 6px; object-fit: cover; background: var(--group); color: var(--muted); }

@@ -1,15 +1,17 @@
 // Gifts: what is due soon, and who may see what.
 // The server hides a present from the person it is for (private.gift_visible); the app applies the same rule so that
 // a row never shows before the server has answered, and in the demo.
-import { nextDate } from "@shared/time.ts";
+import { splitGiftTitle } from "@shared/gift-link.ts";
+import { addDays, nextDate } from "@shared/time.ts";
 import { daysBetween } from "./domain";
 import { store } from "./store";
 import type { Birthday, Gift, GiftKind, GiftPerson, Occasion } from "./types";
 
 export const OCCASION_LABEL: Record<Occasion, string> = { birthday: "Anniversaire", christmas: "Noël" };
-export const AHEAD_DAYS = 60;
+export const AHEAD_DAYS = 60; // how far ahead the gifts screen looks
+export const KEEP_DAYS = 30; // and how long an occasion stays once past (a late present, a last tick; same as Claude's tool)
 // At Christmas: the big present under the tree, and the small ones for the stocking
-export const KIND_LABEL: Record<GiftKind, string> = { main: "Gros cadeau", stocking: "Bas de Noël" }; // how far ahead the gifts screen looks
+export const KIND_LABEL: Record<GiftKind, string> = { main: "Gros cadeau", stocking: "Bas de Noël" };
 
 export { nextDate };
 
@@ -57,14 +59,14 @@ const blank = (person: string, title: string, me: string | null): Partial<Gift> 
   ({ person_id: person, title, note: null, url: null, occasion: null, year: null, bought_at: null, bought_by: null, wish_id: null, created_by: me });
 
 export function addGift(person: GiftPerson, title: string, me: string | null, occasion: Occasion | null = null, year: number | null = null, kind: GiftKind | null = null) {
-  return store.put("gifts", { ...blank(person.id, title.trim(), me), occasion, year, kind });
+  return store.put("gifts", { ...blank(person.id, title, me), ...splitGiftTitle(title), occasion, year, kind });
 }
 
 // Keeps an idea for an occasion. Someone else's wish stays as they wrote it: the present is a hidden copy that points to it.
 export function planIdea(idea: Gift, person: GiftPerson, me: string | null, occasion: Occasion | null, year: number | null, bought = false, kind: GiftKind | null = idea.kind ?? null) {
   const when = { ...(bought ? { bought_at: new Date().toISOString(), bought_by: me } : {}), kind: occasion === "christmas" ? kind ?? "main" : null };
   if (isWish(idea, person) && person.member_id !== me) {
-    return store.put("gifts", { ...blank(person.id, idea.title, me), note: idea.note, url: idea.url, occasion, year, wish_id: idea.id, ...when });
+    return store.put("gifts", { ...blank(person.id, idea.title, me), ...splitGiftTitle(idea.title, idea.url), note: idea.note, occasion, year, wish_id: idea.id, ...when });
   }
   return store.put("gifts", { ...idea, occasion, year, ...when });
 }
@@ -82,6 +84,11 @@ export function backToIdeas(g: Gift) {
   return store.put("gifts", { ...g, occasion: null, year: null, kind: null, bought_at: null, bought_by: null });
 }
 
+// Birthdays and Christmas of the past days, latest first: what falls due seen from then, and is over today
+export function justPast(people: GiftPerson[], birthdays: Map<string, Birthday>, today: string, days = KEEP_DAYS): Due[] {
+  return dueSoon(people, birthdays, addDays(today, -days), days - 1).map((d) => ({ ...d, in: d.in - days })).reverse();
+}
+
 // The age a person turns on their birthday of that year, when the birth year is known
 export function ageAt(p: GiftPerson, birthdays: Map<string, Birthday>, year: number): number | null {
   const b = p.birthday_id ? birthdays.get(p.birthday_id) : undefined;
@@ -90,7 +97,8 @@ export function ageAt(p: GiftPerson, birthdays: Map<string, Birthday>, year: num
 export const ageLabel = (n: number | null) => (n ? `${n} an${n > 1 ? "s" : ""}` : "");
 
 export const dueLabel = (d: Due, name?: string) => (d.occasion === "christmas" ? "Noël" : `Anniversaire de ${name ?? d.people[0]?.name}`);
-export const yearOptions = (today: string) => { const y = Number(today.slice(0, 4)); return [y, y + 1]; };
+// The present's own year stays on offer: in January, last Christmas is still on the screen
+export const yearOptions = (today: string, own: number | null = null) => { const y = Number(today.slice(0, 4)); return [...new Set([own ?? y, y, y + 1])].sort(); };
 export const birthdayIn = (p: GiftPerson, birthdays: Map<string, Birthday>, today: string) => {
   const b = p.birthday_id ? birthdays.get(p.birthday_id) : undefined;
   return b ? nextDate(today, b.month, b.day) : null;

@@ -112,5 +112,5 @@ export const dayTitle = (day: string, today: string) => {
   const d = daysBetween(today, day);
   return d === 0 ? "Aujourd'hui" : d === 1 ? "Demain" : d === -1 ? "Hier" : cap(fmtDay(day, { weekday: "long", month: "long" }));
 };
-export const inDays = (n: number) => (n === 0 ? "aujourd'hui" : n === 1 ? "demain" : `dans ${n} jours`);
+export const inDays = (n: number) => (n === 0 ? "aujourd'hui" : n === 1 ? "demain" : n === -1 ? "hier" : n < 0 ? `il y a ${-n} jours` : `dans ${n} jours`);
 export const plural = (n: number, one: string, many = one + "s") => `${n} ${n > 1 ? many : one}`;

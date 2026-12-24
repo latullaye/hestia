@@ -1,11 +1,13 @@
-// Gifts: the birthdays and Christmas of the coming two months, what is planned and bought for each person, and their ideas.
+// Gifts: the birthdays and Christmas of the coming two months (and of the past month), what is planned and
+// bought for each person, and their ideas.
 // What is planned for someone who uses Hestia is hidden from them; what they write for themselves is a wish the others see.
 import { ChevronRight, ExternalLink, Lightbulb, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { giftHref, splitGiftTitle } from "@shared/gift-link.ts";
 import { Glyph } from "../components/icons";
 import { CheckBox, Empty, Field, Segmented, Sheet, SyncPill, toast } from "../components/ui";
 import { cap, fmtDay, inDays, plural } from "../lib/domain";
-import { AHEAD_DAYS, KIND_LABEL, OCCASION_LABEL, type Due, addGift, ageAt, ageLabel, backToIdeas, birthdayIn, dueSoon, giftView, isWish, planIdea, toggleBought, yearOptions } from "../lib/gifts";
+import { AHEAD_DAYS, KEEP_DAYS, KIND_LABEL, OCCASION_LABEL, type Due, addGift, ageAt, ageLabel, backToIdeas, birthdayIn, dueSoon, giftView, isWish, justPast, planIdea, toggleBought, yearOptions } from "../lib/gifts";
 import { useHousehold, useMembers, useTable, useToday } from "../lib/hooks";
 import { useSession } from "../lib/session";
 import { store } from "../lib/store";
@@ -21,10 +23,23 @@ export function Gifts() {
   const gifts = useTable("gifts"), birthdays = useTable("birthdays");
   const bdays = useMemo(() => new Map(birthdays.map((b) => [b.id, b])), [birthdays]);
   const view = giftView(gifts, people, me?.id ?? null);
-  const due = dueSoon(people, bdays, today);
+  const due = dueSoon(people, bdays, today), past = justPast(people, bdays, today);
   const [person, setPerson] = useState<GiftPerson | "new" | null>(null);
   const [gift, setGift] = useState<Gift | null>(null);
   const byId = new Map(people.map((p) => [p.id, p]));
+
+  const card = (d: Due) => (
+    <div key={d.key} className="card flush list">
+      <div className="head row" style={{ gap: 8 }}>
+        <Glyph name={d.occasion === "christmas" ? "tree-pine" : "cake"} />
+        <b className="grow">{d.occasion === "christmas" ? "Noël" : `Anniversaire de ${d.people[0].name}`}
+          {d.occasion === "birthday" && ageAt(d.people[0], bdays, d.year) && <span className="muted" style={{ fontWeight: 400 }}> · {ageLabel(ageAt(d.people[0], bdays, d.year))}</span>}</b>
+        <span className="small muted">{cap(fmtDay(d.date, { weekday: "short", month: "short" }))}</span>
+        <span className={`tag ${d.in >= 0 && d.in <= 14 ? "warn" : ""}`}>{inDays(d.in)}</span>
+      </div>
+      {d.people.map((p) => <OccasionBlock key={p.id} due={d} person={p} view={view} me={me?.id ?? null} many={d.people.length > 1} onOpen={setGift} />)}
+    </div>
+  );
 
   return (
     <div className="page">
@@ -33,19 +48,14 @@ export function Gifts() {
       {me && <MyWishes me={me.id} name={me.name} people={people} view={view} onOpen={setGift} />}
 
       <div className="section-title"><h2>Dans les {AHEAD_DAYS / 30} prochains mois</h2></div>
-      {due.map((d) => (
-        <div key={d.key} className="card flush list">
-          <div className="head row" style={{ gap: 8 }}>
-            <Glyph name={d.occasion === "christmas" ? "tree-pine" : "cake"} />
-            <b className="grow">{d.occasion === "christmas" ? "Noël" : `Anniversaire de ${d.people[0].name}`}
-              {d.occasion === "birthday" && ageAt(d.people[0], bdays, d.year) && <span className="muted" style={{ fontWeight: 400 }}> · {ageLabel(ageAt(d.people[0], bdays, d.year))}</span>}</b>
-            <span className="small muted">{cap(fmtDay(d.date, { weekday: "short", month: "short" }))}</span>
-            <span className={`tag ${d.in <= 14 ? "warn" : ""}`}>{inDays(d.in)}</span>
-          </div>
-          {d.people.map((p) => <OccasionBlock key={p.id} due={d} person={p} view={view} me={me?.id ?? null} many={d.people.length > 1} onOpen={setGift} />)}
-        </div>
-      ))}
+      {due.map(card)}
       {!due.length && <Empty>Aucun anniversaire ni Noël à préparer dans les {AHEAD_DAYS} prochains jours.</Empty>}
+
+      {past.length > 0 && <>
+        <div className="section-title"><h2>Juste passés</h2></div>
+        {past.map(card)}
+        <p className="tiny muted">Une occasion reste ici {KEEP_DAYS} jours après sa date. Ensuite, ses cadeaux se retrouvent dans la fiche de chaque personne.</p>
+      </>}
 
       <div className="section-title"><h2 className="grow">Personnes</h2><button className="btn small" onClick={() => setPerson("new")}><Plus />Personne</button></div>
       <div className="card flush list">
@@ -82,7 +92,7 @@ function OccasionBlock({ due, person, view, me, many, onOpen }: { due: Due; pers
       {many && (
         <div className="row" style={{ gap: 8 }}>
           <b className="grow">{person.name}</b>
-          {!mine && <span className={`tag ${!planned.length ? "warn" : bought === planned.length ? "accent" : ""}`}>{!planned.length ? "Rien de prévu" : bought === planned.length ? "Prêt" : `${bought} sur ${planned.length} acheté${bought > 1 ? "s" : ""}`}</span>}
+          {!mine && <span className={`tag ${!planned.length ? (due.in < 0 ? "" : "warn") : bought === planned.length ? "accent" : ""}`}>{!planned.length ? "Rien de prévu" : bought === planned.length ? "Prêt" : `${bought} sur ${planned.length} acheté${bought > 1 ? "s" : ""}`}</span>}
         </div>
       )}
       {mine ? (
@@ -96,7 +106,7 @@ function OccasionBlock({ due, person, view, me, many, onOpen }: { due: Due; pers
         </div>
       )) : <>
         {planned.map((g) => <GiftLine key={g.id} gift={g} person={person} me={me} onOpen={onOpen} />)}
-        {!many && !planned.length && <p className="small" style={{ color: "var(--warn)" }}>Rien de prévu pour l'instant.</p>}
+        {!many && !planned.length && due.in >= 0 && <p className="small" style={{ color: "var(--warn)" }}>Rien de prévu pour l'instant.</p>}
         {ideas.length > 0 && <IdeaChips ideas={ideas} person={person} me={me} due={due} kind={null} />}
         <AddLine placeholder={`Un cadeau pour ${person.name}`} onAdd={(t) => addGift(person, t, me, due.occasion, due.year)} />
       </>}
@@ -109,7 +119,23 @@ function GiftLine({ gift: g, person, me, onOpen }: { gift: Gift; person: GiftPer
     <div className="gift-line">
       <button className="tap" onClick={() => toggleBought(g, person, me)} aria-label={g.bought_at ? "Pas encore acheté" : "Acheté"}><CheckBox on={!!g.bought_at} round /></button>
       <button className="grow gift-title" onClick={() => onOpen(g)}><span className={g.bought_at ? "strike" : ""}>{g.title}</span>{g.note && <span className="small muted"> · {g.note}</span>}</button>
-      {g.url && <a className="icon-btn plain" href={g.url} target="_blank" rel="noreferrer" aria-label="Ouvrir le lien"><ExternalLink /></a>}
+      <GiftLink gift={g} />
+    </div>
+  );
+}
+
+// Opens the gift's page, beside the row or the chip (never inside: a link in a button cannot be opened)
+function GiftLink({ gift }: { gift: Gift }) {
+  const href = giftHref(gift.url);
+  return href ? <a className="icon-btn plain" href={href} target="_blank" rel="noreferrer" aria-label={`Ouvrir le lien : ${gift.title}`}><ExternalLink /></a> : null;
+}
+
+// An idea or a wish in a list: the row opens its sheet, the icon opens its link
+function IdeaRow({ gift: g, wish, onOpen }: { gift: Gift; wish?: boolean; onOpen: (g: Gift) => void }) {
+  return (
+    <div className="idea-row">
+      <button className="tap row grow gift-title" onClick={() => onOpen(g)}><span className="grow">{g.title}{g.note && <span className="small muted"> · {g.note}</span>}{wish ? <span className="tag" style={{ marginLeft: 6 }}>envie</span> : null}</span><ChevronRight size={18} className="muted" /></button>
+      <GiftLink gift={g} />
     </div>
   );
 }
@@ -117,8 +143,8 @@ function GiftLine({ gift: g, person, me, onOpen }: { gift: Gift; person: GiftPer
 function IdeaChips({ ideas, person, me, due, kind }: { ideas: Gift[]; person: GiftPerson; me: string | null; due: Due; kind: GiftKind | null }) {
   return (
     <div className="chips">{ideas.map((g) => (
-      <button key={g.id} className="chip small" onClick={() => { planIdea(g, person, me, due.occasion, due.year, false, kind); toast(`${g.title} : prévu`); }}>
-        <Plus size={14} />{g.title}{isWish(g, person) ? <span className="muted"> · envie</span> : null}</button>
+      <span key={g.id} className="idea-chip"><button className="chip small" onClick={() => { planIdea(g, person, me, due.occasion, due.year, false, kind); toast(`${g.title} : prévu`); }}>
+        <Plus size={14} />{g.title}{isWish(g, person) ? <span className="muted"> · envie</span> : null}</button><GiftLink gift={g} /></span>
     ))}</div>
   );
 }
@@ -137,7 +163,7 @@ function MyWishes({ me, name, people, view, onOpen }: { me: string; name: string
     <div className="card col" style={{ gap: 8 }}>
       {mine ? <>
         {wishes.length > 0 && <div className="list">{wishes.map((g) => (
-          <button key={g.id} onClick={() => onOpen(g)}><span className="grow">{g.title}{g.note && <span className="small muted"> · {g.note}</span>}</span>{g.url && <ExternalLink size={16} className="muted" />}<ChevronRight size={18} className="muted" /></button>
+          <IdeaRow key={g.id} gift={g} onOpen={onOpen} />
         ))}</div>}
         <AddLine placeholder="Ce qui me ferait plaisir" onAdd={(t) => addGift(mine, t, me)} />
         <p className="tiny muted">Pour Noël, ton anniversaire ou n'importe quand. Les autres voient tes envies ; ce qu'ils en font, et ce qu'ils te préparent, te reste caché. Toucher une envie pour ajouter une précision ou un lien.</p>
@@ -197,7 +223,7 @@ function PersonSheet({ person, view, me, onGift, onClose }: { person: GiftPerson
       {person && <>
         <span className="label">{mine ? "Tes envies (les autres les voient)" : "Idées"}</span>
         {ideas.length > 0 && <div className="card flush list">{ideas.map((g) => (
-          <button key={g.id} onClick={() => onGift(g)}><span className="grow">{g.title}{g.note && <span className="small muted"> · {g.note}</span>}{isWish(g, person) && !mine ? <span className="tag" style={{ marginLeft: 6 }}>envie</span> : null}</span><ChevronRight size={18} className="muted" /></button>
+          <IdeaRow key={g.id} gift={g} wish={isWish(g, person) && !mine} onOpen={onGift} />
         ))}</div>}
         <AddLine placeholder={mine ? "Une envie" : "Une idée de cadeau"} onAdd={(t) => addGift(person, t, me)} />
         {history.length > 0 && <>
@@ -216,7 +242,7 @@ function PersonSheet({ person, view, me, onGift, onClose }: { person: GiftPerson
 }
 
 function GiftSheet({ gift, person, me, today, onClose }: { gift: Gift; person: GiftPerson; me: string | null; today: string; onClose: () => void }) {
-  const years = yearOptions(today);
+  const years = yearOptions(today, gift.year);
   const options: { value: string; label: string }[] = [{ value: "", label: "Idée, sans date" },
     ...years.flatMap((y) => (["birthday", "christmas"] as Occasion[]).map((o) => ({ value: `${o}:${y}`, label: `${OCCASION_LABEL[o]} ${y}` })))];
   const [f, setF] = useState({ title: gift.title, note: gift.note ?? "", url: gift.url ?? "", when: gift.occasion ? `${gift.occasion}:${gift.year}` : "", kind: (gift.kind ?? "main") as GiftKind });
@@ -232,9 +258,10 @@ function GiftSheet({ gift, person, me, today, onClose }: { gift: Gift; person: G
     // Back to an idea: no longer "bought" either, or it would vanish from the ideas. Already without a date (bought through
     // Claude, say), it is only edited: what is known of it stays.
     const bought = occasion || !gift.occasion ? {} : { bought_at: null, bought_by: null };
-    store.put("gifts", { ...gift, title: f.title.trim(), note: f.note.trim() || null, url: f.url.trim() || null, occasion, year, kind, ...bought });
+    store.put("gifts", { ...gift, ...splitGiftTitle(f.title, f.url), note: f.note.trim() || null, occasion, year, kind, ...bought });
     onClose();
   };
+  const href = giftHref(f.url);
   const toIdea = () => { backToIdeas(gift); toast(gift.wish_id ? `${gift.title} : de nouveau une envie de ${person.name}` : `${gift.title} : remis dans les idées`); onClose(); };
   return (
     <Sheet title={gift.title} onClose={onClose} footer={<>
@@ -244,6 +271,7 @@ function GiftSheet({ gift, person, me, today, onClose }: { gift: Gift; person: G
       <Field label="Cadeau"><input className="input" value={f.title} disabled={theirWish} onChange={(e) => set({ title: e.target.value })} /></Field>
       <Field label="Précision"><input className="input" value={f.note} disabled={theirWish} onChange={(e) => set({ note: e.target.value })} placeholder="Taille, couleur, magasin…" /></Field>
       <Field label="Lien"><input className="input" value={f.url} disabled={theirWish} onChange={(e) => set({ url: e.target.value })} inputMode="url" placeholder="https://…" /></Field>
+      {href && <a className="btn" href={href} target="_blank" rel="noreferrer"><ExternalLink />Ouvrir le lien</a>}
       {!(person.member_id === me) && (
         <Field label="Pour quand">
           <select className="input" value={f.when} onChange={(e) => set({ when: e.target.value })}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
