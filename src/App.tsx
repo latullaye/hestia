@@ -22,6 +22,7 @@ import { Kiosk } from "./pages/Kiosk";
 import { Leaving } from "./pages/Leaving";
 import { Trip } from "./pages/Trip";
 import { Trips } from "./pages/Trips";
+import { Places } from "./pages/Places";
 import { Risks } from "./pages/Risks";
 import { Poster } from "./pages/Poster";
 import { TripSharer } from "./components/TripSharer";
@@ -93,6 +94,8 @@ function Routed() {
         <Route path="/leaving" element={<Leaving />} />
         <Route path="/trip/:id" element={<Trip />} />
         <Route path="/trajets" element={<Trips />} />
+        <Route path="/lieux" element={<Places />} />
+        <Route path="/lieux/:id" element={<Places />} />
         <Route path="/risques" element={<Risks />} />
         <Route path="/risques/:tab" element={<Risks />} />
         <Route path="/immeuble/*" element={<Building />} />

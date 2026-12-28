@@ -68,6 +68,9 @@ L'adresse donne accès aux données de la famille : la traiter comme un mot de p
 | `films` | Les films et séries : à voir, en cours, vus ou abandonnés ; filtres Netflix, Crave, à télécharger, prêt ce soir. Avec où les voir, la saison suivante d'une série, qui l'a proposé. |
 | `film_ajouter` | Ajoute un film ou une série (cherché dans TMDB, ou sans fiche) ; demande de choisir quand plusieurs titres se ressemblent. |
 | `film_modifier` | Statut (vu, en cours, abandonné, à voir), téléchargé, saison vue (avec les précédentes), saison pas encore sortie à voir (`saison_a_voir`), note, retirer. Un film vu donne son lien Letterboxd. |
+| `carnet` | Le carnet d'un lieu de séjour : prochain départ, notes à retrouver, dernier inventaire, ce qu'il faut apporter. |
+| `carnet_note_ajouter`, `carnet_note_modifier` | Noter pour le prochain départ, de n'importe où (« la prochaine fois qu'on y va, apporter… ») ; changer, cocher ou retirer une note. |
+| `carnet_inventaire` | Enregistre ce qui est gardé là-bas (quantité, presque fini, plus rien), plusieurs articles à la fois ; `termine` coche la tâche du départ, dès l'avant-veille. |
 | `trajets` | Les trajets « Je rentre » d'une personne : prévenu, parti, annoncé, arrivé, durée et écart ; médianes de la période et par mois. |
 | `risques` | Les risques de la famille et leurs scores (vue brut, actuel ou cible, ajustée ou non, par famille), avec en tête la même vue en dollars (perte attendue, VaR 95, CVaR 95 ; pour une famille, ses risques seuls) ; une condition ou un coût prévu est marqué `[condition]` ou `[coût prévu]`. Adultes seulement ([RISKS.md](RISKS.md)). |
 | `risques_dollars` | Les risques en dollars sur 5 ans pour une vue (`vue`, `correlation`) : perte attendue (et par an), VaR 95, CVaR 95, probabilité de perdre plus que le seuil (100 k$ par défaut), les 8 plus fortes parts de la CVaR, Brut → Actuel → Cible. |
@@ -103,7 +106,7 @@ moi qui cuisine », « Tous les premiers samedis du mois, on change les draps, �
 
 ## L'interphone
 
-- Fonction `intercom` : reçoit `{ text, acting_member_id?, history? }` avec le jeton de l'utilisateur ; rend `{ reply, changed, tools }`.
+- Fonction `intercom` : reçoit `{ text, acting_member_id?, history?, inventory_place_id? }` (le lieu dont on dicte l'inventaire) avec le jeton de l'utilisateur ; rend `{ reply, changed, tools }`.
 - Modèle : `claude-opus-5-5` (secret `HESTIA_MODEL` pour en changer), effort `low` pour la vitesse, jusqu'à 8 tours
   d'outils, repli automatique si le modèle décline (`fallbacks: "default"`). Le prompt système et les outils sont mis en cache.
 - La voix devient du texte sur l'appareil (API de reconnaissance vocale du navigateur, `fr-CA`) : Chrome sur Android et

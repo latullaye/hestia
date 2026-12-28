@@ -159,9 +159,15 @@ export function demoTables(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   // Sam on the way, a little over 2 km from home (a park in the demo city, not a real address)
   const arrival_locations: Tables["arrival_locations"][] = [{ id: "a-1", lat: 45.5105, lng: -73.5570, accuracy: 12, located_at: new Date(Date.now() - 40_000).toISOString(), via: "app" }];
   const stays: Tables["stays"][] = [
-    { id: "s-1", kind: "visit", status: "confirmed", place: "Chez Mamie Jo", start_date: d(5), end_date: d(7), member_ids: [], transport: "car", carshare: true, carshare_booked: false, note: "fête de Noah" },
+    { id: "s-1", kind: "visit", status: "confirmed", place: "Chez Mamie Jo", start_date: d(5), end_date: d(7), member_ids: [], transport: "car", carshare: true, carshare_booked: false, note: "fête de Noah", place_id: "pl-1" },
     { id: "s-2", kind: "vacation", status: "planned", place: "Portugal", start_date: d(40), end_date: d(52), member_ids: [], transport: "plane", carshare: false, carshare_booked: false, note: null },
   ];
+  // The notebook of a place they go back to: notes for the next time, and what the last inventory said
+  const places: Tables["places"][] = [{ id: "pl-1", name: "Chez Mamie Jo" }];
+  const place_notes: Tables["place_notes"][] = ([["Apporter une veilleuse pour la chambre", alex], ["Rendre le plat à gratin", sam]] as const)
+    .map(([body, by], n) => ({ id: `pn-${n}`, place_id: "pl-1", body, done_at: null, done_by: null, created_by: by, created_at: at(-20 + n, "19:00") }));
+  const place_items: Tables["place_items"][] = ([["Lingettes", "ok", 3, "paquets"], ["Couches", "low", 6, "taille 2"], ["Crème hydratante", "none", null, null], ["Pyjama d'Alex", "ok", null, null], ["Pyjama de Sam", "ok", null, null]] as const)
+    .map(([name, state, quantity, note], n) => ({ id: `pi-${n}`, place_id: "pl-1", name, state, quantity, note, checked_at: at(-20, "15:00"), checked_by: sam, sort_order: n }));
   // A fictional family register of risks, for "Risques" (adults only); the method is in docs/RISKS.md
   const fam = (key: string, title: string, short: string, n: number) => ({ id: `rf-${key}`, key, title, short_title: short, color_light: null, color_dark: null, sort_order: n, archived: false });
   const risk_families: Tables["risk_families"][] = [fam("fin", "Financier", "Financier", 1), fam("imm", "Immobilier", "Immobilier", 2), fam("emp", "Revenus et carrière", "Revenus", 3),
@@ -237,7 +243,7 @@ export function demoTables(): Partial<{ [T in keyof Tables]: Tables[T][] }> {
   const watch_seasons = [season(2, 1, "2022-03-04", { seen_at: at(-20, "22:00") }), season(2, 2, "2023-03-10"), season(2, 3, addDays(today, 90)),
     season(5, 1, "2021-09-01", { downloaded_at: at(-3, "10:00") }), season(5, 2, "2022-09-01"),
     season(9, 1, "2023-10-02", { seen_at: at(-60, "21:00") }), season(9, 2, "2024-10-07", { seen_at: at(-40, "21:00") }), season(9, 3, addDays(today, 40), { wanted_at: at(-2, "20:00") })];
-  return { arrivals, arrival_locations, stays, members, settings, events, event_comments, birthdays, countdowns, dishes, meal_plan, shopping_lists: lists, shopping_sections: sections, shopping_items, chores, chore_occurrences, notifications, gift_people, gifts,
+  return { arrivals, arrival_locations, stays, places, place_notes, place_items, members, settings, events, event_comments, birthdays, countdowns, dishes, meal_plan, shopping_lists: lists, shopping_sections: sections, shopping_items, chores, chore_occurrences, notifications, gift_people, gifts,
     risk_families, risk_subcategories, risks, risk_mitigations, risk_mitigation_effects, risk_links, risk_scenarios, risk_scenario_members, risk_reviews, preparedness_items, watch_items, watch_seasons, ...demoBooks() };
 }
 

@@ -76,6 +76,7 @@ supabase/
     ledger.ts             l'immeuble : règles d'une écriture (comme private.v_journal_entry), répartition au cent, rapports
     risks.ts, tools-risks.ts  le moteur des risques de la famille et ses outils (adultes seulement, docs/RISKS.md)
     risk-var.ts           les risques en dollars (perte attendue, VaR, CVaR) : app (Web Worker) et outils
+    notebook.ts, notebook-reminders.ts, tools-places.ts  les carnets de séjour : notes, inventaire, rappels, outils
     tools-gifts.ts        les cadeaux (adultes seulement ; la surprise gardée comme private.gift_visible)
     gift-link.ts          le lien d'un cadeau : sorti du nom où il est collé, http(s) seulement
     gcal*.ts, calendar-codec.ts  le miroir Google Agenda

@@ -3,6 +3,7 @@
 //   POST { task: "push", notification_id }        from the database, for each new row of public.notifications
 //   POST { task: "reminders" }                    from pg_cron every 15 minutes: morning summary, evening reminder,
 //                                                 "in one hour" before an event (times in settings.reminders);
+//                                                 the notebooks of places (inventory on leaving, notes before going);
 //                                                 also sends the pushes held during someone's quiet hours
 //   POST { task: "action", token, action }        from a notification's buttons, without opening the app (see ACTIONS)
 //   POST { task: "test" }                         from the app (signed in): a test notification on one's own devices
@@ -11,6 +12,7 @@ import { isInternal, json, memberFromToken, preflight, rememberFunctionsUrl } fr
 import { type PushPayload, sendPush, vapid } from "../_shared/push.ts";
 import { drawPosterNow } from "../_shared/github.ts";
 import { RISK_NOTICES, quarterlyReviewDay } from "../_shared/risks.ts";
+import { notebookNotices } from "../_shared/notebook-reminders.ts";
 import { type Shown, act, buttons } from "../_shared/notify-actions.ts";
 import { type NotifyPrefs, decide, eventLead } from "../_shared/notify-prefs.ts";
 import { db, env } from "../_shared/runtime.ts";
@@ -52,7 +54,7 @@ async function reminders() {
   const prefs = new Map((await db.all(`select id, notify_prefs from public.members`)).map((r) => [r.id, r.notify_prefs as NotifyPrefs]));
   const mine = (m: Member, ids: string[]) => !ids.length || ids.includes(m.id);
   const at = (hm: string | undefined, fallback: string) => { const d = minutes(local.time) - minutes(/^\d\d:\d\d$/.test(hm || "") ? hm! : fallback); return d >= 0 && d < 15; };
-  const report = { digest: 0, evening: 0, events: 0, held: 0, risks: 0, trips: 0 };
+  const report = { digest: 0, evening: 0, events: 0, held: 0, risks: 0, trips: 0, notebooks: 0 };
 
   // Pushes held during quiet hours (or lost on the way): sent now if their time has come. Not older than 12 hours, not
   // already read in the app.
@@ -61,7 +63,7 @@ async function reminders() {
     and (send_after is null or send_after <= now()) order by created_at`);
   for (const h of held) if ((await push(h.id)).sent) report.held++;
 
-  const chores = await db.all(`select id, title, assignee_ids, time_of_day from public.chore_occurrences
+  const chores = await db.all(`select id, title, assignee_ids, time_of_day, inventory_stay_id from public.chore_occurrences
     where deleted_at is null and status = 'todo' and due_date <= $1::date and (due_until is null or due_until >= $1::date)`, [today]);
 
   if (at(cfg.morning, "07:30")) {
@@ -75,12 +77,18 @@ async function reminders() {
       const lines: string[] = [];
       const ev = events.filter((e) => mine(m, [...e.participant_ids, ...e.caregiver_ids]));
       if (ev.length) lines.push(`Agenda : ${ev.map((e) => `${e.all_day ? "" : fmtTime(Date.parse(e.starts_at), tz) + " "}${e.title}`).join(", ")}`);
-      const ch = chores.filter((c) => mine(m, c.assignee_ids));
+      const ch = chores.filter((c) => mine(m, c.assignee_ids) && !c.inventory_stay_id); // (the inventory has its own reminder, below)
       if (ch.length) lines.push(`Tâches : ${ch.map((c) => c.title).join(", ")}`);
       if (bdays.length) lines.push(`Anniversaire : ${bdays.map((b) => b.name).join(", ")}`);
       const waiting = pending.filter((e) => e.approver_ids.includes(m.id));
       if (waiting.length) lines.push(`À approuver : ${waiting.map((e) => e.title).join(", ")}`);
       if (lines.length && await once(db, `digest:${today}:${m.id}`)) { await notify(db, m.id, "digest", "Aujourd'hui", lines.join("\n"), "#/"); report.digest++; }
+    }
+  }
+  // The notebooks of the places we go back to: the inventory on the day we leave; notes and inventory before the next time
+  if (at(cfg.morning, "07:30")) {
+    for (const n of await notebookNotices(db, today, tz, members)) {
+      if (await once(db, n.key)) { await notify(db, n.member_id, "notebook", n.title, n.body, n.url, n.data); report.notebooks++; }
     }
   }
   // A trip home still open 20 minutes after its time: ask the one coming home (once), so that the trip has its arrival

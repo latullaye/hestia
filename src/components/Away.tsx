@@ -1,8 +1,9 @@
 // Being on the way home, and being away from home: the banners several screens show, and the sheet of a stay.
-import { Car, ChevronRight, Trash2 } from "lucide-react";
+import { Car, ChevronRight, NotebookPen, Trash2 } from "lucide-react";
+import { toBring } from "@shared/notebook.ts";
 import { partsIn } from "@shared/time.ts";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { STAY_ICON, TRANSPORT_LABEL, addDays, carshareMissing, fmtDay, stayLabel, stayTitle } from "../lib/domain";
 import { type Members, useMembers, useNow, useTable } from "../lib/hooks";
 import { useSession } from "../lib/session";
@@ -65,9 +66,29 @@ export function StayBanner({ today, onOpen }: { today: string; onOpen: (s: Stay)
   ))}</>;
 }
 
+// What the notebook of a stay's place holds, in a line; opens it
+export function NotebookLink({ placeId, onOpen }: { placeId: string; onOpen?: () => void }) {
+  const place = useTable("places").find((p) => p.id === placeId);
+  const notes = useTable("place_notes").filter((n) => n.place_id === placeId && !n.done_at).length;
+  const bring = useTable("place_items").filter((i) => i.place_id === placeId && toBring(i));
+  if (!place) return null;
+  return (
+    <Link to={`/lieux/${placeId}`} className="card row" style={{ textDecoration: "none", color: "inherit" }} onClick={onOpen}>
+      <span className="grow"><b>Carnet · {place.name}</b>
+        <div className="small muted">{[notes ? `${notes} note${notes > 1 ? "s" : ""}` : "", bring.length ? `à apporter : ${bring.map((i) => i.name).join(", ")}` : ""].filter(Boolean).join(" · ") || "Notes pour la prochaine fois, inventaire"}</div></span>
+      <ChevronRight size={18} className="muted" />
+    </Link>
+  );
+}
+// On the home screen: the notebook of the place we are at, or leave for within a week (once per place)
+export function NotebookBanner({ today }: { today: string }) {
+  const stays = useTable("stays").filter((s) => !s.deleted_at && s.place_id && s.end_date >= today && s.start_date <= addDays(today, 7));
+  return <>{[...new Set(stays.map((s) => s.place_id!))].map((id) => <NotebookLink key={id} placeId={id} />)}</>;
+}
+
 // A stay away from home: where, when, who, how one goes there
 export function StaySheet({ stay, day, onClose }: { stay?: Stay; day?: string; onClose: () => void }) {
-  const members = useMembers(), all = useTable("stays");
+  const members = useMembers(), all = useTable("stays"), navigate = useNavigate();
   const places = [...new Set(all.filter((s) => s.kind === "visit").sort((a, b) => b.start_date.localeCompare(a.start_date)).map((s) => s.place))].slice(0, 6);
   const start = stay?.start_date ?? day ?? new Date().toISOString().slice(0, 10);
   const [f, setF] = useState({
@@ -88,6 +109,8 @@ export function StaySheet({ stay, day, onClose }: { stay?: Stay; day?: string; o
       {stay && <button className="btn danger" onClick={() => { store.remove("stays", stay.id); onClose(); }}><Trash2 />Annuler</button>}
       {stay?.status === "planned" && <button className="btn" onClick={() => save(true)}>Confirmer</button>}
       <button className="btn primary" onClick={() => save()}>Enregistrer</button></>}>
+      {stay && (stay.place_id ? <NotebookLink placeId={stay.place_id} onOpen={onClose} />
+        : <button className="btn" onClick={() => { const p = store.put("places", { name: stay.place }); onClose(); navigate(`/lieux/${p.id}`); }}><NotebookPen />Ouvrir un carnet pour ce lieu</button>)}
       <Segmented value={f.kind} onChange={(kind) => set({ kind })} options={[{ value: "visit", label: "Séjour" }, { value: "vacation", label: "Vacances" }]} />
       <Field label={f.kind === "vacation" ? "Destination" : "Où"}>
         <input className="input" value={f.place} onChange={(e) => set({ place: e.target.value })} placeholder={f.kind === "vacation" ? "France, Mexique…" : "Chez qui, quelle ville"} />

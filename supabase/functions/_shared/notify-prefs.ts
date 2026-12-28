@@ -22,6 +22,7 @@ export const NOTIFY_TOPICS: Topic[] = [
   { id: "chores_evening", group: "Tâches", label: "Tâches du soir", hint: "Ce qui reste à faire en fin de journée." },
   { id: "arrival", group: "Maison", label: "Quelqu'un rentre", hint: "L'heure d'arrivée, et ses changements." },
   { id: "stay", group: "Maison", label: "Séjours et vacances", hint: "Un départ prévu, confirmé ou annulé." },
+  { id: "notebook", group: "Maison", label: "Carnets de séjour", hint: "Notes et inventaire une semaine avant, la veille et le jour même ; l'inventaire à faire le jour du retour." },
   { id: "new_episode", group: "Films et séries", label: "Nouvel épisode", hint: "D'une série qu'on a marquée à voir." },
 ];
 

@@ -3,7 +3,7 @@ import { Bell, ChevronRight, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toggleOccurrence } from "../components/ChoreSheets";
-import { ArrivalBanners, StayBanner, StaySheet } from "../components/Away";
+import { ArrivalBanners, NotebookBanner, StayBanner, StaySheet } from "../components/Away";
 import { EventSheet } from "../components/EventSheet";
 import { MealSheet } from "../components/MealSheet";
 import { Glyph } from "../components/icons";
@@ -110,6 +110,7 @@ export function Today() {
 
       <ArrivalBanners tz={tz} />
       <StayBanner today={today} onOpen={setStay} />
+      <NotebookBanner today={today} />
       {toApprove.map((e) => (
         <button key={e.id} className="card warn row" onClick={() => setEventId(e.id)}>
           <span className="grow"><b><Glyph name="hourglass" />{members.name(e.created_by)} demande ton accord</b><div>{e.title} · {fmtDay(eventDays(e, tz).first)}</div></span><ChevronRight />
