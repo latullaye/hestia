@@ -1272,7 +1272,8 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2
 insert into public.stays (id, place, start_date, end_date) values
   ('70000000-0000-0000-0000-000000000011', 'à  Lac-Rond', private.today() - 1, private.today() + 3),
   ('70000000-0000-0000-0000-000000000012', 'Ailleurs', private.today() + 20, private.today() + 21),
-  ('70000000-0000-0000-0000-000000000013', 'Lac-Rond', private.today() - 30, private.today() - 28);
+  ('70000000-0000-0000-0000-000000000013', 'Lac-Rond', private.today() - 30, private.today() - 28),
+  ('70000000-0000-0000-0000-000000000014', 'Le Chalet', private.today() - 4, private.today() - 1);
 do $$ begin
   assert (select count(*) from public.chore_occurrences where inventory_stay_id is not null) = 0, 'no notebook, no inventory';
 end $$;
@@ -1286,6 +1287,12 @@ begin
   assert o.due_date = private.today() + 3 and o.due_until = private.today() + 4, 'due the day they leave, a day more from memory';
   assert cardinality(o.assignee_ids) = 2, 'both adults, not the child';
   assert not exists (select 1 from public.notifications where data ->> 'occurrence_id' = o.id::text), 'nobody gave this task: no "Nouvelle tâche"';
+end $$;
+-- Opened the day after leaving: the inventory can still be made, so it has its task
+insert into public.places (id, name) values ('80000000-0000-0000-0000-000000000004', 'Le Chalet');
+do $$ begin
+  assert (select due_until = private.today() and status = 'todo' and deleted_at is null from public.chore_occurrences
+    where inventory_stay_id = '70000000-0000-0000-0000-000000000014'), 'the day after: still a task';
 end $$;
 -- Moved, for one adult, only planned, confirmed again: one and the same task follows
 update public.stays set end_date = private.today() + 5, member_ids = '{10000000-0000-0000-0000-000000000001}' where id = '70000000-0000-0000-0000-000000000011';
@@ -1327,7 +1334,7 @@ end $$;
 -- The notebook closed: no more task
 update public.places set deleted_at = now() where id = '80000000-0000-0000-0000-000000000001';
 do $$ begin
-  assert (select count(*) from public.stays where place_id is not null) = 0 and (select deleted_at is not null from public.chore_occurrences
+  assert (select count(*) from public.stays where place_id = '80000000-0000-0000-0000-000000000001') = 0 and (select deleted_at is not null from public.chore_occurrences
     where inventory_stay_id = '70000000-0000-0000-0000-000000000011'), 'closed: the stays let go, the task goes away';
 end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000ff', false);

@@ -126,7 +126,7 @@ begin
   who := coalesce((select array_agg(m.id order by m.sort_order, m.name) from public.members m
     where m.role = 'adult' and m.active and m.deleted_at is null and (cardinality(new.member_ids) = 0 or m.id = any (new.member_ids))), '{}');
   if o.id is null then
-    if new.end_date < private.today() then return null; end if; -- a stay already over
+    if new.end_date + 1 < private.today() then return null; end if; -- over, and the day after too
     -- Open one more day: it can still be told from memory on the way back
     insert into public.chore_occurrences (title, emoji, due_date, due_until, assignee_ids, inventory_stay_id, updated_by, updated_via)
     values (label, 'package', new.end_date, new.end_date + 1, who, new.id, new.updated_by, 'system');
@@ -172,10 +172,10 @@ begin
   return null;
 end $$;
 
--- The places already gone back to (two visits or more) get their notebook at once
+-- The places already gone back to (two visits begun, or more) get their notebook at once; a plan is not a visit
 insert into public.places (name, updated_via)
 select (array_agg(btrim(place) order by start_date desc))[1], 'system'
-from public.stays where kind = 'visit' and deleted_at is null
+from public.stays where kind = 'visit' and status = 'confirmed' and start_date <= private.today() and deleted_at is null
 group by private.place_key(place) having count(*) >= 2;
 
 do $$
