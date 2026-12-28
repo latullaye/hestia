@@ -4,6 +4,8 @@ import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadMembers, makeDb, type Db } from "../supabase/functions/_shared/db.ts";
 import { anthropicTools, instructions, runTool, tools, toolsFor, type Ctx } from "../supabase/functions/_shared/registry.ts";
+import { inventoryContext } from "../supabase/functions/_shared/tools-places.ts";
+import { notebookNotices } from "../supabase/functions/_shared/notebook-reminders.ts";
 import { act, buttons, type Shown } from "../supabase/functions/_shared/notify-actions.ts";
 import { addDays, nextDate, partsIn } from "../supabase/functions/_shared/time.ts";
 import { enrich, syncLetterboxd } from "../supabase/functions/_shared/watch-sync.ts";
@@ -615,6 +617,70 @@ describe("gifts, back to ideas and ages", () => {
     // A present answering a wish goes away: the wish is the idea again
     expect(await ok(c, "cadeau_modifier", { cadeau: "Envie de Sam", occasion: "idee" })).toContain("de nouveau un souhait de Sam");
     expect(await ok(c, "cadeaux", { personne: "Sam" })).toMatch(/\*\*Idées\*\* : [\s\S]*Envie de Sam · souhait de Sam/);
+  });
+});
+
+describe("the notebook of a place", () => {
+  const place = "80000000-0000-0000-0000-0000000000a1", now = "71000000-0000-0000-0000-000000000001", later = "71000000-0000-0000-0000-000000000002";
+  const adults = () => c.members.filter((m) => m.role === "adult");
+  const itemRows = () => db.all(`select name, state, quantity, note from public.place_items where place_id = '${place}' and deleted_at is null order by name`);
+  afterAll(async () => { // the other tests' days are left as they were
+    await db.exec(`update public.stays set deleted_at = now(), updated_via = 'system' where id in ('${now}', '${later}')`);
+    await db.exec(`update public.places set deleted_at = now(), updated_via = 'system' where id = '${place}'`);
+  });
+
+  it("says how to open one when there is none", async () => {
+    expect((await run(c, "carnet")).text).toContain("Aucun lieu n'a encore de carnet");
+  });
+
+  it("keeps notes for the next departure, from anywhere", async () => {
+    await db.exec(`insert into public.places (id, name, updated_via) values ('${place}', 'Lac-Rond', 'system')`);
+    await db.exec(`insert into public.stays (id, place, start_date, end_date, updated_via) values ('${later}', 'Lac-Rond', $1::date, $2::date, 'system')`, [addDays(today, 7), addDays(today, 9)]);
+    expect(await ok(c, "carnet_note_ajouter", { notes: ["Apporter une veilleuse", "Rendre le plat"], lieu: "à Lac-Rond" })).toMatch(/Noté pour Lac-Rond : Apporter une veilleuse ; Rendre le plat \(prochain départ .*dans 7 jours\)/);
+    expect(await ok(sam, "carnet_note_ajouter", { notes: ["apporter une veilleuse"] })).toContain("déjà noté");
+    expect(await ok(c, "carnet_note_modifier", { note: "plat", fait: true })).toContain("Coché : Rendre le plat");
+    const text = await ok(kiosk, "carnet");
+    expect(text).toContain("Apporter une veilleuse (Alex)");
+    expect(text).not.toContain("Rendre le plat");
+    expect((await run(c, "carnet", { lieu: "Tombouctou" })).error).toBe(true);
+  });
+
+  it("records an inventory as it is said, and ticks the task only in the last days", async () => {
+    await db.exec(`insert into public.stays (id, place, start_date, end_date, updated_via) values ('${now}', 'Lac-Rond', $1::date, $2::date, 'system')`, [addDays(today, -3), addDays(today, 3)]);
+    const first = await ok(sam, "carnet_inventaire", { articles: [{ nom: "Lingettes", quantite: 3, note: "paquets" }, { nom: "Crème hydratante", etat: "plus_rien" }, { nom: "Pyjama de Sam" }], termine: true });
+    expect(first).toContain("Ajouté au carnet : Lingettes : 3 ; Crème hydratante : plus rien ; Pyjama de Sam : il y en a.");
+    expect(first).toContain("L'inventaire se termine à partir du");
+    const status = async () => (await db.one(`select status, done_by from public.chore_occurrences where inventory_stay_id = '${now}'`))!;
+    expect((await status()).status).toBe("todo");
+    await db.exec(`update public.stays set end_date = $1::date, updated_via = 'system' where id = '${now}'`, [addDays(today, 1)]); // leaving tomorrow
+    expect(await ok(sam, "carnet_inventaire", { articles: [{ nom: "lingette", quantite: 1, etat: "presque_fini" }, { nom: "Crème hydratante", note: "à la lavande" }] })).toContain("Lingettes : 1, presque fini");
+    expect(await itemRows()).toEqual([
+      { name: "Crème hydratante", state: "none", quantity: null, note: "à la lavande" }, // a word about it is not a count
+      { name: "Lingettes", state: "low", quantity: 1, note: "paquets" }, { name: "Pyjama de Sam", state: "ok", quantity: null, note: null }]);
+    expect(await ok(c, "carnet")).toContain("L'inventaire de ce séjour reste à faire (départ demain)");
+    expect(await ok(sam, "carnet_inventaire", { termine: true })).toContain("la tâche est cochée");
+    expect(await status()).toEqual({ status: "done", done_by: sam.actor!.id });
+    expect(await ok(c, "hestia_aujourdhui")).toMatch(/Carnets de séjour[\s\S]*Lac-Rond : sur place jusqu'au .*1 note ; à apporter : Crème hydratante, Lingettes/);
+    expect(await inventoryContext(c, place)).toContain("Lingettes");
+  });
+
+  it("reminds of the inventory on the last day, of the notebook a week before, the day before and on the day", async () => {
+    const at = async (day: string) => (await notebookNotices(db, day, tz, adults())).filter((n) => n.url === `#/lieux/${place}`);
+    const leaving = addDays(today, 1), next = addDays(today, 7);
+    expect(await at(leaving)).toSatisfy((ns: { title: string }[]) => ns.every((n) => !n.title.startsWith("Départ"))); // already made
+    await db.exec(`update public.chore_occurrences set status = 'todo', updated_via = 'system' where inventory_stay_id = '${now}'`);
+    expect((await at(leaving)).filter((n) => n.title === "Départ aujourd'hui · Lac-Rond").map((n) => n.member_id).sort()).toEqual(adults().map((m) => m.id).sort());
+    const week = await at(today);
+    expect(week.map((n) => n.title)).toEqual(["Lac-Rond dans une semaine", "Lac-Rond dans une semaine"]);
+    expect(week[0].body).toContain("Notes : Apporter une veilleuse\nÀ apporter : Crème hydratante (plus rien), Lingettes (1, presque fini)\nSur place : Pyjama de Sam\nInventaire du ");
+    // Between the two, the same key: sent once (functions/notify)
+    expect((await at(addDays(today, 3)))[0].key).toBe(week[0].key);
+    expect((await at(addDays(next, -1)))[0].title).toBe("Lac-Rond demain");
+    expect((await at(next))[0].title).toBe("Lac-Rond aujourd'hui");
+    expect(await at(addDays(next, 1))).toEqual([]);
+    // Only the adult who goes
+    await db.exec(`update public.stays set member_ids = array[$1::uuid], updated_via = 'system' where id = '${later}'`, [sam.actor!.id]);
+    expect((await at(next)).map((n) => n.member_id)).toEqual([sam.actor!.id]);
   });
 });
 

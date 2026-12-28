@@ -2,6 +2,7 @@
 // row's label column and, for a change, each field as [before, after]) becomes a sentence a person can read, with the
 // part of the app it belongs to and where it was done from. Pure: the screen passes what it knows (names, risks…).
 import { NATURE_LABEL, STATUS_LABEL, mitigationCode, riskCode, type RiskNature, type MitigationStatus } from "@shared/risks.ts";
+import { type ItemState, stateText } from "@shared/notebook.ts";
 import { fmtDay, fmtTime, partsIn } from "@shared/time.ts";
 
 export type LogRow = {
@@ -31,7 +32,7 @@ export const MODULES: Record<ModuleKey, { label: string; short?: string; tables:
   repas: { label: "Repas", tables: ["meal_plan", "dishes"] },
   agenda: { label: "Agenda", tables: ["events", "event_comments"] },
   rentre: { label: "Je rentre", tables: ["arrivals"] },
-  absences: { label: "Absences", tables: ["stays"] },
+  absences: { label: "Absences", tables: ["stays", "places", "place_notes", "place_items"] },
   dates: { label: "Anniversaires et décomptes", short: "Dates", tables: ["birthdays", "countdowns"] },
   films: { label: "Films et séries", short: "Films", tables: ["watch_items", "watch_seasons"] },
   risques: { label: "Risques", tables: ["risks", "risk_mitigations", "risk_mitigation_effects", "risk_links", "risk_reviews", "risk_families",
@@ -139,6 +140,19 @@ export function describe(r: LogRow, lk: Lookup): Line | null {
       return r.action === "create" ? line(`a commenté${ev ? ` ${q(ev)}` : ""}`, r.label ? q(r.label) : null) : generic("un commentaire");
     }
     case "stays": return generic(`l'absence ${name}`);
+    case "places": return generic(`le carnet de ${r.label ?? "?"}`);
+    case "place_notes":
+      if (r.action === "create") return line("a noté pour le prochain séjour", name);
+      if (r.action === "update" && diff.done_at) return line(diff.done_at[1] ? `a réglé la note de séjour ${name}` : `a remis la note de séjour ${name}`);
+      return generic(`la note de séjour ${name}`);
+    case "place_items": {
+      const it = { name: r.label ?? "", state: now("state") as ItemState | null, quantity: now("quantity") as number | null };
+      if (r.action === "create") return line(`a ajouté ${name} à l'inventaire`, it.state ? stateText(it) : null);
+      if (r.action === "update" && diff.quantity && diff.quantity[1] != null) return line(`a compté ${name}`, stateText({ ...it, state: it.state ?? "ok" }));
+      if (r.action === "update" && diff.state) return line(`a compté ${name}`, stateText(it));
+      if (r.action === "update" && keys.every((k) => k.startsWith("checked_"))) return line(`a vérifié ${name} à l'inventaire`);
+      return generic(`${name} dans l'inventaire`);
+    }
     case "birthdays": return generic(`la date de ${r.label ?? "quelqu'un"}`);
     case "countdowns": return generic(`le décompte ${name}`);
     case "members":

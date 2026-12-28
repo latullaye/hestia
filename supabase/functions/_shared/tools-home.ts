@@ -586,6 +586,7 @@ const ACTIONS: Record<string, string> = {
 const ENTITIES: Record<string, string> = {
   shopping_items: "courses", shopping_lists: "liste", shopping_sections: "rayon", events: "événement", event_comments: "commentaire", meal_plan: "repas",
   dishes: "plat", chores: "règle de tâche", chore_occurrences: "tâche", birthdays: "anniversaire", countdowns: "décompte", members: "membre", settings: "réglage",
+  places: "carnet de séjour", place_notes: "note de séjour", place_items: "inventaire",
 };
 const logTools = [
   tool({

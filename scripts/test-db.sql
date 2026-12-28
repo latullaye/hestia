@@ -1265,6 +1265,84 @@ do $$ begin
   perform private.copy_to_drive(); -- not linked: nothing, and no error
 end $$;
 
+-- ---------- The notebook of a place (20261228100000): the stay finds its place, the last day gets the inventory's task ----------
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+insert into public.stays (id, place, start_date, end_date) values
+  ('70000000-0000-0000-0000-000000000011', 'à  Lac-Rond', private.today() - 1, private.today() + 3),
+  ('70000000-0000-0000-0000-000000000012', 'Ailleurs', private.today() + 20, private.today() + 21),
+  ('70000000-0000-0000-0000-000000000013', 'Lac-Rond', private.today() - 30, private.today() - 28),
+  ('70000000-0000-0000-0000-000000000014', 'Le Chalet', private.today() - 4, private.today() - 1);
+do $$ begin
+  assert (select count(*) from public.chore_occurrences where inventory_stay_id is not null) = 0, 'no notebook, no inventory';
+end $$;
+insert into public.places (id, name) values ('80000000-0000-0000-0000-000000000001', 'Lac-Rond');
+do $$
+declare o record;
+begin
+  assert (select count(*) from public.stays where place_id = '80000000-0000-0000-0000-000000000001') = 2, 'the stays of that name find the notebook';
+  assert (select count(*) from public.chore_occurrences where inventory_stay_id is not null) = 1, 'one task: not for a stay already over, nor elsewhere';
+  select * into o from public.chore_occurrences where inventory_stay_id = '70000000-0000-0000-0000-000000000011';
+  assert o.due_date = private.today() + 3 and o.due_until = private.today() + 4, 'due the day they leave, a day more from memory';
+  assert cardinality(o.assignee_ids) = 2, 'both adults, not the child';
+  assert not exists (select 1 from public.notifications where data ->> 'occurrence_id' = o.id::text), 'nobody gave this task: no "Nouvelle tâche"';
+end $$;
+-- Opened the day after leaving: the inventory can still be made, so it has its task
+insert into public.places (id, name) values ('80000000-0000-0000-0000-000000000004', 'Le Chalet');
+do $$ begin
+  assert (select due_until = private.today() and status = 'todo' and deleted_at is null from public.chore_occurrences
+    where inventory_stay_id = '70000000-0000-0000-0000-000000000014'), 'the day after: still a task';
+end $$;
+-- Moved, for one adult, only planned, confirmed again: one and the same task follows
+update public.stays set end_date = private.today() + 5, member_ids = '{10000000-0000-0000-0000-000000000001}' where id = '70000000-0000-0000-0000-000000000011';
+do $$ begin
+  assert (select due_date = private.today() + 5 and assignee_ids = '{10000000-0000-0000-0000-000000000001}' from public.chore_occurrences
+    where inventory_stay_id = '70000000-0000-0000-0000-000000000011'), 'the task follows the stay';
+end $$;
+update public.stays set status = 'planned' where id = '70000000-0000-0000-0000-000000000011';
+do $$ begin
+  assert (select deleted_at is not null from public.chore_occurrences where inventory_stay_id = '70000000-0000-0000-0000-000000000011'), 'not confirmed: no task';
+end $$;
+update public.stays set status = 'confirmed', end_date = private.today() + 2 where id = '70000000-0000-0000-0000-000000000011';
+-- Made two days before leaving: done, and it holds; the stay then grows longer: to do again
+update public.chore_occurrences set status = 'done' where inventory_stay_id = '70000000-0000-0000-0000-000000000011';
+update public.stays set note = 'une fête' where id = '70000000-0000-0000-0000-000000000011';
+do $$ begin
+  assert (select deleted_at is null and status = 'done' from public.chore_occurrences where inventory_stay_id = '70000000-0000-0000-0000-000000000011'), 'made on the eve of the eve: done';
+end $$;
+update public.stays set end_date = private.today() + 6 where id = '70000000-0000-0000-0000-000000000011';
+do $$ begin
+  assert (select status = 'todo' and done_at is null and due_date = private.today() + 6 from public.chore_occurrences where inventory_stay_id = '70000000-0000-0000-0000-000000000011'), 'too long before leaving: to do again';
+end $$;
+-- Items: the count and the state agree; one name once per place
+insert into public.place_items (id, place_id, name, quantity) values
+  ('81000000-0000-0000-0000-000000000001', '80000000-0000-0000-0000-000000000001', 'Lingettes', 3), ('81000000-0000-0000-0000-000000000002', '80000000-0000-0000-0000-000000000001', 'Crème', 0);
+do $$ begin
+  assert (select state from public.place_items where name = 'Lingettes') = 'ok', 'three: there is some';
+  assert (select state = 'none' and quantity is null from public.place_items where name = 'Crème'), 'zero: none left';
+  begin
+    insert into public.place_items (place_id, name) values ('80000000-0000-0000-0000-000000000001', 'creme');
+    assert false, 'the same thing twice';
+  exception when unique_violation then null; end;
+end $$;
+insert into public.place_notes (id, place_id, body, created_by) values ('82000000-0000-0000-0000-000000000001', '80000000-0000-0000-0000-000000000001', 'Une veilleuse', '10000000-0000-0000-0000-000000000001');
+do $$ begin
+  assert (select created_by from public.place_notes) = '10000000-0000-0000-0000-000000000002', 'the author is the one signed in';
+  assert exists (select 1 from public.activity_log where entity_type = 'place_notes' and label = 'Une veilleuse'), 'in the journal';
+end $$;
+-- The notebook closed: no more task
+update public.places set deleted_at = now() where id = '80000000-0000-0000-0000-000000000001';
+do $$ begin
+  assert (select count(*) from public.stays where place_id = '80000000-0000-0000-0000-000000000001') = 0 and (select deleted_at is not null from public.chore_occurrences
+    where inventory_stay_id = '70000000-0000-0000-0000-000000000011'), 'closed: the stays let go, the task goes away';
+end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000ff', false);
+do $$ begin
+  assert (select count(*) from public.place_items) = 0, 'a stranger sees nothing';
+end $$;
+rollback;
+
 -- ---------- A member removed for good: nothing blocks, their name leaves the rows ----------
 -- (rolled back: the tool tests that follow use the same family)
 begin;

@@ -7,6 +7,7 @@ import type { Lease, Tenant } from "@shared/rent.ts";
 import type { Bill, BillPayment, CapitalProject, CcaClass, MortgageRate, Supplier } from "@shared/bills.ts";
 import type { TalCase, TalDocument, TalParty, TalReminder } from "@shared/tal.ts";
 import type { OwnerRent, PropertyValuation } from "@shared/reports.ts";
+import type { ItemState } from "@shared/notebook.ts";
 import type { Schedule } from "@shared/schedule.ts";
 
 export type Sync = { id: string; created_at?: string; updated_at?: string; updated_by?: string | null; updated_via?: string; deleted_at?: string | null };
@@ -37,7 +38,7 @@ export type ShoppingSection = Sync & { list_id: string; name: string; emoji: str
 export type ShoppingItem = Sync & { list_id: string; section_id: string | null; name: string; note: string | null; needed: boolean; needed_at?: string | null; purchased_at: string | null; purchase_count?: number; sort_order: number };
 export type TimeOfDay = "morning" | "afternoon" | "evening" | "anytime";
 export type Chore = Sync & { title: string; emoji: string | null; description: string | null; assignee_ids: string[]; assignment: "fixed" | "rotate"; schedule: Schedule; time_of_day: TimeOfDay; start_date: string; end_date: string | null; active: boolean; sort_order: number };
-export type Occurrence = Sync & { chore_id: string | null; title: string; emoji: string | null; due_date: string; due_until: string | null; time_of_day: TimeOfDay; assignee_ids: string[]; status: "todo" | "done" | "skipped"; done_by: string | null; done_at: string | null; note: string | null; created_by?: string | null; stay_id?: string | null };
+export type Occurrence = Sync & { chore_id: string | null; title: string; emoji: string | null; due_date: string; due_until: string | null; time_of_day: TimeOfDay; assignee_ids: string[]; status: "todo" | "done" | "skipped"; done_by: string | null; done_at: string | null; note: string | null; created_by?: string | null; stay_id?: string | null; inventory_stay_id?: string | null };
 export type Arrival = Sync & { member_id: string; from_label: string | null; left_at: string; eta: string; notify_ids: string[]; arrived_at: string | null; note?: string | null;
   share_location?: boolean; // where I am may be kept and seen (app and OwnTracks); off: nothing is kept
   departed_at?: string | null; first_eta?: string | null }; // really left (position or "Je pars"); the time announced first (server)
@@ -46,8 +47,12 @@ export type ArrivalLocation = { id: string; lat: number | null; lng: number | nu
 export type Transport = "car" | "bus" | "train" | "plane" | "other";
 export type Stay = Sync & {
   kind: "visit" | "vacation"; status: "planned" | "confirmed"; place: string; start_date: string; end_date: string; member_ids: string[];
-  transport: Transport | null; carshare: boolean; carshare_booked: boolean; note: string | null;
+  transport: Transport | null; carshare: boolean; carshare_booked: boolean; note: string | null; place_id?: string | null; // its notebook, found by the server from the place's name
 };
+// The notebook of a place the family goes back to (supabase/functions/_shared/notebook.ts)
+export type Place = Sync & { name: string };
+export type PlaceNote = Sync & { place_id: string; body: string; done_at: string | null; done_by: string | null; created_by?: string | null };
+export type PlaceItem = Sync & { place_id: string; name: string; state: ItemState | null; quantity: number | null; note: string | null; checked_at: string | null; checked_by: string | null; sort_order: number };
 export type GiftPerson = Sync & { name: string; birthday_id: string | null; member_id: string | null; for_birthday: boolean; for_christmas: boolean; note: string | null };
 export type Occasion = "birthday" | "christmas";
 export type Gift = Sync & {
@@ -115,7 +120,7 @@ export type DocumentRow = Sync & BooksDocument;
 export type Tables = {
   members: Member; settings: Setting; events: CalEvent; event_comments: EventComment; birthdays: Birthday; countdowns: Countdown; dishes: Dish;
   meal_plan: Meal; shopping_lists: ShoppingList; shopping_sections: ShoppingSection; shopping_items: ShoppingItem; chores: Chore;
-  chore_occurrences: Occurrence; notifications: Notification; gift_people: GiftPerson; gifts: Gift; arrivals: Arrival; stays: Stay; arrival_locations: ArrivalLocation;
+  chore_occurrences: Occurrence; notifications: Notification; gift_people: GiftPerson; gifts: Gift; arrivals: Arrival; stays: Stay; places: Place; place_notes: PlaceNote; place_items: PlaceItem; arrival_locations: ArrivalLocation;
   risk_families: RiskFamily; risk_subcategories: RiskSubcategory; risks: Risk; risk_mitigations: RiskMitigation; risk_mitigation_effects: RiskEffect;
   risk_links: RiskLink; risk_scenarios: RiskScenario; risk_scenario_members: RiskScenarioMember; risk_reviews: RiskReview; preparedness_items: PreparednessItem;
   watch_items: WatchItem; watch_seasons: WatchSeason;
@@ -127,7 +132,7 @@ export type Tables = {
 };
 export type TableName = keyof Tables;
 export const TABLES: TableName[] = ["members", "settings", "events", "event_comments", "birthdays", "countdowns", "dishes", "meal_plan", "shopping_lists",
-  "shopping_sections", "shopping_items", "chores", "chore_occurrences", "notifications", "gift_people", "gifts", "arrivals", "stays", "arrival_locations",
+  "shopping_sections", "shopping_items", "chores", "chore_occurrences", "notifications", "gift_people", "gifts", "arrivals", "stays", "places", "place_notes", "place_items", "arrival_locations",
   "risk_families", "risk_subcategories", "risks", "risk_mitigations", "risk_mitigation_effects", "risk_links", "risk_scenarios", "risk_scenario_members",
   "risk_reviews", "preparedness_items", "watch_items", "watch_seasons",
   "buildings", "building_units", "ledger_accounts", "fiscal_periods", "journal_entries", "bank_accounts", "bank_transactions", "bank_rules", "tenants", "leases",

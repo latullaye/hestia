@@ -2,13 +2,14 @@
 // becomes actions, through the same tools as the MCP server (../_shared/registry.ts). The speech is turned into text
 // on the device; this function receives the text, lets Claude use the tools, and answers with one or two sentences made
 // to be read aloud.
-// POST { text, acting_member_id?, history?: [{ role: "user" | "assistant", text }] } with the app's user token.
+// POST { text, acting_member_id?, inventory_place_id? (dictated from a place's inventory), history?: [{ role: "user" | "assistant", text }] } with the app's user token.
 // The Anthropic key is the function secret ANTHROPIC_API_KEY (or the row anthropic_api_key of private.config).
 import Anthropic from "@anthropic-ai/sdk";
-import { config, householdTz } from "../_shared/db.ts";
+import { config, householdTz, isUuid } from "../_shared/db.ts";
 import { tmdbClient } from "../_shared/tmdb.ts";
 import { aalOf, json, memberFromToken, preflight, rememberFunctionsUrl } from "../_shared/http.ts";
 import { type Ctx, anthropicTools, instructions, runTool } from "../_shared/registry.ts";
+import { inventoryContext } from "../_shared/tools-places.ts";
 import { SCOPES } from "../_shared/tools.ts";
 import { db, env } from "../_shared/runtime.ts";
 import { fmtDay, fmtTime, partsIn } from "../_shared/time.ts";
@@ -58,10 +59,11 @@ Deno.serve(async (req: Request) => {
   const now = partsIn(Date.now(), tz);
   const context = `[Nous sommes ${fmtDay(now.day, { weekday: "long", month: "long", year: "numeric" })} (${now.day}), il est ${fmtTime(now.time, tz)}. `
     + `${actor ? `C'est ${actor.name} qui parle` : "On ne sait pas qui parle"}${onKiosk ? ", au kiosque de la cuisine" : ""}.]`;
+  const inventory = isUuid(body.inventory_place_id) ? await inventoryContext(c, body.inventory_place_id) : "";
   const history = (Array.isArray(body.history) ? body.history : []).slice(-6)
     .filter((h: { role?: string; text?: string }) => (h.role === "user" || h.role === "assistant") && typeof h.text === "string" && h.text.trim())
     .map((h: { role: "user" | "assistant"; text: string }) => ({ role: h.role, content: h.text.slice(0, 2000) }));
-  const messages: Anthropic.Beta.BetaMessageParam[] = [...history, { role: "user", content: `${context}\n\n${text}` }];
+  const messages: Anthropic.Beta.BetaMessageParam[] = [...history, { role: "user", content: `${context}${inventory ? `\n${inventory}` : ""}\n\n${text}` }];
   // The system prompt and the tools do not change from one request to the next: they are cached
   const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: "text", text: `${VOICE}\n\n${await instructions(c)}`, cache_control: { type: "ephemeral" } }];
   // (the family's risks only for an adult on their own phone: never offered at the kiosk)

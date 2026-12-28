@@ -2,7 +2,7 @@
 // birthdays, countdowns, and the intercom. Everything is readable from across the room; a touch opens the detail.
 import { CalendarDays, ChevronLeft, ChevronRight, CookingPot, ListChecks, Mic, ShoppingCart, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toggleOccurrence } from "../components/ChoreSheets";
 import { ArrivalBanners, StaySheet } from "../components/Away";
 import { EventSheet } from "../components/EventSheet";
@@ -37,7 +37,7 @@ export function Kiosk() {
   const events = useTable("events"), meals = useTable("meal_plan"), dishes = useTable("dishes"), occurrences = useTable("chore_occurrences");
   const items = useTable("shopping_items"), lists = useTable("shopping_lists"), birthdays = useTable("birthdays"), countdowns = useTable("countdowns");
   const rules = useTable("chores"), stays = useTable("stays");
-  const [stay, setStay] = useState<Stay | null>(null);
+  const [stay, setStay] = useState<Stay | null>(null), navigate = useNavigate();
   // In the week's columns, the chores of every single day would only be noise: they are in "Tâches du jour"
   const everyDay = useMemo(() => new Set(rules.filter((c) => c.schedule.type === "daily" && !c.schedule.every).map((c) => c.id)), [rules]);
   const weather = useWeather(place, tz, demo ? demoWeather() : null);
@@ -180,7 +180,7 @@ export function Kiosk() {
         <div className="kcard scroll">
           <h2><ListChecks size={15} />Tâches du jour</h2>
           {chores.map((o) => (
-            <button key={o.id} className="kline" onClick={() => toggleOccurrence(o, acting?.id ?? null)}>
+            <button key={o.id} className="kline" onClick={() => { const place = o.status === "todo" && o.inventory_stay_id ? stays.find((x) => x.id === o.inventory_stay_id)?.place_id : null; if (place) navigate(`/lieux/${place}`); else toggleOccurrence(o, acting?.id ?? null); }}>
               <CheckBox on={o.status === "done"} /><span className={`grow ${o.status === "done" ? "strike" : ""}`}><Glyph name={o.emoji} />{o.title}</span><Avatars ids={o.status === "done" && o.done_by ? [o.done_by] : o.assignee_ids} members={members} size="sm" />
             </button>
           ))}

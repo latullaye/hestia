@@ -189,6 +189,30 @@ Agenda › bouton valise. Fiche : `StaySheet` (`src/components/Away.tsx`).
 - Quand toute la famille part, il n'y a **pas de repas à prévoir** : la semaine des repas et le kiosque l'indiquent à la
   place du dîner et du souper.
 
+## Carnets de séjour : notes et inventaire
+
+Un lieu où la famille retourne a un **carnet**. Écran : `src/pages/Places.tsx` (Plus › Carnets de séjour, la fiche du séjour,
+la carte de l'accueil), règles : `_shared/notebook.ts`, rappels : `_shared/notebook-reminders.ts`.
+
+- **Ouvrir un carnet** : dans la fiche d'un séjour déjà enregistré, « Ouvrir un carnet pour ce lieu ». Tous les séjours du même nom s'y
+  rattachent seuls (« Lac-Rond », « à Lac-Rond »). « Ne plus suivre ce lieu », en bas du carnet, l'arrête.
+- **Notes** : écrites ou dictées, sur place, au retour ou de n'importe où (Claude aussi). Une note reste jusqu'à ce qu'on la
+  coche : pas réglée, elle revient au départ suivant. Pendant un séjour, l'écran sépare celles écrites avant (*Pour ce
+  séjour*) de celles écrites depuis l'arrivée (*Pour la prochaine fois*).
+- **Inventaire** : ce qui est gardé là-bas, article par article : *Il y en a*, *Presque fini* ou *Plus rien*, avec une quantité si
+  elle compte, et une précision. Ce qui est presque fini ou épuisé forme la liste **À apporter**.
+- **Le dicter** : on parle en faisant le tour de la maison (l'écoute continue après un silence, jusqu'à « Arrêter »), on
+  corrige le texte au besoin, puis « Enregistrer » : Claude le range par article (fonction `intercom`, outil
+  `carnet_inventaire`). Il faut du réseau ; sans réseau, on coche à la main et tout part plus tard.
+- **Le jour du départ** : chaque séjour confirmé a une tâche « Inventaire avant de partir », le dernier jour, pour les adultes
+  qui y sont (`private.stay_inventory`). La toucher ouvre l'inventaire ; « Inventaire terminé » la coche. L'inventaire peut
+  se faire dès l'avant-veille, et encore le lendemain, de mémoire. Le séjour déplacé déplace la tâche ; prolongé de plus de
+  deux jours après l'inventaire, il la rouvre. Une notification le rappelle le matin du départ, si ce n'est pas déjà fait.
+- **Avant d'y retourner** : les notes et l'inventaire arrivent en notification **une semaine avant, la veille et le jour
+  même**, à l'heure du résumé du matin, à ceux qui partent. Un séjour décidé à moins d'une semaine est rappelé le premier matin qui
+  suit ; un séjour à confirmer aussi, en le disant. Un carnet vide n'envoie rien. Le sujet se coupe dans Réglages › Mes
+  notifications (« Carnets de séjour »).
+
 ## Cadeaux
 
 Plus › **Cadeaux** (adultes seulement ; le kiosque ne les voit pas). Écran : `src/pages/Gifts.tsx`, règles : `src/lib/gifts.ts`.

@@ -25,7 +25,11 @@ const SERVER_COLUMNS: Partial<Record<TableName, string[]>> & { all: string[] } =
   watch_items: ["original_title", "overview", "runtime", "genres", "credits", "rating", "tmdb_status", "providers", "services", "checked_at", "letterboxd_slug", "last_episode"],
   members: ["letterboxd_synced_at", "letterboxd_error"],
   watch_seasons: ["name", "episode_count", "air_date"],
-  chore_occurrences: ["done_at", "created_by", "stay_id"],
+  chore_occurrences: ["done_at", "created_by", "stay_id", "inventory_stay_id"],
+  stays: ["place_id"],
+  places: ["name_key"],
+  place_items: ["name_key"],
+  place_notes: ["created_by"],
   notifications: ["action_token", "pushed_at", "created_at", "send_after"],
   gifts: ["created_by"], // decides who may see the present: set by the server only
   birthdays: ["gcal_recurring_id"],
