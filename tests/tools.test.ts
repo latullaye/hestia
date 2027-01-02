@@ -317,6 +317,14 @@ describe("a chore put off to another day", () => {
 
 describe("notification buttons", () => {
   const latest = async (kind: string) => (await db.one(`select id, kind, url, data, action_token from public.notifications where kind = $1 order by created_at desc limit 1`, [kind])) as unknown as Shown & { id: string };
+  it("a turn of a rule: Demain puts it off, even if it had been put off to today", async () => {
+    const o = (await db.one(`select o.id from public.chore_occurrences o join public.chores r on r.id = o.chore_id where r.title = 'Cuisine' and o.due_date = $1::date + 20`, [today]))!;
+    await db.exec(`update public.chore_occurrences set due_date = $2::date - 1, postponed_to = $2::date, due_until = $2::date where id = $1::uuid`, [o.id, today]);
+    const [n] = await db.exec(`insert into public.notifications (member_id, kind, title, data) select id, 'chores_evening', 'Tâches', jsonb_build_object('occurrence_ids', jsonb_build_array($1::text)) from public.members where name = 'Alex' returning action_token`, [o.id]);
+    expect((await act(db, n.action_token, "tomorrow")).message).toContain("Pour demain");
+    const after = (await db.one(`select due_date::text as due, postponed_to::text as on, due_until::text as until from public.chore_occurrences where id = $1::uuid`, [o.id]))!;
+    expect(after).toEqual({ due: addDays(today, -1), on: addDays(today, 1), until: addDays(today, 1) });
+  });
   it("a new task: Demain, then Fait, from the notification", async () => {
     await ok(sam, "tache_ajouter", { titre: "Arroser les plantes", pour: ["Alex"] });
     const n = await latest("task_assigned");

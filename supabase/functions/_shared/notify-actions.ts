@@ -78,6 +78,7 @@ export async function act(db: Db, token: string, what: string): Promise<Answer> 
         where id = any ($1::text::uuid[]) and status = 'todo' and deleted_at is null returning title`, [list, who])
     : await db.exec(`update public.chore_occurrences set
           due_date = case when chore_id is null then greatest(due_date, $3::date) else due_date end,
+          postponed_to = case when chore_id is null then postponed_to else greatest(postponed_to, $3::date) end, -- a turn of a rule keeps its day
           due_until = case when chore_id is null then due_until else greatest(coalesce(due_until, $3::date), $3::date) end,
           updated_by = $2::uuid, updated_via = 'app'
         where id = any ($1::text::uuid[]) and status = 'todo' and deleted_at is null returning title`,
