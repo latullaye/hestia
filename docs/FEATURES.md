@@ -77,16 +77,36 @@ Ce que fait chaque partie, et les règles qui ne se voient pas à l'écran. À t
 - Les repas ne vont jamais dans Google Agenda.
 - Les enfants qui ne mangent pas encore à table n'apparaissent pas (seuls les adultes sont proposés dans « Pour qui »).
 
+## Les gestes des listes
+
+Au doigt, une case se coche par accident : tâches, courses, films, cadeaux et notes de séjour se **glissent**
+(`src/components/SwipeRow.tsx`).
+
+- **À droite : c'est réglé** (fait, au panier, vu, acheté, réglé), tout de suite. **À gauche : pas maintenant** ; ça ouvre
+  un choix et n'agit jamais seul. Là où reporter n'a pas de sens (films, cadeaux, notes), la ligne résiste.
+- **Toucher** ouvre la fiche, avec la même action en bouton : rien n'est réservé au geste.
+- Le geste compte à partir de 35 % de la largeur (couleur pleine, petite vibration sur Android), ou d'un coup vif. Revenir
+  en arrière l'annule. Les 24 px des bords restent au geste « retour » du téléphone.
+- **Annuler** reste affiché 6 secondes et ne remet que ce que le geste a changé (`src/lib/undo.ts`).
+- **Se faire comprendre** : une phrase en haut de la liste et une astuce dans la fiche, jusqu'au premier geste réussi sur cet
+  écran ; les trois premières fois, la première ligne glisse un peu et revient (jamais si l'appareil réduit les animations).
+- **Sur ordinateur**, la case reste, et « Plus tard » apparaît au survol. Un lecteur d'écran trouve les mêmes boutons au
+  téléphone. Sur le kiosque, on touche toujours, avec « Annuler » en plus.
+
 ## Courses
 
 - Une liste par magasin ; chaque liste a ses **rayons**, ordonnés comme on parcourt le magasin (Organiser la liste).
 - Icône de la liste au choix, dont trois marques de magasin au trait, de la couleur de l'app : l'étincelle (Walmart),
   le C (Costco), le « a » sur sa flèche-sourire (Amazon). Dessins : `src/components/icons.tsx`.
 - Un article reste dans sa liste pour toujours : il est « à acheter » ou non. Ajouter un article connu le remet à acheter,
-  dans son rayon ; un nouvel article va dans « Autre » (à ranger d'un toucher sur `…`).
-- En magasin : la liste montre ce qui est à acheter, par rayon ; cocher = acheté (journal : qui, quand). Ce qui vient
-  d'être coché reste visible, barré, pour se corriger.
-- « Pas besoin » retire de la liste sans noter d'achat.
+  dans son rayon ; un nouvel article va dans « Autre » (toucher sa ligne pour le ranger).
+- **À acheter** (au magasin) : ce qui est à acheter, par rayon. Glisser à droite met l'article **au panier** : il est acheté
+  (journal : qui, quand). Glisser à gauche (**Pas ici**) le met sur une autre liste, ou dit « pas besoin cette fois »,
+  sans noter d'achat.
+- **Dans le panier** : ce qui est dans le chariot, le même sur tous les téléphones (`shopping_items.cart_at`). Il se vide
+  3 heures après le **dernier** article ajouté (`src/lib/cart.ts`), ou d'un bouton à la fin des courses.
+- **Tous les articles** (à la maison) : on fait le tour des armoires ; glisser à droite met l'article « À acheter », une
+  deuxième fois l'enlève. La ligne reste à sa place, avec une étiquette.
 - **Lien** (facultatif, Organiser la liste) : l'adresse de la liste chez le magasin (une liste Amazon…). Un bouton en
   haut de la liste l'ouvre. Claude peut le poser aussi (`courses_liste_enregistrer`, « lien »).
 - Journal › Courses : les articles les plus achetés ; par Claude : la fréquence d'achat d'un article.
@@ -101,7 +121,10 @@ Ce que fait chaque partie, et les règles qui ne se voient pas à l'écran. À t
 - **À faire** : aujourd'hui (ce qui est dû, ce qui est encore ouvert des jours d'avant, ce qui a été fait aujourd'hui),
   puis les 7 jours suivants. Une tâche non faite après son dernier jour disparaît (elle n'est pas marquée faite).
 - **Tâches ponctuelles** : pour soi ou données à quelqu'un (notification) ; elles restent jusqu'à ce qu'elles soient faites.
-- Cocher note qui l'a fait. Rappel du soir (20 h par défaut) à qui il reste des tâches.
+- **Plus tard** (glisser à gauche) : demain, samedi, lundi, dans une semaine ou une date. Une tâche régulière se reporte
+  seulement avant sa prochaine fois (`chore_occurrences.postponed_to`), ou se passe pour cette fois ; une tâche de tous les
+  jours ne peut donc qu'être passée. Reportée, elle reste affichée au moins le jour choisi.
+- Marquer une tâche faite note qui l'a fait. Rappel du soir (20 h par défaut) à qui il reste des tâches.
 
 ## Anniversaires
 
@@ -267,7 +290,8 @@ fiches : `_shared/tmdb.ts`, serveur : la fonction `watch`.
   fiche), *À venir* (une série qui attend sa prochaine saison). **Vus** : les vus (avec la date)
   et les abandonnés.
 - **Téléchargé** : une case sur la fiche d'un film à télécharger ; pour une série, par saison.
-- **Séries, par saison** : on coche les saisons vues ; la série passe *En cours*, puis *Vu* quand toutes les saisons sorties
+- **Vu** : glisser le titre à droite (pour une série : la prochaine saison) ; « Noter » ouvre alors Letterboxd.
+- **Séries, par saison** : on glisse à droite les saisons vues, ou on les touche ; la série passe *En cours*, puis *Vu* quand toutes les saisons sorties
   le sont. Une nouvelle saison qui sort la remet *En cours* (vérification du matin).
 - **Une saison pas encore sortie** (annoncée par TMDB) se marque **à voir** : la série, même vue, attend dans *À venir* avec
   la date de sortie, puis passe *En cours* le matin où la saison sort. Une série dont aucune saison n'est sortie y est aussi.

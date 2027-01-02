@@ -2,10 +2,11 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { describeSchedule } from "@shared/schedule.ts";
-import { RuleSheet, TaskSheet, toggleOccurrence } from "../components/ChoreSheets";
+import { RuleSheet, TaskSheet } from "../components/ChoreSheets";
 import { Glyph } from "../components/icons";
 import { ChoreRow } from "../components/rows";
-import { Avatars, Empty, Segmented, SyncPill } from "../components/ui";
+import { SwipeHint } from "../components/SwipeRow";
+import { Avatars, Empty, Fold, Segmented, SyncPill } from "../components/ui";
 import { addDays, cap, dayTitle, fmtDay, occurrencesOn } from "../lib/domain";
 import { useHousehold, useMembers, useTable, useToday } from "../lib/hooks";
 import { useSession } from "../lib/session";
@@ -21,7 +22,7 @@ export function Chores() {
   const actor = isKiosk ? acting : me;
   const mine = (o: Occurrence) => who === "all" || !o.assignee_ids.length || (actor && o.assignee_ids.includes(actor.id));
   const days = [...Array(8)].map((_, i) => addDays(today, i));
-  const toggle = (o: Occurrence) => toggleOccurrence(o, actor?.id ?? null);
+  const row = (o: Occurrence) => <ChoreRow key={o.id} occurrence={o} today={today} members={members} actorId={actor?.id ?? null} onEdit={setTask} />;
   const rules = [...chores].sort((a, b) => Number(b.active) - Number(a.active) || a.title.localeCompare(b.title));
   return (
     <div className={`page ${tab === "todo" ? "desk-wide" : ""}`}>
@@ -30,17 +31,20 @@ export function Chores() {
       {tab === "todo" && <>
         <div className="row wrap"><div className="grow" style={{ maxWidth: 260, minWidth: 190 }}><Segmented value={who} onChange={setWho} options={[{ value: "all", label: "Tout le monde" }, { value: "me", label: "Moi" }]} /></div>
           <button className="btn primary right" onClick={() => setTask("new")}><Plus />Tâche ponctuelle</button></div>
+        <SwipeHint screen="chores">Glisse à droite : fait. À gauche : plus tard. Touche la ligne pour l'ouvrir.</SwipeHint>
         <div className="days-grid col" style={{ gap: 12 }}>
         {days.map((d) => {
           const rows = occurrencesOn(occurrences, d, tz, today).filter(mine);
           if (!rows.length && d !== today) return null;
+          const open = rows.filter((o) => o.status !== "done"), done = rows.filter((o) => o.status === "done");
           return (
             <div key={d} className={`col ${d === today ? "is-today" : ""}`} style={{ gap: 6 }}>
               <div className="section-title"><h2>{dayTitle(d, today)}</h2>{dayTitle(d, today) !== cap(fmtDay(d, { weekday: "long", month: "long" })) && <span className="muted small">{fmtDay(d)}</span>}</div>
               <div className="card flush list">
-                {rows.map((o) => <ChoreRow key={o.id} occurrence={o} today={today} members={members} onToggle={d === today ? toggle : () => {}} onOpen={setTask} />)}
-                {!rows.length && <div className="muted">Rien à faire.</div>}
+                {open.map(row)}
+                {!open.length && <div className="muted">{done.length ? "Tout est fait." : "Rien à faire."}</div>}
               </div>
+              {done.length > 0 && <Fold title={`Faites (${done.length})`}><div className="card flush list">{done.map(row)}</div></Fold>}
             </div>
           );
         })}

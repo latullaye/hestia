@@ -47,6 +47,7 @@ src/                      l'app web (React + TypeScript + Vite)
   lib/store.ts            copie locale des tables, file d'attente hors ligne, synchro
   lib/session.tsx         qui utilise l'app (adulte, kiosque, démo)
   lib/domain.ts           ce que les écrans affichent, calculé depuis les tables
+  components/SwipeRow.tsx les lignes qu'on glisse (fait, plus tard) ; lib/gestures.ts l'indice, lib/undo.ts « Annuler », lib/cart.ts le panier
   lib/demo.ts             la famille fictive de ?demo
   lib/books-nav.tsx       l'immeuble : une adresse par détail, chiffres cliquables (Drill), onglets sur ordinateur
   lib/entry-form.ts       l'immeuble : l'éditeur d'écriture (lignes saisies → lignes d'écriture, répartition au cent)
@@ -96,6 +97,8 @@ docs/                     la documentation
   et leurs tests (`scripts/test-db.sql`, `tests/shared.test.ts`).
 - Les déclencheurs « avant » s'exécutent par ordre alphabétique : `touch` (auteur, horodatage) puis ceux préfixés `v_`
   (sur `chore_occurrences` : `v_away`, qui passe les tâches des absents, avant `v_chore_occurrence_before`).
+- Une liste à cocher passe par `SwipeRow`, jamais par une case à toucher (docs/FEATURES.md, « Les gestes des listes »). Le jour
+  où une tâche se fait est `dueOn(o)`, en SQL `coalesce(postponed_to, due_date)` ; `due_date` est la fois de la règle.
 - Une écriture faite par le serveur à la place de Google met `updated_via = 'gcal'` : c'est ce qui évite la boucle
   Hestia → Google → Hestia. Ne pas l'oublier dans un nouveau chemin d'écriture.
 - L'app n'envoie jamais les colonnes que le serveur possède (`SERVER_COLUMNS` dans `src/lib/store.ts`). Une nouvelle colonne

@@ -64,7 +64,7 @@ async function reminders() {
   for (const h of held) if ((await push(h.id)).sent) report.held++;
 
   const chores = await db.all(`select id, title, assignee_ids, time_of_day, inventory_stay_id from public.chore_occurrences
-    where deleted_at is null and status = 'todo' and due_date <= $1::date and (due_until is null or due_until >= $1::date)`, [today]);
+    where deleted_at is null and status = 'todo' and coalesce(postponed_to, due_date) <= $1::date and (due_until is null or due_until >= $1::date)`, [today]);
 
   if (at(cfg.morning, "07:30")) {
     const events = await db.all(`select id, title, all_day, starts_at, participant_ids, caregiver_ids, approver_ids, status from public.events

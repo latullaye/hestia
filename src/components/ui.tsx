@@ -1,5 +1,5 @@
 // Small building blocks shared by every screen.
-import { Check, X } from "lucide-react";
+import { Check, ChevronRight, X } from "lucide-react";
 import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useSyncStatus, type Members } from "../lib/hooks";
 import type { Member } from "../lib/types";
@@ -87,17 +87,31 @@ export function SyncPill() {
   return <span className={`sync-pill ${cls} ${s.error && s.online ? "off" : ""}`} title={s.error || ""}>{text}</span>;
 }
 
-// ---------- Toasts: toast("Ajouté") from anywhere ----------
-let show: (text: string) => void = () => {};
-export const toast = (text: string) => show(text);
+// ---------- Toasts: toast("Ajouté") from anywhere; with actions (« Annuler »), it stays longer ----------
+export type ToastAction = { label: string; run: () => void };
+let show: (text: string, actions: ToastAction[]) => void = () => {};
+export const toast = (text: string, actions: ToastAction[] = []) => show(text, actions);
 export function Toaster() {
-  const [text, setText] = useState<string | null>(null);
+  const [now, setNow] = useState<{ text: string; actions: ToastAction[] } | null>(null);
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
-    show = (s) => { setText(s); clearTimeout(t); t = setTimeout(() => setText(null), 2600); };
+    show = (text, actions) => { setNow({ text, actions }); clearTimeout(t); t = setTimeout(() => setNow(null), actions.length ? 6000 : 2600); };
     return () => clearTimeout(t);
   }, []);
-  return text ? <div className="toast" role="status">{text}</div> : null;
+  if (!now) return null;
+  return (
+    <div className={`toast ${now.actions.length ? "with-actions" : ""}`} role="status"><span>{now.text}</span>
+      {now.actions.map((a) => <button key={a.label} type="button" onClick={() => { setNow(null); a.run(); }}>{a.label}</button>)}</div>
+  );
+}
+
+// What is done, folded at the end of a list
+export function Fold({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button type="button" className="fold" aria-expanded={open} onClick={() => setOpen(!open)}><ChevronRight />{title}</button>
+    {open && children}
+  </>;
 }
 
 // ---------- Confirmation: `await confirmDialog({ title, changes })` from anywhere; true once confirmed ----------

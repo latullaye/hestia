@@ -2,7 +2,6 @@
 import { Bell, ChevronRight, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { toggleOccurrence } from "../components/ChoreSheets";
 import { ArrivalBanners, NotebookBanner, StayBanner, StaySheet } from "../components/Away";
 import { EventSheet } from "../components/EventSheet";
 import { MealSheet } from "../components/MealSheet";
@@ -74,9 +73,9 @@ export function Today() {
   const choresBlock = <>
       <div className="section-title"><h2 className="grow">Mes tâches</h2><Link className="btn small" to="/chores">Toutes</Link></div>
       <div className="card flush list">
-        {mine.length ? mine.map((o) => <ChoreRow key={o.id} occurrence={o} today={today} members={members} onToggle={(x) => toggleOccurrence(x, me?.id ?? null)} />) : <div className="muted">Rien à faire.</div>}
+        {mine.length ? mine.map((o) => <ChoreRow key={o.id} occurrence={o} today={today} members={members} actorId={me?.id ?? null} />) : <div className="muted">Rien à faire.</div>}
         {others.length > 0 && <div className="head label">Les autres</div>}
-        {others.map((o) => <ChoreRow key={o.id} occurrence={o} today={today} members={members} onToggle={(x) => toggleOccurrence(x, me?.id ?? null)} />)}
+        {others.map((o) => <ChoreRow key={o.id} occurrence={o} today={today} members={members} actorId={me?.id ?? null} />)}
       </div>
 
     </>;

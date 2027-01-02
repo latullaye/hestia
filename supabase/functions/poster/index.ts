@@ -45,7 +45,7 @@ async function snapshot(d: Db) {
              and coalesce(end_date, (ends_at at time zone $3)::date, start_date, (starts_at at time zone $3)::date) >= $1::date - 1
              and coalesce(start_date, (starts_at at time zone $3)::date) <= $2::date`, [today, end, tz]),
     d.all(`select * from public.meal_plan where deleted_at is null and date between $1::date and $2::date`, [today, end]),
-    d.all(`select * from public.chore_occurrences where deleted_at is null and due_date <= $1::date and (due_until is null or due_until >= $1::date)`, [today]),
+    d.all(`select * from public.chore_occurrences where deleted_at is null and coalesce(postponed_to, due_date) <= $1::date and (due_until is null or due_until >= $1::date)`, [today]),
     d.all(`select * from public.birthdays where deleted_at is null`),
     d.all(`select * from public.countdowns where deleted_at is null`),
     d.all(`select * from public.stays where deleted_at is null and end_date >= $1::date and start_date <= $2::date`, [today, end]),

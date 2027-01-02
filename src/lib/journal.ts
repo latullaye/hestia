@@ -96,6 +96,7 @@ export function describe(r: LogRow, lk: Lookup): Line | null {
       if (r.action === "skipped") return line(`a passé ${name}`);
       if (r.action === "create") return line(`a ajouté la tâche ${name}`, typeof d.due_date === "string" ? `pour le ${fmtDay(d.due_date)}` : null);
       if (diff.due_date && typeof diff.due_date[1] === "string") return line(`a déplacé ${name} au ${fmtDay(diff.due_date[1])}`);
+      if (diff.postponed_to) return typeof diff.postponed_to[1] === "string" ? line(`a reporté ${name} au ${fmtDay(diff.postponed_to[1])}`) : line(`a remis ${name} à son jour`);
       if (diff.due_until) return line(`a changé jusqu'à quand faire ${name}`);
       if (diff.assignee_ids) return line(`a changé qui fait ${name}`, `${names(diff.assignee_ids[0])} → ${names(diff.assignee_ids[1])}`);
       return generic(`la tâche ${name}`);

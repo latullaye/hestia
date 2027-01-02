@@ -1,18 +1,20 @@
 // Films and series to watch: the family's ideas, where each one can be seen tonight (Netflix, Crave, or downloaded) and
 // what is still to download, how far along a series is. Seen together, once; a film seen opens its Letterboxd page on the
 // phone (not at the kiosk). What a title is and where it plays comes from TMDB, through the server (functions/watch).
-import { Clapperboard, ExternalLink, Plus, Search, Trash2 } from "lucide-react";
+import { Check, Clapperboard, ExternalLink, Plus, Search, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { fmtDay } from "@shared/time.ts";
 import { letterboxdUser } from "@shared/letterboxd.ts";
 import { posterUrl } from "@shared/tmdb.ts";
 import type { Found } from "@shared/tmdb.ts";
 import { KIND_LABEL, STATUS_LABEL, type Where, aired, awaited, coming, letterboxdUrl, nextSeason, runtimeLabel, serviceLabel, seriesStatus, titleOf, titles, whereLabel, whereToWatch } from "@shared/watch.ts";
+import { SwipeHint, SwipeRow, type Side } from "../components/SwipeRow";
 import { CheckBox, Empty, Field, MemberChips, Segmented, Sheet, SyncPill, confirmDialog, toast } from "../components/ui";
 import { demoSearch } from "../lib/demo";
 import { useHousehold, useMembers, useTable, useToday } from "../lib/hooks";
 import { useSession } from "../lib/session";
 import { store } from "../lib/store";
+import { changed, toastUndo } from "../lib/undo";
 import { ago } from "../lib/trip";
 import { callFunction } from "../lib/supabase";
 import type { WatchItem, WatchSeason } from "../lib/types";
@@ -61,6 +63,8 @@ export function Films() {
         ))}
       </div>
 
+      {tab === "a_voir" && groups.some((g) => g.rows.length) && <SwipeHint screen="films">Glisse à droite ce que vous avez vu. Touche la ligne pour l'ouvrir.</SwipeHint>}
+
       {groups.filter((g) => g.rows.length).map((g) => (
         <section key={g.title} className="col" style={{ gap: 8 }}>
           <div className="section-title"><h2 className="grow">{g.title}</h2><span className="small muted">{g.rows.length}</span></div>
@@ -100,20 +104,52 @@ function meta(item: WatchItem) {
 }
 
 function ItemRow({ item, seasons, today, onOpen }: { item: WatchItem; seasons: WatchSeason[]; today: string; onOpen: () => void }) {
-  const next = item.kind === "tv" ? nextSeason(seasons, today) : undefined, members = useMembers();
+  const next = item.kind === "tv" ? nextSeason(seasons, today) : undefined, members = useMembers(), { isKiosk } = useSession();
   const wait = item.kind === "tv" ? awaited(seasons, today) : undefined;
   const sub = [meta(item), next && item.status === "en_cours" ? `saison ${next.number} à voir` : "", wait ? `saison ${wait.number} ${comingWhen(wait)}` : "", item.status === "vu" && item.watched_on ? `vu le ${fmtDay(item.watched_on, { weekday: undefined, day: "numeric", month: "long" })}` : "",
     item.proposed_by ? `idée de ${members.name(item.proposed_by)}` : ""].filter(Boolean).join(" · ");
   return (
-    <button onClick={onOpen} className="watch-row">
-      <Poster item={item} size="small" />
+    <SwipeRow screen="films" name={titleOf(item)} className="watch-row" right={seenSide(item, seasons, today, isKiosk)} done={item.status === "vu"} onTap={onOpen} lead={<Poster item={item} size="small" />}>
       <span className="grow col" style={{ gap: 3 }}>
         <b>{titleOf(item)}</b>
         <span className="small muted">{sub}</span>
         {item.status !== "vu" && item.status !== "abandonne" && !wait && <span className="row wrap" style={{ gap: 5 }}><WhereTag w={whereToWatch(item, seasons)} /></span>}
       </span>
-    </button>
+    </SwipeRow>
   );
+}
+
+// ---------- Seen: from the list (swiped) or from the sheet, with « Annuler » ----------
+const putItem = (item: WatchItem, patch: Partial<WatchItem>) => changed("watch_items", item, store.put("watch_items", { ...item, ...patch }));
+const putSeason = (s: WatchSeason, patch: Partial<WatchSeason>) => changed("watch_seasons", s, store.put("watch_seasons", { ...s, ...patch }));
+
+// A season ticked: the series follows (none seen: to watch; all: seen; else under way), unless it was dropped
+function markSeason(item: WatchItem, seasons: WatchSeason[], s: WatchSeason, field: "seen_at" | "downloaded_at", on: boolean, today: string) {
+  const changes = [putSeason(s, { [field]: on ? new Date().toISOString() : null })];
+  if (field !== "seen_at") return;
+  if (item.status !== "abandonne") {
+    const status = seriesStatus(seasons.map((x) => (x.id === s.id ? { ...x, seen_at: on ? "now" : null } : x)), today);
+    if (status !== item.status) changes.push(putItem(item, { status, watched_on: status === "vu" ? today : null }));
+  }
+  toastUndo(`${titleOf(item)} : saison ${s.number} ${on ? "vue" : "à revoir"}`, changes);
+}
+
+// From the sheet, Letterboxd opens in the same tap (a browser lets a page open a tab only then); after a swipe, which
+// should not leave the list, it is a button beside « Annuler ». Never on the kitchen's screen.
+function seeAll(item: WatchItem, seasons: WatchSeason[], today: string, isKiosk: boolean, open: boolean) {
+  const lb = isKiosk ? null : letterboxdUrl(item), note = () => window.open(lb!, "_blank", "noopener");
+  if (lb && open) note();
+  const changes = item.kind === "tv" ? aired(seasons, today).filter((s) => !s.seen_at).map((s) => putSeason(s, { seen_at: new Date().toISOString() })) : [];
+  changes.push(putItem(item, { status: "vu", watched_on: today }));
+  toastUndo(lb && open ? "Vu : note-le sur Letterboxd" : `${titleOf(item)} : vu`, changes, lb && !open ? [{ label: "Noter", run: note }] : []);
+}
+
+// What a swipe to the right says of a title; nothing for a series with no season to watch yet
+function seenSide(item: WatchItem, seasons: WatchSeason[], today: string, isKiosk: boolean): Side | undefined {
+  if (item.status === "vu" || item.status === "abandonne") return { label: "À revoir", icon: Undo2, run: () => toastUndo(`${titleOf(item)} : à voir`, [putItem(item, { status: "a_voir", watched_on: null })]) };
+  if (item.kind === "movie") return { label: "Vu", icon: Check, run: () => seeAll(item, seasons, today, isKiosk, false) };
+  const next = nextSeason(seasons, today);
+  return next && { label: `Saison ${next.number} vue`, icon: Check, run: () => markSeason(item, seasons, next, "seen_at", true, today) };
 }
 
 function ItemSheet({ item, seasons, today, onClose }: { item: WatchItem; seasons: WatchSeason[]; today: string; onClose: () => void }) {
@@ -122,20 +158,11 @@ function ItemSheet({ item, seasons, today, onClose }: { item: WatchItem; seasons
   const w = whereToWatch(item, seasons), out = aired(seasons, today), later = coming(seasons, today), t = titles(item);
   const lb = letterboxdUrl(item), seen = item.status === "vu";
   const save = (patch: Partial<WatchItem>) => store.put("watch_items", { ...item, ...patch });
-  // A season ticked: the series follows (none seen: to watch; all: seen; else under way), unless it was dropped
-  const tickSeason = (s: WatchSeason, field: "seen_at" | "downloaded_at", on: boolean) => {
-    store.put("watch_seasons", { ...s, [field]: on ? new Date().toISOString() : null });
-    if (field !== "seen_at" || item.status === "abandonne") return;
-    const status = seriesStatus(seasons.map((x) => (x.id === s.id ? { ...x, seen_at: on ? "now" : null } : x)), today);
-    if (status !== item.status) save({ status, watched_on: status === "vu" ? today : null });
-  };
-  const markSeen = () => {
-    // Letterboxd opens in the same tap (a browser lets a page open a tab only then); not on the kitchen's screen
-    if (lb && !isKiosk) window.open(lb, "_blank", "noopener");
-    if (item.kind === "tv") for (const s of out) if (!s.seen_at) store.put("watch_seasons", { ...s, seen_at: new Date().toISOString() });
-    save({ status: "vu", watched_on: today });
-    toast(lb && !isKiosk ? "Vu : note-le sur Letterboxd" : "Vu");
-    onClose();
+  const tickSeason = (s: WatchSeason, field: "seen_at" | "downloaded_at", on: boolean) => markSeason(item, seasons, s, field, on, today);
+  const markSeen = () => { seeAll(item, seasons, today, isKiosk, true); onClose(); };
+  const askSeason = async (s: WatchSeason) => {
+    const label = s.name || `Saison ${s.number}`;
+    if (await confirmDialog({ title: s.seen_at ? `Remettre ${label} à voir ?` : `${label} vue ?`, changes: [], ok: s.seen_at ? "Remettre" : "Vue" })) tickSeason(s, "seen_at", !s.seen_at);
   };
   const drop = async () => {
     if (!(await confirmDialog({ title: `Retirer ${t.main} ?`, changes: [{ label: "Liste", to: "retiré (reste au journal)" }], ok: "Retirer", danger: true }))) return;
@@ -186,18 +213,17 @@ function ItemSheet({ item, seasons, today, onClose }: { item: WatchItem; seasons
         <div className="card flush list">
           <div className="head"><b>Saisons</b></div>
           {out.map((s) => (
-            <div key={s.id} className="season-row">
-              <button type="button" className="row grow tap" onClick={() => tickSeason(s, "seen_at", !s.seen_at)} aria-pressed={!!s.seen_at}>
-                <CheckBox on={!!s.seen_at} />
-                <span className="grow col" style={{ gap: 1, textAlign: "left" }}><span>{s.name || `Saison ${s.number}`}</span>
-                  <span className="tiny muted">{[s.episode_count ? `${s.episode_count} épisodes` : "", s.air_date?.slice(0, 4)].filter(Boolean).join(" · ")}</span></span>
-              </button>
-              {w.kind === "download" && !s.seen_at && (
+            <SwipeRow key={s.id} screen="films" name={s.name || `Saison ${s.number}`} done={!!s.seen_at} stays onTap={() => void askSeason(s)}
+              right={{ label: s.seen_at ? "À revoir" : "Vue", icon: s.seen_at ? Undo2 : Check, run: () => tickSeason(s, "seen_at", !s.seen_at) }}
+              lead={s.seen_at ? <span className="lead"><Check className="ok" /></span> : undefined}
+              after={w.kind === "download" && !s.seen_at && (
                 <button type="button" className={`chip small ${s.downloaded_at ? "on" : ""}`} onClick={() => tickSeason(s, "downloaded_at", !s.downloaded_at)}>
                   {s.downloaded_at ? "Téléchargée" : "À télécharger"}
                 </button>
-              )}
-            </div>
+              )}>
+                <span className="grow col" style={{ gap: 1 }}><span>{s.name || `Saison ${s.number}`}</span>
+                  <span className="tiny muted">{[s.episode_count ? `${s.episode_count} épisodes` : "", s.air_date?.slice(0, 4)].filter(Boolean).join(" · ")}</span></span>
+            </SwipeRow>
           ))}
           {later.map((s) => (
             <div key={s.id} className="season-row">

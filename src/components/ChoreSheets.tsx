@@ -1,13 +1,15 @@
 // Chores: the editor of a recurring rule (who, how often, when) and the sheet of a one-off task.
-import { Trash2 } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Ban, CalendarDays, Pencil, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
 import { MONTHS, WEEKDAYS, describeSchedule, nextDays, openUntil, scheduleError, type Schedule } from "@shared/schedule.ts";
-import { cap, fmtDay } from "../lib/domain";
-import { useHousehold, useMembers, useToday } from "../lib/hooks";
+import { cap, dayTitle, fmtDay, laterDays, nextTurn, postponed } from "../lib/domain";
+import { useHousehold, useMembers, useTable, useToday } from "../lib/hooks";
 import { useSession } from "../lib/session";
 import { store } from "../lib/store";
 import type { Chore, Occurrence, TimeOfDay } from "../lib/types";
+import { changed, toastUndo } from "../lib/undo";
 import { IconPicker } from "./icons";
+import { SheetAction, type Side } from "./SwipeRow";
 import { Field, MemberChips, Segmented, Sheet, toast } from "./ui";
 
 const TIMES: { value: TimeOfDay; label: string }[] = [{ value: "morning", label: "Matin" }, { value: "afternoon", label: "Après-midi" }, { value: "evening", label: "Soir" }, { value: "anytime", label: "Peu importe" }];
@@ -123,8 +125,31 @@ export function TaskSheet({ task, onClose }: { task?: Occurrence; onClose: () =>
   );
 }
 
+// What can be done with a chore, without swiping: done, put off, passed this time
+export function ChoreActions({ occurrence: o, today, only, side, onClose, onEdit }: { occurrence: Occurrence; today: string; only: "all" | "later"; side?: Side; onClose: () => void; onEdit?: (o: Occurrence) => void }) {
+  const all = useTable("chore_occurrences"), next = useMemo(() => nextTurn(o, all), [o, all]);
+  const days = laterDays(o, today, next), open = o.status === "todo" && !o.inventory_stay_id;
+  const put = (patch: Partial<Occurrence>, text: string) => { onClose(); toastUndo(text, [changed("chore_occurrences", o, store.put("chore_occurrences", { ...o, ...patch }))]); };
+  const to = (date: string) => put(postponed(o, date), `${o.title} : ${dayTitle(date, today).toLowerCase()}`);
+  const pass = () => put({ status: "skipped" }, next ? `${o.title} : passé, revient ${dayTitle(next, today).toLowerCase()}` : `${o.title} : passé cette fois`);
+  return (
+    <Sheet title={only === "later" ? "Plus tard" : o.title} onClose={onClose}>
+      {only === "later" ? <p className="muted">{o.title}</p> : o.note && <p className="muted">{o.note}</p>}
+      {only === "all" && side && <SheetAction screen="chores" side={side} onDone={onClose} />}
+      {open && <div className="card flush list options">
+        {days.map((d) => <button key={d.date} type="button" onClick={() => to(d.date)}><ArrowRight /><span className="grow">{d.label}</span><span className="small muted">{fmtDay(d.date, { weekday: "long", month: "long" })}</span></button>)}
+        {o.chore_id
+          ? <button type="button" onClick={pass}><Ban /><span className="grow">Passer cette fois</span>{next && <span className="small muted">revient {dayTitle(next, today).toLowerCase()}</span>}</button>
+          : <label><CalendarDays /><span className="grow">Choisir une date</span><input type="date" min={today} onChange={(e) => { if (e.target.value >= today) to(e.target.value); }} /></label>}
+      </div>}
+      {only === "all" && onEdit && !o.chore_id && !o.inventory_stay_id && <button className="btn" onClick={() => { onClose(); onEdit(o); }}><Pencil />Modifier la tâche</button>}
+    </Sheet>
+  );
+}
+
 // Ticking a chore: done by the person acting (on the kiosk: the one picked, else the assignee when there is only one)
 export function toggleOccurrence(o: Occurrence, actorId: string | null) {
   const done = o.status === "done";
-  store.put("chore_occurrences", { ...o, status: done ? "todo" : "done", done_by: done ? null : actorId ?? (o.assignee_ids.length === 1 ? o.assignee_ids[0] : null), done_at: done ? null : new Date().toISOString() });
+  const after = store.put("chore_occurrences", { ...o, status: done ? "todo" : "done", done_by: done ? null : actorId ?? (o.assignee_ids.length === 1 ? o.assignee_ids[0] : null), done_at: done ? null : new Date().toISOString() });
+  toastUndo(`${o.title} : ${done ? "à refaire" : "fait"}`, [changed("chore_occurrences", o, after)]);
 }

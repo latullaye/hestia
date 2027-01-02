@@ -10,7 +10,7 @@ import { TripView } from "./Trip";
 import { Glyph } from "../components/icons";
 import { IntercomPanel } from "../components/Intercom";
 import { MealSheet } from "../components/MealSheet";
-import { Avatar, Avatars, CheckBox, Sheet, SyncPill, toast } from "../components/ui";
+import { Avatar, Avatars, CheckBox, Sheet, SyncPill } from "../components/ui";
 import { BIRTHDAY_ICON, KIND_ICON, STAY_ICON, SLOT_LABEL, addDays, allAway, carshareMissing, stayLabel, stayOn, stayTitle, birthdaysOn, cap, countdownsFrom, eventsOn, fmtDay, inDays, mealName, mealsOn, occurrencesOn, partsIn, startTime, uncared, upcomingBirthdays } from "../lib/domain";
 import { demoWeather } from "../lib/demo";
 import { fullScreen, keepAwake } from "../lib/device";
@@ -18,10 +18,9 @@ import { useHousehold, useMembers, useNow, useTable } from "../lib/hooks";
 import { useMealDrag } from "../lib/mealDrag";
 import { useSwipe } from "../lib/swipe";
 import { useSession } from "../lib/session";
-import { store } from "../lib/store";
 import type { CalEvent, MealSlot, ShoppingItem, Stay } from "../lib/types";
 import { describe, useWeather } from "../lib/weather";
-import { buy } from "./Shopping";
+import { buy, unneed } from "./Shopping";
 
 // The hours the week columns stand for: earlier events sit at the top, later ones at the bottom
 const DAY_START = 7, DAY_END = 22;
@@ -218,8 +217,8 @@ export function Kiosk() {
       {trip && <Sheet title="Sur le chemin" onClose={() => setTripId(null)}><TripView trip={trip} mapHeight={380} /></Sheet>}
       {item && (
         <Sheet title={item.name} onClose={() => setItem(null)}>
-          <button className="btn ok" onClick={() => { buy(item); toast(`${item.name} : acheté`); setItem(null); }}>Acheté</button>
-          <button className="btn" onClick={() => { store.put("shopping_items", { ...item, needed: false }); setItem(null); }}>Finalement, pas besoin</button>
+          <button className="btn ok" onClick={() => { buy(item); setItem(null); }}>Acheté</button>
+          <button className="btn" onClick={() => { unneed(item); setItem(null); }}>Finalement, pas besoin</button>
         </Sheet>
       )}
     </main>
