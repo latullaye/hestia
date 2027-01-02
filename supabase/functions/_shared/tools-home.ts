@@ -406,10 +406,10 @@ const momentOf = (s?: string) => ({ matin: "morning", apres_midi: "afternoon", s
 // What is to do on a day: due that day, or still open from before
 export async function occurrencesFor(c: Ctx, day: string, includeDone = true): Promise<Row[]> {
   return await c.db.all(
-    `select id, chore_id, title, emoji, due_date, due_until, time_of_day, assignee_ids, status, done_by, done_at, note
+    `select id, chore_id, title, emoji, coalesce(postponed_to, due_date) as due_date, due_until, time_of_day, assignee_ids, status, done_by, done_at, note
      from public.chore_occurrences
      where deleted_at is null and status <> 'skipped'
-       and ((status = 'todo' and due_date <= $1::date and (due_until is null or due_until >= $1::date))
+       and ((status = 'todo' and coalesce(postponed_to, due_date) <= $1::date and (due_until is null or due_until >= $1::date))
          or (${includeDone ? "status = 'done' and (done_at at time zone $2)::date = $1::date" : "false"}))
      order by case time_of_day when 'morning' then 0 when 'afternoon' then 1 when 'anytime' then 2 else 3 end, title`, [day, c.tz]);
 }
@@ -454,8 +454,8 @@ const choreTools = [
       for (let i = 0; i < (jours ?? 1); i++) {
         const day = addDays(first, i);
         let rows = i === 0 ? await occurrencesFor(c, day)
-          : await c.db.all(`select id, chore_id, title, emoji, due_date, due_until, time_of_day, assignee_ids, status, done_by from public.chore_occurrences
-              where deleted_at is null and status = 'todo' and due_date = $1::date order by title`, [day]);
+          : await c.db.all(`select id, chore_id, title, emoji, coalesce(postponed_to, due_date) as due_date, due_until, time_of_day, assignee_ids, status, done_by from public.chore_occurrences
+              where deleted_at is null and status = 'todo' and coalesce(postponed_to, due_date) = $1::date order by title`, [day]);
         if (who) rows = rows.filter((o) => !o.assignee_ids.length || o.assignee_ids.includes(who));
         out.push(`**${relDay(today(c), day)}${relDay(today(c), day) === fmtDay(day) ? "" : ` (${fmtDay(day)})`}**\n${rows.length ? rows.map((o) => occurrenceLine(c, o, day)).join("\n") : "- rien"}`);
       }

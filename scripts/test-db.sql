@@ -62,6 +62,15 @@ update public.shopping_items set needed = false where id = '20000000-0000-0000-0
 do $$ begin
   assert (select count(*) from public.activity_log where entity_type = 'shopping_items') = 2, 'no log line for a no-op';
 end $$;
+-- The cart: filled by a purchase (whoever makes it), emptied without a word in the journal, and by « à acheter »
+do $$
+declare lines int := (select count(*) from public.activity_log);
+begin
+  assert (select cart_at = purchased_at from public.shopping_items where id = '20000000-0000-0000-0000-000000000001'), 'bought: in the cart';
+  update public.shopping_items set cart_at = null where id = '20000000-0000-0000-0000-000000000001';
+  assert (select cart_at is null and purchase_count = 1 from public.shopping_items where id = '20000000-0000-0000-0000-000000000001'), 'cart emptied';
+  assert (select count(*) from public.activity_log) = lines, 'emptying the cart is not news';
+end $$;
 -- The kiosk cannot change members or settings
 do $$
 declare n int;
@@ -168,12 +177,27 @@ begin
   assert (select bool_and(extract(isodow from due_date) in (1, 4)) from public.chore_occurrences
     where chore_id = '40000000-0000-0000-0000-000000000001' and deleted_at is null and status = 'todo'), 'only Mondays and Thursdays';
 end $$;
+-- Put off to another day: the turn keeps its day, stays open until the new one, and the nightly run leaves it there
+update public.chore_occurrences set postponed_to = private.today() + 2, due_until = private.today() + 2
+where chore_id = '40000000-0000-0000-0000-000000000003' and due_date = private.today();
 -- Idempotent (the server's job: the app cannot call it)
 reset role;
 do $$ begin
   assert public.generate_chore_occurrences() = 0, 'a second run changes nothing';
   assert not has_function_privilege('authenticated', 'public.generate_chore_occurrences(uuid, int)', 'execute'), 'server only';
+  assert (select postponed_to = private.today() + 2 and due_until = private.today() + 2 and status = 'todo' from public.chore_occurrences
+    where chore_id = '40000000-0000-0000-0000-000000000003' and due_date = private.today()), 'put off: the nightly run keeps it';
+  assert (select count(*) from public.chore_occurrences where chore_id = '40000000-0000-0000-0000-000000000003' and due_date = private.today()) = 1, 'and does not write its day again';
 end $$;
+-- Put off from a day gone by, then the rule renamed: it stays, under its new name
+update public.chore_occurrences set due_date = private.today() - 1 where chore_id = '40000000-0000-0000-0000-000000000003' and postponed_to is not null;
+update public.chores set title = 'Ranger la cuisine' where id = '40000000-0000-0000-0000-000000000003';
+do $$ begin
+  assert (select deleted_at is null and title = 'Ranger la cuisine' and postponed_to = private.today() + 2 from public.chore_occurrences
+    where chore_id = '40000000-0000-0000-0000-000000000003' and due_date = private.today() - 1), 'put off: kept when the rule changes';
+end $$;
+update public.chores set title = 'Cuisine' where id = '40000000-0000-0000-0000-000000000003';
+delete from public.chore_occurrences where chore_id = '40000000-0000-0000-0000-000000000003' and due_date = private.today() - 1;
 set role authenticated;
 -- A one-off task given by Sam to Alex
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);

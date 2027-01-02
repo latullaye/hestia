@@ -1,11 +1,13 @@
 // Gifts: the birthdays and Christmas of the coming two months (and of the past month), what is planned and
 // bought for each person, and their ideas.
 // What is planned for someone who uses Hestia is hidden from them; what they write for themselves is a wish the others see.
-import { ChevronRight, ExternalLink, Lightbulb, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronRight, ExternalLink, Lightbulb, Plus, Trash2, Undo2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { giftHref, splitGiftTitle } from "@shared/gift-link.ts";
 import { Glyph } from "../components/icons";
-import { CheckBox, Empty, Field, Segmented, Sheet, SyncPill, toast } from "../components/ui";
+import { SheetAction, SwipeHint, SwipeRow, type Side } from "../components/SwipeRow";
+import { changed, toastUndo } from "../lib/undo";
+import { Empty, Field, Segmented, Sheet, SyncPill, toast } from "../components/ui";
 import { cap, fmtDay, inDays, plural } from "../lib/domain";
 import { AHEAD_DAYS, KEEP_DAYS, KIND_LABEL, OCCASION_LABEL, type Due, addGift, ageAt, ageLabel, backToIdeas, birthdayIn, dueSoon, giftView, isWish, justPast, planIdea, toggleBought, yearOptions } from "../lib/gifts";
 import { useHousehold, useMembers, useTable, useToday } from "../lib/hooks";
@@ -28,6 +30,8 @@ export function Gifts() {
   const [gift, setGift] = useState<Gift | null>(null);
   const byId = new Map(people.map((p) => [p.id, p]));
 
+  const toBuy = [...due, ...past].some((d) => d.people.some((p) => !view.isMine(p) && view.planned(p.id, d.occasion, d.year).some((g) => !g.bought_at)));
+
   const card = (d: Due) => (
     <div key={d.key} className="card flush list">
       <div className="head row" style={{ gap: 8 }}>
@@ -48,6 +52,7 @@ export function Gifts() {
       {me && <MyWishes me={me.id} name={me.name} people={people} view={view} onOpen={setGift} />}
 
       <div className="section-title"><h2>Dans les {AHEAD_DAYS / 30} prochains mois</h2></div>
+      {toBuy && <SwipeHint screen="gifts">Glisse un cadeau à droite quand il est acheté. Touche-le pour l'ouvrir.</SwipeHint>}
       {due.map(card)}
       {!due.length && <Empty>Aucun anniversaire ni Noël à préparer dans les {AHEAD_DAYS} prochains jours.</Empty>}
 
@@ -116,13 +121,22 @@ function OccasionBlock({ due, person, view, me, many, onOpen }: { due: Due; pers
 
 function GiftLine({ gift: g, person, me, onOpen }: { gift: Gift; person: GiftPerson; me: string | null; onOpen: (g: Gift) => void }) {
   return (
-    <div className="gift-line">
-      <button className="tap" onClick={() => toggleBought(g, person, me)} aria-label={g.bought_at ? "Pas encore acheté" : "Acheté"}><CheckBox on={!!g.bought_at} round /></button>
-      <button className="grow gift-title" onClick={() => onOpen(g)}><span className={g.bought_at ? "strike" : ""}>{g.title}</span>{g.note && <span className="small muted"> · {g.note}</span>}</button>
-      <GiftLink gift={g} />
-    </div>
+    <SwipeRow screen="gifts" name={g.title} round className="gift-line" right={boughtSide(g, person, me)} done={!!g.bought_at} onTap={() => onOpen(g)}
+      lead={g.bought_at ? <span className="lead"><Check className="ok" /></span> : undefined} after={<GiftLink gift={g} />}>
+      <span className="grow"><span className={g.bought_at ? "strike" : ""}>{g.title}</span>{g.note && <span className="small muted"> · {g.note}</span>}</span>
+    </SwipeRow>
   );
 }
+
+// Bought, or not yet. Someone's own wish is not ticked: a hidden copy is, which « Annuler » takes away
+const boughtSide = (g: Gift, person: GiftPerson, me: string | null): Side => ({
+  label: g.bought_at ? "Pas encore" : "Acheté", icon: g.bought_at ? Undo2 : Check,
+  run: () => {
+    const text = `${g.title} : ${g.bought_at ? "pas encore acheté" : "acheté"}`, after = toggleBought(g, person, me);
+    if (after.id === g.id) toastUndo(text, [changed("gifts", g, after)]);
+    else toast(text, [{ label: "Annuler", run: () => store.remove("gifts", after.id) }]);
+  },
+});
 
 // Opens the gift's page, beside the row or the chip (never inside: a link in a button cannot be opened)
 function GiftLink({ gift }: { gift: Gift }) {
@@ -267,6 +281,7 @@ function GiftSheet({ gift, person, me, today, onClose }: { gift: Gift; person: G
     <Sheet title={gift.title} onClose={onClose} footer={<>
       {!theirWish && <button className="btn danger" onClick={() => { store.remove("gifts", gift.id); onClose(); }}><Trash2 />Supprimer</button>}
       <button className="btn primary" onClick={save}>{theirWish ? "Prévoir" : "Enregistrer"}</button></>}>
+      {gift.occasion && person.member_id !== me && <SheetAction screen="gifts" side={boughtSide(gift, person, me)} onDone={onClose} />}
       {theirWish && <p className="small muted">Une envie de {person.name}. Elle reste telle quelle ; ce que tu prévois ici lui est caché.</p>}
       <Field label="Cadeau"><input className="input" value={f.title} disabled={theirWish} onChange={(e) => set({ title: e.target.value })} /></Field>
       <Field label="Précision"><input className="input" value={f.note} disabled={theirWish} onChange={(e) => set({ note: e.target.value })} placeholder="Taille, couleur, magasin…" /></Field>

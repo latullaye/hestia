@@ -305,6 +305,16 @@ describe("chores", () => {
   });
 });
 
+describe("a chore put off to another day", () => {
+  it("leaves today's list, and is found on its new day", async () => {
+    await db.exec(`update public.chore_occurrences o set postponed_to = $1::date + 2, due_until = $1::date + 2 from public.chores r where r.id = o.chore_id and r.title = 'Cuisine' and o.due_date = $1::date`, [today]);
+    const count = (text: string) => text.split("\n").filter((l) => l.includes("Cuisine")).length;
+    expect(count(await ok(c, "taches", {}))).toBe(0);
+    expect(count(await ok(c, "taches", { jour: addDays(today, 2) }))).toBe(2); // its own turn, and the one put off
+    await db.exec(`update public.chore_occurrences set postponed_to = null, due_until = due_date where postponed_to is not null`);
+  });
+});
+
 describe("notification buttons", () => {
   const latest = async (kind: string) => (await db.one(`select id, kind, url, data, action_token from public.notifications where kind = $1 order by created_at desc limit 1`, [kind])) as unknown as Shown & { id: string };
   it("a new task: Demain, then Fait, from the notification", async () => {

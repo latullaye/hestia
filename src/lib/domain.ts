@@ -65,17 +65,32 @@ export const carshareMissing = (s: Stay) => s.transport === "car" && s.carshare 
 
 // ---------- Chores ----------
 // What is to do on a day: due that day or still open from before; plus what was done that day
+// The day it is to be done: the rule's, or the one it was put off to
+export const dueOn = (o: Occurrence) => o.postponed_to ?? o.due_date;
 export function occurrencesOn(occurrences: Occurrence[], day: string, tz: string, today: string): Occurrence[] {
   const order = { morning: 0, afternoon: 1, anytime: 2, evening: 3 } as Record<string, number>;
   return occurrences.filter((o) => {
     if (o.status === "skipped") return false;
     if (o.status === "done") return !!o.done_at && partsIn(Date.parse(o.done_at), tz).day === day;
     if (day < today) return false;
-    if (day === today) return o.due_date <= day && (!o.due_until || o.due_until >= day);
-    return o.due_date === day; // a future day shows what starts that day
+    if (day === today) return dueOn(o) <= day && (!o.due_until || o.due_until >= day);
+    return dueOn(o) === day; // a future day shows what starts that day
   }).sort((a, b) => Number(a.status === "done") - Number(b.status === "done") || order[a.time_of_day] - order[b.time_of_day] || a.title.localeCompare(b.title));
 }
-export const isLate = (o: Occurrence, today: string) => o.status === "todo" && o.due_date < today;
+export const isLate = (o: Occurrence, today: string) => o.status === "todo" && dueOn(o) < today;
+
+// Where a chore can be put off to. A recurring one only before its next turn (`next`): after that, it would be there twice.
+export function laterDays(o: Occurrence, today: string, next: string | null): { date: string; label: string }[] {
+  const from = dueOn(o) > today ? dueOn(o) : today;
+  const on = (isoDow: number) => addDays(today, (isoDow - partsIn(Date.parse(`${today}T12:00:00Z`), "UTC").dow + 7) % 7 || 7);
+  const days = [{ date: addDays(from, 1), label: from === today ? "Demain" : "Un jour de plus" }, { date: on(6), label: "Samedi" }, { date: on(1), label: "Lundi" }, { date: addDays(from, 7), label: "Dans une semaine" }];
+  return days.filter((d, i) => d.date > from && (!next || d.date < next) && days.findIndex((x) => x.date === d.date) === i).sort((a, b) => a.date.localeCompare(b.date));
+}
+export const nextTurn = (o: Occurrence, all: Occurrence[]): string | null =>
+  o.chore_id ? all.filter((x) => x.chore_id === o.chore_id && x.due_date > o.due_date).map((x) => x.due_date).sort()[0] ?? null : null;
+// What changes when it is put off: a one-off task moves, a turn of a rule keeps its day and waits
+export const postponed = (o: Occurrence, date: string): Partial<Occurrence> =>
+  o.chore_id ? { postponed_to: date, due_until: o.due_until && o.due_until > date ? o.due_until : date } : { due_date: date };
 
 // ---------- Birthdays ----------
 export type Upcoming = Birthday & { next: string; in: number; age: number | null };

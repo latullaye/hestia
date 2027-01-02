@@ -1,14 +1,16 @@
 // The notebook of a place the family goes back to: notes for the next time, and the inventory made before leaving.
 // Rules and words: supabase/functions/_shared/notebook.ts. Reached from the stay's banner and sheet, from the task of the
 // last day ("Inventaire avant de partir"), from the reminders, and from Plus.
-import { ChevronRight, Loader, Mic, Minus, Plus, Square, Trash2 } from "lucide-react";
+import { Check, ChevronRight, Loader, Mic, Minus, Plus, Square, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import {
   type ItemState, STATE_LABEL, checkedFor, currentStay, forThisTime, inventoryFrom, inventoryStay, lastCheck, nextStay, stateText, toBring,
 } from "@shared/notebook.ts";
 import { norm, relDay } from "@shared/time.ts";
-import { CheckBox, Empty, Field, Sheet, SyncPill, confirmDialog, toast } from "../components/ui";
+import { SheetAction, SwipeHint, SwipeRow, type Side } from "../components/SwipeRow";
+import { changed, toastUndo } from "../lib/undo";
+import { Empty, Field, Sheet, SyncPill, confirmDialog, toast } from "../components/ui";
 import { cap, daysBetween, fmtDay, partsIn, plural } from "../lib/domain";
 import { useHousehold, useMembers, useSyncStatus, useTable, useToday } from "../lib/hooks";
 import { type Listening, ask, canListen, dictate, listen } from "../lib/intercom";
@@ -86,7 +88,9 @@ function Notes({ place, notes, stay, tz, actor }: { place: Place; notes: PlaceNo
   const open = notes.filter((n) => !n.done_at), done = notes.filter((n) => n.done_at).sort((a, b) => b.done_at!.localeCompare(a.done_at!));
   const now = stay ? open.filter((n) => forThisTime(n.created_at, stay, tz)) : [], later = open.filter((n) => !now.includes(n));
   const add = () => { const body = text.trim(); if (!body) return; store.put("place_notes", { place_id: place.id, body, done_at: null, done_by: null }); setText(""); };
-  const tick = (n: PlaceNote) => store.put("place_notes", { ...n, done_at: n.done_at ? null : new Date().toISOString(), done_by: n.done_at ? null : actor });
+  const tick = (n: PlaceNote) => toastUndo(n.done_at ? "Note remise" : "Note réglée",
+    [changed("place_notes", n, store.put("place_notes", { ...n, done_at: n.done_at ? null : new Date().toISOString(), done_by: n.done_at ? null : actor }))]);
+  const side = (n: PlaceNote): Side => ({ label: n.done_at ? "Remettre" : "Réglé", icon: n.done_at ? Undo2 : Check, run: () => tick(n) });
   const mic = () => {
     if (hearing) { rec.current?.stop(); return; }
     const before = text.trim(), put = (t: string) => setText([before, cap(t)].filter(Boolean).join(" "));
@@ -94,13 +98,13 @@ function Notes({ place, notes, stay, tz, actor }: { place: Place; notes: PlaceNo
     setHearing(!!rec.current);
   };
   const row = (n: PlaceNote) => (
-    <div key={n.id} className="note-row">
-      <button className="tick" onClick={() => tick(n)} aria-label={n.done_at ? `Remettre : ${n.body}` : `Réglé : ${n.body}`}><CheckBox on={!!n.done_at} /></button>
-      <button className={`grow words ${n.done_at ? "strike" : ""}`} onClick={() => setEdit(n)}>{n.body}
-        {n.created_by && <span className="small muted">{members.name(n.created_by)}{n.created_at ? `, ${fmtDay(partsIn(Date.parse(n.created_at), tz).day, { weekday: undefined })}` : ""}</span>}</button>
-    </div>
+    <SwipeRow key={n.id} screen="notes" name={n.body} right={side(n)} done={!!n.done_at} onTap={() => setEdit(n)} lead={n.done_at ? <span className="lead"><Check className="ok" /></span> : undefined}>
+      <span className="grow words"><span className={n.done_at ? "strike" : ""}>{n.body}</span>
+        {n.created_by && <span className="small muted">{members.name(n.created_by)}{n.created_at ? `, ${fmtDay(partsIn(Date.parse(n.created_at), tz).day, { weekday: undefined })}` : ""}</span>}</span>
+    </SwipeRow>
   );
   return <>
+    {open.length > 0 && <SwipeHint screen="notes">Glisse une note à droite quand c'est réglé. Touche-la pour l'ouvrir.</SwipeHint>}
     {now.length > 0 && <>
       <div className="section-title"><h2>Pour ce séjour</h2></div>
       <div className="card flush list">{now.map(row)}</div>
@@ -114,16 +118,17 @@ function Notes({ place, notes, stay, tz, actor }: { place: Place; notes: PlaceNo
     <div className="card flush list">{later.map(row)}{!later.length && <div className="muted">Rien de noté.</div>}
       {old && done.slice(0, 20).map(row)}</div>
     {done.length > 0 && <button className="link small" style={{ alignSelf: "flex-start" }} onClick={() => setOld(!old)}>{old ? "Masquer les notes réglées" : `Voir ${done.length > 1 ? `les ${done.length} notes réglées` : "la note réglée"}`}</button>}
-    {edit && <NoteSheet note={edit} onClose={() => setEdit(null)} />}
+    {edit && <NoteSheet note={edit} side={side(edit)} onClose={() => setEdit(null)} />}
   </>;
 }
 
-function NoteSheet({ note, onClose }: { note: PlaceNote; onClose: () => void }) {
+function NoteSheet({ note, side, onClose }: { note: PlaceNote; side: Side; onClose: () => void }) {
   const [body, setBody] = useState(note.body);
   return (
     <Sheet title="Note" onClose={onClose} footer={<>
       <button className="btn danger" onClick={() => { store.remove("place_notes", note.id); onClose(); }}><Trash2 />Retirer</button>
       <button className="btn primary" disabled={!body.trim()} onClick={() => { store.put("place_notes", { ...note, body: body.trim() }); onClose(); }}>Enregistrer</button></>}>
+      <SheetAction screen="notes" side={side} onDone={onClose} />
       <Field label="Note"><textarea className="input" rows={3} value={body} onChange={(e) => setBody(e.target.value)} /></Field>
     </Sheet>
   );

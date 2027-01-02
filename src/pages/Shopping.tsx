@@ -1,19 +1,24 @@
-// Shopping lists. In the store: what is needed, grouped by aisle in walking order, big boxes to tick. At home: add an
-// item (known ones come back with a tap), tidy the aisles.
-import { ArrowDown, ArrowUp, ExternalLink, Plus, Settings2, Trash2, Undo2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+// Shopping lists. « À acheter », in the store: what is needed, by aisle in walking order; swiped right, it is in the cart.
+// « Tous les articles », at home: going through the cupboards, swiped right, it is to buy. Also: add an item (known ones
+// come back with a tap), tidy the aisles.
+import { ArrowDown, ArrowUp, Ban, Check, ExternalLink, Plus, Settings2, ShoppingCart, Store, Trash2, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { norm } from "@shared/time.ts";
 import { Glyph, IconPicker } from "../components/icons";
-import { CheckBox, Empty, Field, Sheet, SyncPill, toast } from "../components/ui";
-import { plural } from "../lib/domain";
-import { useTable } from "../lib/hooks";
+import { SheetAction, SwipeHint, SwipeRow, type Side } from "../components/SwipeRow";
+import { Empty, Field, Fold, Segmented, Sheet, SyncPill, toast } from "../components/ui";
+import { cartOf } from "../lib/cart";
+import { useNow, useTable } from "../lib/hooks";
 import { store } from "../lib/store";
+import { changed, toastUndo } from "../lib/undo";
 import type { ShoppingItem, ShoppingList, ShoppingSection } from "../lib/types";
 
 const stem = (s: string) => norm(s).split(" ").map((w) => (w.length > 3 ? w.replace(/(s|x)$/, "") : w)).join(" ");
-export const buy = (i: ShoppingItem) => store.put("shopping_items", { ...i, needed: false, purchased_at: new Date().toISOString() });
-export const need = (i: ShoppingItem) => store.put("shopping_items", { ...i, needed: true });
+const write = (i: ShoppingItem, patch: Partial<ShoppingItem>, text: string) => toastUndo(text, [changed("shopping_items", i, store.put("shopping_items", { ...i, ...patch }))]);
+export const buy = (i: ShoppingItem) => { const at = new Date().toISOString(); write(i, { needed: false, purchased_at: at, cart_at: at }, `${i.name} : au panier`); };
+export const need = (i: ShoppingItem) => write(i, { needed: true, cart_at: null }, `${i.name} : à acheter`);
+export const unneed = (i: ShoppingItem, text = `${i.name} : pas besoin`) => write(i, { needed: false }, text);
 
 export function Shopping() {
   const lists = [...useTable("shopping_lists")].sort((a, b) => a.sort_order - b.sort_order);
@@ -21,11 +26,10 @@ export function Shopping() {
   const params = useParams(), navigate = useNavigate();
   const list = lists.find((l) => l.id === params.listId) || lists[0];
   const [text, setText] = useState("");
-  const [showAll, setShowAll] = useState(false);
-  const [editing, setEditing] = useState<ShoppingItem | null>(null);
+  const [home, setHome] = useState(false), now = useNow();
+  const [editing, setEditing] = useState<string | null>(null), [elsewhere, setElsewhere] = useState<ShoppingItem | null>(null);
   const [manage, setManage] = useState(false);
-  const [justBought, setJustBought] = useState<string[]>([]);
-  useEffect(() => { setJustBought([]); setText(""); }, [list?.id]);
+  useEffect(() => { setText(""); }, [list?.id]);
 
   const sections = useMemo(() => allSections.filter((s) => s.list_id === list?.id).sort((a, b) => a.sort_order - b.sort_order), [allSections, list?.id]);
   const items = useMemo(() => allItems.filter((i) => i.list_id === list?.id), [allItems, list?.id]);
@@ -41,12 +45,23 @@ export function Shopping() {
     else store.put("shopping_items", { list_id: list.id, section_id: sections.find((s) => norm(s.name) === "autre")?.id ?? null, name: name[0].toUpperCase() + name.slice(1), note: null, needed: true, purchased_at: null, sort_order: 0 });
     setText("");
   };
-  const visible = items.filter((i) => showAll || i.needed || justBought.includes(i.id));
+  const cart = cartOf(items, Math.max(now, Date.now())), inCart = new Set(cart.map((i) => i.id));
+  const visible = items.filter((i) => home || i.needed);
   const groups: { section: ShoppingSection | null; items: ShoppingItem[] }[] = [...sections.map((s) => ({ section: s as ShoppingSection | null, items: visible.filter((i) => i.section_id === s.id) })),
     { section: null, items: visible.filter((i) => !i.section_id || !sections.some((s) => s.id === i.section_id)) }].filter((g) => g.items.length);
-  const toggle = (i: ShoppingItem) => {
-    if (i.needed) { buy(i); setJustBought((x) => [...x, i.id]); } else { need(i); setJustBought((x) => x.filter((id) => id !== i.id)); }
-  };
+  const sideOf = (i: ShoppingItem): Side => home
+    ? (i.needed ? { label: "On en a", icon: Undo2, run: () => unneed(i, `${i.name} : on en a`) } : { label: "À acheter", icon: ShoppingCart, run: () => need(i) })
+    : i.needed ? { label: "Au panier", icon: Check, run: () => buy(i) } : { label: "À racheter", icon: Undo2, run: () => need(i) };
+  const row = (i: ShoppingItem) => (
+    <SwipeRow key={`${home}${i.id}`} screen={home ? "pantry" : "shop"} name={i.name} round right={sideOf(i)} done={home ? false : !i.needed} stays={home} className={home && i.needed ? "need" : ""}
+      left={!home && i.needed ? { label: "Pas ici", icon: Store, run: () => setElsewhere(i) } : undefined}
+      lead={!home && !i.needed ? <span className="lead"><Check className="ok" /></span> : undefined} onTap={() => setEditing(i.id)}>
+      <span className="grow"><span className={home || i.needed ? "" : "strike"}>{i.name}</span>{i.note ? <span className="small muted"> · {i.note}</span> : null}</span>
+      {home && (i.needed ? <span className="tag accent">À acheter</span> : inCart.has(i.id) ? <span className="tag">Au panier</span> : null)}
+    </SwipeRow>
+  );
+  const emptyCart = () => toastUndo("Panier vidé", cart.map((i) => changed("shopping_items", i, store.put("shopping_items", { ...i, cart_at: null }))));
+  const edited = items.find((i) => i.id === editing);
   const left = items.filter((i) => i.needed).length;
 
   return (
@@ -62,33 +77,46 @@ export function Shopping() {
         <button className="btn primary" disabled={!text.trim()}><Plus />Ajouter</button>
       </form>
       {matches.length > 0 && <div className="chips">{matches.map((i) => <button key={i.id} className={`chip small ${i.needed ? "on" : ""}`} onClick={() => { if (!i.needed) need(i); setText(""); }}>{i.needed ? "✓ " : "+ "}{i.name}</button>)}</div>}
-      <div className="row"><span className="muted small grow">{left ? `${plural(left, "article")} à acheter` : "Rien à acheter"}</span>
-        <button className={`chip small ${showAll ? "on" : ""}`} onClick={() => setShowAll(!showAll)}>Tous les articles</button></div>
+      <Segmented value={home ? "home" : "store"} onChange={(v) => setHome(v === "home")} options={[{ value: "store", label: `À acheter (${left})` }, { value: "home", label: "Tous les articles" }]} />
+      {groups.length > 0 && <SwipeHint key={String(home)} screen={home ? "pantry" : "shop"}>{home ? "Fais le tour des armoires : glisse à droite ce qui manque." : "Glisse à droite : au panier. À gauche : pas ici. Touche la ligne pour l'ouvrir."}</SwipeHint>}
 
       <div className="shop-sections">
       {groups.map((g) => (
         <div key={g.section?.id ?? "none"} className="card flush list">
           <div className="head label">{g.section ? <><Glyph name={g.section.emoji} />{g.section.name}</> : "Sans rayon"}</div>
-          {g.items.sort((a, b) => Number(b.needed) - Number(a.needed) || a.name.localeCompare(b.name)).map((i) => (
-            <div key={i.id} className="tap" style={{ cursor: "pointer" }} onClick={() => toggle(i)}>
-              <CheckBox on={!i.needed} round />
-              <span className={`grow ${i.needed ? "" : "strike"}`}>{i.name}{i.note ? <span className="small muted"> · {i.note}</span> : null}</span>
-              <button className="btn small" onClick={(e) => { e.stopPropagation(); setEditing(i); }}>…</button>
-            </div>
-          ))}
+          {g.items.sort((a, b) => a.name.localeCompare(b.name)).map(row)}
         </div>
       ))}
       </div>
-      {!groups.length && <Empty>{showAll ? "Cette liste est vide." : "Tout est acheté. Ajoute un article, ou affiche « Tous les articles » pour en remettre."}</Empty>}
-      {justBought.length > 0 && !showAll && <button className="btn" onClick={() => setJustBought([])}><Undo2 />Masquer ce qui est coché</button>}
+      {!groups.length && <Empty>{home ? "Cette liste est vide." : "Rien à acheter. Ajoute un article, ou ouvre « Tous les articles » pour en remettre."}</Empty>}
+      {!home && cart.length > 0 && <div><Fold title={`Dans le panier (${cart.length})`}>
+        <div className="card flush list">{cart.map(row)}</div>
+        <p className="small muted" style={{ margin: "10px 4px 6px" }}>Le panier se vide tout seul 3 heures après le dernier article.</p>
+        <button className="btn" onClick={emptyCart}><Check />J'ai fini, vider le panier</button>
+      </Fold></div>}
 
-      {editing && <ItemSheet item={editing} lists={lists} sections={allSections} onClose={() => setEditing(null)} />}
+      {edited && <ItemSheet key={edited.id} item={edited} lists={lists} sections={allSections} action={<SheetAction screen={home ? "pantry" : "shop"} side={sideOf(edited)} onDone={() => setEditing(null)} />} onClose={() => setEditing(null)} />}
+      {elsewhere && <ElsewhereSheet item={elsewhere} lists={lists} onClose={() => setElsewhere(null)} />}
       {manage && <ListSheet list={list} sections={sections} count={lists.length} onClose={() => setManage(false)} />}
     </div>
   );
 }
 
-function ItemSheet({ item, lists, sections, onClose }: { item: ShoppingItem; lists: ShoppingList[]; sections: ShoppingSection[]; onClose: () => void }) {
+// « Pas ici »: not found, or not needed after all
+function ElsewhereSheet({ item, lists, onClose }: { item: ShoppingItem; lists: ShoppingList[]; onClose: () => void }) {
+  const go = (run: () => void) => { onClose(); run(); };
+  return (
+    <Sheet title="Pas ici" onClose={onClose}>
+      <p className="muted">{item.name}</p>
+      <div className="card flush list options">
+        {lists.filter((l) => l.id !== item.list_id).map((l) => <button key={l.id} type="button" onClick={() => go(() => write(item, { list_id: l.id, section_id: null }, `${item.name} : sur ${l.name}`))}><Store /><span className="grow">Mettre sur {l.name}</span></button>)}
+        <button type="button" onClick={() => go(() => unneed(item))}><Ban /><span className="grow">Pas besoin cette fois</span></button>
+      </div>
+    </Sheet>
+  );
+}
+
+function ItemSheet({ item, lists, sections, action, onClose }: { item: ShoppingItem; lists: ShoppingList[]; sections: ShoppingSection[]; action: ReactNode; onClose: () => void }) {
   const [f, setF] = useState({ name: item.name, note: item.note ?? "", list: item.list_id, section: item.section_id ?? "" });
   const mine = sections.filter((s) => s.list_id === f.list).sort((a, b) => a.sort_order - b.sort_order);
   const save = () => {
@@ -99,8 +127,9 @@ function ItemSheet({ item, lists, sections, onClose }: { item: ShoppingItem; lis
   return (
     <Sheet title={item.name} onClose={onClose} footer={<>
       <button className="btn danger" onClick={() => { store.remove("shopping_items", item.id); onClose(); }}><Trash2 />Supprimer</button>
-      {item.needed && <button className="btn" onClick={() => { store.put("shopping_items", { ...item, needed: false }); onClose(); }}>Pas besoin</button>}
+      {item.needed && <button className="btn" onClick={() => { unneed(item); onClose(); }}>Pas besoin</button>}
       <button className="btn primary" onClick={save}>Enregistrer</button></>}>
+      {action}
       <Field label="Article"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
       <Field label="Précision (quantité, marque…)"><input className="input" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="x12, sans lactose…" /></Field>
       <Field label="Liste"><select className="input" value={f.list} onChange={(e) => setF({ ...f, list: e.target.value, section: "" })}>{lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>

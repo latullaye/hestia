@@ -167,6 +167,47 @@ textarea.input { min-height: 84px; resize: vertical; line-height: 1.4; }
 
 .toast { position: fixed; left: 50%; bottom: calc(var(--tabbar) + 18px + var(--safe-bottom)); transform: translateX(-50%); z-index: 80; background: var(--ink); color: var(--bg); padding: 10px 16px;
   border-radius: 13px; font-weight: 700; font-size: 0.92rem; max-width: min(92vw, 520px); box-shadow: 0 6px 24px rgb(0 0 0 / 0.25); animation: rise 0.2s ease-out; text-align: center; }
+.toast.with-actions { display: flex; align-items: center; gap: 2px; width: max-content; min-width: min(92vw, 340px); padding: 4px 6px 4px 16px; min-height: 52px; text-align: left; }
+.toast.with-actions > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast > button { min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: underline; text-underline-offset: 3px; }
+.toast > button:focus-visible { outline-color: var(--bg); }
+
+/* ---------- Swiped rows (components/SwipeRow.tsx): two coloured grounds under a face that follows the finger ---------- */
+.swipe { position: relative; overflow: hidden; touch-action: pan-y; }
+.list > .swipe { display: block; padding: 0; min-height: 0; }
+.swipe > .face { position: relative; display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 14px; background: var(--surface); }
+.swipe .main { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 10px; padding: 9px 0; text-align: left; overflow-wrap: anywhere; }
+.swipe .main:focus-visible { outline-offset: -2px; border-radius: 10px; }
+.swipe > .under { position: absolute; inset: 0; display: none; align-items: center; gap: 10px; padding: 0 20px; font-weight: 700; transition: background 0.14s, color 0.14s; }
+.swipe > .under svg { width: 21px; height: 21px; stroke-width: 2.25; transition: transform 0.18s cubic-bezier(.3, 1.6, .5, 1); }
+.swipe > .under.right { background: var(--accent-soft); color: var(--accent); }
+.swipe > .under.left { background: var(--warn-soft); color: var(--warn); justify-content: flex-end; }
+.swipe[data-dir="right"] > .under.right, .swipe[data-dir="left"] > .under.left { display: flex; }
+.swipe[data-armed] > .under.right { background: var(--accent); color: var(--accent-ink); }
+.swipe[data-armed] > .under.left { background: var(--warn); color: var(--surface); }
+.swipe[data-armed] > .under svg { transform: scale(1.3); }
+.swipe .lead { width: 24px; display: grid; place-items: center; flex: none; color: var(--muted); }
+.swipe .lead .gi { width: 20px; height: 20px; margin: 0; vertical-align: 0; } .swipe .lead .ok { width: 20px; height: 20px; color: var(--accent); stroke-width: 2.5; }
+.swipe.need .main > .grow > span:first-child { font-weight: 700; }
+/* Under a finger the box is brushed by accident: only a screen reader finds it. With a mouse it is precise, and « later » shows on hover */
+.swipe .box, .swipe .later { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) {
+  .swipe .box, .swipe .later { position: static; width: auto; height: auto; overflow: visible; clip-path: none; flex: none; }
+  .swipe .box { padding: 8px; margin: -8px; border-radius: 12px; } .swipe .box:hover .check:not(.on) { border-color: var(--accent); color: var(--accent); }
+  .swipe.need .box .check { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .swipe .later { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; color: var(--warn); opacity: 0; } .swipe .later svg { width: 19px; height: 19px; }
+  .swipe:hover .later, .swipe .later:focus-visible { opacity: 1; } .swipe .later:hover { background: var(--warn-soft); }
+  .swipe.done .lead:has(.ok) { display: none; }
+  .swipe > .face:hover { background: color-mix(in srgb, var(--group) 45%, var(--surface)); }
+}
+.swipe-hint { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--accent-soft); font-size: 0.92rem; }
+.swipe-hint svg { width: 20px; height: 20px; color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .swipe-hint { display: none; } } /* the box speaks for itself */
+.sheet-action { min-height: 52px; }
+.options svg { width: 20px; height: 20px; color: var(--muted); } .options > * { min-height: 54px; }
+.options input[type="date"] { border: 0; background: none; color: var(--muted); min-height: 44px; }
+.fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px; padding: 0 4px; color: var(--muted); font-weight: 700; }
+.fold svg { width: 19px; height: 19px; transition: transform 0.2s; } .fold[aria-expanded="true"] svg { transform: rotate(90deg); }
 .banner { display: flex; align-items: center; gap: 10px; padding: calc(9px + var(--safe-top)) 14px 9px; background: var(--accent); color: var(--accent-ink); font-size: 0.9rem; font-weight: 700; }
 .banner .btn { min-height: 32px; padding: 0 12px; border-radius: 10px; font-size: 0.85rem; border: 0; }
 .sync-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 700; color: var(--muted); white-space: nowrap; padding: 4px 9px 4px 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
@@ -303,19 +344,16 @@ body.dragging * { cursor: grabbing !important; }
 
 /* ---------- Gifts ---------- */
 .gift-occasion { display: flex !important; flex-direction: column; align-items: stretch !important; gap: 8px; }
-.gift-line { display: flex; align-items: center; gap: 8px; min-height: 40px; }
-.gift-line > .tap { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; }
-.gift-line > .gift-title { align-self: stretch; }
+.gift-line { margin: 0 -14px; } .gift-line > .face { min-height: 48px; }
 .idea-row > .tap { gap: 10px; border-radius: 8px; overflow-wrap: anywhere; }
 .idea-chip { display: inline-flex; align-items: center; max-width: 100%; }
 /* Films and series: a poster beside each title (a frame of the same size when there is none) */
-.watch-row { text-align: left; align-items: flex-start !important; }
+.watch-row > .face { padding-block: 2px; }
 .cover { flex: none; display: grid; place-items: center; border-radius: 6px; object-fit: cover; background: var(--group); color: var(--muted); }
 .cover.small { width: 40px; height: 60px; } .cover.big { width: 96px; height: 144px; border-radius: 8px; }
 .cover.small svg { width: 18px; height: 18px; } .cover.big svg { width: 30px; height: 30px; }
 .watch-head { gap: 14px; }
 .season-row { gap: 8px !important; padding-top: 6px !important; padding-bottom: 6px !important; }
-.season-row > .tap { gap: 10px; padding: 4px 0; border-radius: 8px; }
 .search-field { position: relative; }
 .search-field > svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
 .search-field > .input { padding-left: 38px; }
@@ -340,7 +378,6 @@ body.dragging * { cursor: grabbing !important; }
 .kday.away .kday-body { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
 /* The notebook of a place (pages/Places.tsx) */
 .words { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; text-align: left; background: none; border: 0; padding: 0; color: inherit; overflow-wrap: anywhere; }
-.note-row .tick { background: none; border: 0; padding: 9px; margin: -9px; flex: none; }
 .list > .count-row { flex-direction: column; align-items: stretch; gap: 8px; }
 .count-row .words { min-height: 44px; justify-content: center; }
 .count-qty { flex: none; gap: 8px; } .count-qty .num { min-width: 1.6em; text-align: center; font-size: 1.1rem; }
