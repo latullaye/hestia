@@ -108,9 +108,12 @@ moi qui cuisine », « Tous les premiers samedis du mois, on change les draps, �
 
 - Fonction `intercom` : reçoit `{ text, acting_member_id?, history?, inventory_place_id? }` (le lieu dont on dicte l'inventaire) avec le jeton de l'utilisateur ; rend `{ reply, changed, tools }`.
 - Modèle : `claude-opus-5-5` (secret `HESTIA_MODEL` pour en changer), effort `low` pour la vitesse, jusqu'à 8 tours
-  d'outils, repli automatique si le modèle décline (`fallbacks: "default"`). Le prompt système et les outils sont mis en cache.
+  d'outils, repli automatique si le modèle décline (`fallbacks: "default"`). Le prompt système et les outils sont mis en cache
+  (5 minutes). Chaque outil proposé pèse sur chaque demande : ceux des risques, trousse comprise, n'y sont pas
+  (`intercomScopes`, `_shared/tools.ts`) ; ils restent au connecteur.
 - La voix devient du texte sur l'appareil (API de reconnaissance vocale du navigateur, `fr-CA`) : Chrome sur Android et
   ordinateur, Safari sur iPhone. Là où elle n'existe pas, on écrit ou on dicte au clavier. Brancher une transcription côté
   serveur est prévu dans [ROADMAP.md](ROADMAP.md).
-- Chaque échange est dans la table `intercom_log` (utile pour comprendre une réponse et suivre l'usage).
+- Chaque échange est dans la table `intercom_log` (utile pour comprendre une réponse et suivre l'usage). `input_tokens` compte
+  toute l'entrée, lue du cache et écrite en cache comprises ; avant janvier 2027, l'écriture en cache manquait.
 - Clé : secret `ANTHROPIC_API_KEY` de la fonction ([SETUP.md](SETUP.md), étape 5).

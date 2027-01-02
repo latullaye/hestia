@@ -10,7 +10,7 @@ import { tmdbClient } from "../_shared/tmdb.ts";
 import { aalOf, json, memberFromToken, preflight, rememberFunctionsUrl } from "../_shared/http.ts";
 import { type Ctx, anthropicTools, instructions, runTool } from "../_shared/registry.ts";
 import { inventoryContext } from "../_shared/tools-places.ts";
-import { SCOPES } from "../_shared/tools.ts";
+import { intercomScopes } from "../_shared/tools.ts";
 import { db, env } from "../_shared/runtime.ts";
 import { fmtDay, fmtTime, partsIn } from "../_shared/time.ts";
 
@@ -20,6 +20,7 @@ const VOICE = [
   "Tu es l'interphone de la maison. On te parle à voix haute, depuis le kiosque de la cuisine ou un téléphone ; le texte vient d'une reconnaissance vocale et peut contenir des erreurs : interprète avec bon sens (noms de plats, prénoms, articles).",
   "Agis tout de suite avec les outils, sans demander de confirmation pour ce qui est simple et réversible (courses, repas, tâches, événements). Si la demande est vraiment ambiguë, pose une seule question courte.",
   "Ta réponse est lue à voix haute et affichée en gros : une ou deux phrases courtes, en français du Québec, naturelles, sans Markdown, sans liste, sans identifiant technique. Dis ce que tu as fait ou la réponse à la question, rien de plus.",
+  "Si aucun outil ne permet ce qu'on te demande, dis-le en une phrase et renvoie vers l'app.",
 ].join("\n");
 const MESSAGES: Record<string, string> = {
   auth: "Connecte-toi pour utiliser l'interphone.",
@@ -49,8 +50,7 @@ Deno.serve(async (req: Request) => {
   const c: Ctx = { db, members: who.members, actor, via: "intercom", tz, now: () => Date.now(), place: onKiosk ? "kiosk" : "app",
     tmdb: tmdbKey ? tmdbClient(tmdbKey, fetch) : null,
     source: { device: req.headers.get("user-agent"), ip: (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || null },
-    // the building's books want a session opened with two factors, as in the app (private.is_adult_2fa)
-    scopes: aalOf((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "")) === "aal2" ? undefined : SCOPES.filter((s) => s !== "immeuble") };
+    scopes: intercomScopes(aalOf((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "")) === "aal2") };
 
   const apiKey = await config(db, "anthropic_api_key", env);
   if (!apiKey) return json({ error: "key", reply: MESSAGES.key }, 503);
@@ -66,7 +66,6 @@ Deno.serve(async (req: Request) => {
   const messages: Anthropic.Beta.BetaMessageParam[] = [...history, { role: "user", content: `${context}${inventory ? `\n${inventory}` : ""}\n\n${text}` }];
   // The system prompt and the tools do not change from one request to the next: they are cached
   const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: "text", text: `${VOICE}\n\n${await instructions(c)}`, cache_control: { type: "ephemeral" } }];
-  // (the family's risks only for an adult on their own phone: never offered at the kiosk)
   const tools = anthropicTools(c) as Anthropic.Beta.BetaToolUnion[];
 
   const t0 = Date.now(), used: { name: string; ok: boolean; text: string }[] = [];
@@ -82,7 +81,9 @@ Deno.serve(async (req: Request) => {
         output_config: { effort: "low" }, // short spoken exchanges: speed first
         system, tools, messages,
       });
-      model = msg.model; tokensIn += msg.usage.input_tokens + (msg.usage.cache_read_input_tokens ?? 0); tokensOut += msg.usage.output_tokens;
+      model = msg.model; tokensOut += msg.usage.output_tokens;
+      // input_tokens leaves out the cache: what was read from it and what was written to it (the dearest part) count too
+      tokensIn += msg.usage.input_tokens + (msg.usage.cache_read_input_tokens ?? 0) + (msg.usage.cache_creation_input_tokens ?? 0);
       if (msg.stop_reason === "refusal") { error = "refusal"; reply = MESSAGES.refusal; break; }
       const said = msg.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join(" ").trim();
       if (msg.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: msg.content }); continue; }

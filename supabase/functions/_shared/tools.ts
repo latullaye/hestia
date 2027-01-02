@@ -19,12 +19,16 @@ export type Ctx = {
   members: Member[];          // adults, children and devices
   place?: "app" | "kiosk";    // the intercom says where it was spoken: the family's risks are never read at the kiosk
   tmdb?: Tmdb | null;         // The Movie Database, when its key is set (films and series: tools-watch.ts)
-  scopes?: Scope[];           // a Claude token's sensitive domains (mcp); undefined: an adult's own session (intercom)
+  scopes?: Scope[];           // a Claude token's sensitive domains (mcp), or what the intercom may reach (intercomScopes); undefined: all
   source?: { label?: string | null; device?: string | null; ip?: string | null }; // where the request came from (access log)
 };
 // The sensitive domains a Claude token must be given one by one (Réglages › Connecteur Claude)
 export const SCOPES = ["risques", "cadeaux", "immeuble"] as const;
 export type Scope = (typeof SCOPES)[number];
+// What the intercom may reach. Never the risks: 16 tools, a quarter of every request's tokens, for a subject one works on
+// in the app or with Claude, not by voice. The building's books want a session opened with two factors, as in the app
+// (private.is_adult_2fa).
+export const intercomScopes = (twoFactors: boolean): Scope[] => SCOPES.filter((s) => s !== "risques" && (s !== "immeuble" || twoFactors));
 // deno-lint-ignore no-explicit-any
 export type Tool<S extends z.ZodRawShape = any> = {
   name: string;

@@ -38,7 +38,7 @@ Une seule base, une seule app. La tablette n'est pas une deuxième application :
 | **Identifiants créés par l'app** (uuid) | Une écriture hors ligne rejouée deux fois donne le même résultat (upsert). |
 | **Suppression douce** (`deleted_at`) | Les appareils hors ligne apprennent les suppressions ; rien n'est perdu. La base refuse `DELETE` à l'app sur toutes les tables (sauf `push_subscriptions`, l'adresse de notification d'un appareil). |
 | **Journal par déclencheurs** | Quel que soit le chemin (app, kiosque, interphone, Claude, Google), l'action est notée. |
-| **Un registre d'outils** (`_shared/registry.ts`) | Le MCP et l'interphone font exactement la même chose, testée une fois. |
+| **Un registre d'outils** (`_shared/registry.ts`) | Le MCP et l'interphone font exactement la même chose, testée une fois. L'interphone n'a pas les outils des risques, pour rester léger. |
 | **Hestia enrichit, Google reflète** | Google Agenda reste l'agenda que tout le monde voit ; ce que Google ne sait pas (qui, accompagnateur, approbation) vit dans Hestia. |
 | **Données personnelles hors du dépôt** | Le dépôt est public. |
 
