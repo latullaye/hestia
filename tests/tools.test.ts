@@ -4,6 +4,7 @@ import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadMembers, makeDb, type Db } from "../supabase/functions/_shared/db.ts";
 import { anthropicTools, instructions, runTool, tools, toolsFor, type Ctx } from "../supabase/functions/_shared/registry.ts";
+import { intercomScopes } from "../supabase/functions/_shared/tools.ts";
 import { inventoryContext } from "../supabase/functions/_shared/tools-places.ts";
 import { notebookNotices } from "../supabase/functions/_shared/notebook-reminders.ts";
 import { act, buttons, type Shown } from "../supabase/functions/_shared/notify-actions.ts";
@@ -407,12 +408,21 @@ describe("the family's risks", () => {
   const atKiosk = () => ({ ...c, via: "intercom" as const, place: "kiosk" as const });
   it("are for an adult, never at the kiosk", async () => {
     expect(toolsFor(c).some((t) => t.name === "risques")).toBe(true);
-    expect(toolsFor(sam).some((t) => t.name === "risques")).toBe(true);     // an adult on their phone
     expect(anthropicTools(atKiosk()).some((t) => t.name === "risques")).toBe(false); // an adult picked on the kiosk
     expect(anthropicTools(kiosk).some((t) => t.name.startsWith("risque") || t.name.startsWith("trousse") || t.name.startsWith("mesure"))).toBe(false);
     const r = await run(atKiosk(), "risques");
     expect([r.error, r.text]).toEqual([true, "Cet outil n'est pas disponible ici."]);
     expect(await instructions(kiosk)).not.toContain("Risques de la famille");
+  });
+  it("are not on the intercom, which keeps the gifts, and the building with two factors", async () => {
+    for (const twoFactors of [true, false]) {
+      const phone = { ...sam, scopes: intercomScopes(twoFactors) }, names = toolsFor(phone).map((t) => t.name);
+      expect(names.some((n) => /^(risque|mesure|trousse|lien_risques|taxonomie)/.test(n))).toBe(false);
+      expect(names).toEqual(expect.arrayContaining(["courses_ajouter", "cadeaux"]));
+      expect(names.includes("immeuble")).toBe(twoFactors);
+      expect((await run(phone, "risques")).error).toBe(true);
+      expect(await instructions(phone)).not.toContain("Risques de la famille");
+    }
   });
   it("come through Claude only with a token given them", async () => {
     const token = (scopes: Ctx["scopes"]) => ({ ...c, via: "mcp" as const, scopes });

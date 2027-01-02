@@ -14,8 +14,8 @@ aux adultes.
   - Ce que l'interphone a entendu sur le téléphone d'un adulte (`intercom_log`, `device = 'app'`) est aussi réservé aux
     adultes.
 - **Claude.**
-  - Les outils des risques (`_shared/tools-risks.ts`, marqués `adults`) ne sont proposés qu'à un adulte : par son jeton
-    MCP, ou par l'interphone de son propre téléphone.
+  - Les outils des risques (`_shared/tools-risks.ts`, marqués `adults`) ne sont proposés qu'à un adulte, par son jeton
+    MCP. L'interphone ne les a pas (`intercomScopes`, `_shared/tools.ts`).
   - Ils ne sont jamais proposés au kiosque, même si un adulte y est choisi (`Ctx.place = 'kiosk'`). Même appelés quand
     même, ils refusent (`registry.ts › toolsFor`). L'outil `journal` cache leurs lignes aux autres.
 - **Notifications discrètes.**
@@ -182,7 +182,7 @@ moteur, les outils, les revues et l'export n'en tiennent aucun compte (test dans
 `tests/tools.test.ts`).
 
 Le moteur est `supabase/functions/_shared/risk-var.ts` : le même pour l'app (dans un Web Worker, `src/lib/risk-worker.ts`)
-et pour Claude (fonction `mcp` et interphone). Testé dans `tests/risk-var.test.ts` ; vérifié sur le registre réel (hors
+et pour Claude (fonction `mcp`). Testé dans `tests/risk-var.test.ts` ; vérifié sur le registre réel (hors
 dépôt) contre l'implémentation de référence en Python : perte attendue au dollar près, le reste à moins de 1 %.
 
 ## Données
